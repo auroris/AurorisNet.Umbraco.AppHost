@@ -1,4 +1,3 @@
-using System.Globalization;
 using AurorisNet.AppBlocks.DataSources;
 using Umbraco.Cms.Core.Services;
 
@@ -6,7 +5,7 @@ namespace UmbracoAppHost.Application;
 
 /// <summary>
 /// A list-of-values <see cref="IDataSourceHandler"/> that returns approved, unlocked Umbraco members belonging to one
-/// or more member groups, with <c>ACCOUNT_KEY</c> (numeric member ID) and <c>DISPLAY_NAME</c> columns.
+/// or more member groups, with <c>ACCOUNT_KEY</c> (member GUID) and <c>DISPLAY_NAME</c> columns.
 /// </summary>
 public sealed class MemberGroupChoices(string alias, IReadOnlyList<string> memberGroups, IMemberService members)
     : IDataSourceHandler
@@ -17,14 +16,14 @@ public sealed class MemberGroupChoices(string alias, IReadOnlyList<string> membe
 
     public IReadOnlyList<string> MemberGroups { get; } = memberGroups;
 
-    /// <summary>Reads approved, unlocked members in the configured groups keyed by numeric member ID.</summary>
+    /// <summary>Reads approved, unlocked members in the configured groups keyed by member GUID.</summary>
     public IReadOnlyDictionary<string, string> Read()
         => MemberGroups
             .SelectMany(members.GetMembersByGroup)
             .DistinctBy(member => member.Key)
             .Where(member => member.IsApproved && !member.IsLockedOut)
             .ToDictionary(
-                member => member.Id.ToString(CultureInfo.InvariantCulture),
+                member => member.Key.ToString("D"),
                 member => member.Name ?? member.Username,
                 StringComparer.Ordinal);
 

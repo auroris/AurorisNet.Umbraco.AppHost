@@ -38,6 +38,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      - name: Check the uSync ledger stays append-only
+        if: github.event_name == 'pull_request'
+        run: |
+          $path = 'Migrations/usync-ledger.jsonl'
+          $tracked = git ls-tree --name-only HEAD^1 -- $path
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($tracked) {
+            $previous = @(git show "HEAD^1:$path")
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $current = @(Get-Content -LiteralPath $path)
+            for ($i = 0; $i -lt $previous.Count; $i++) {
+              if ($current[$i] -cne $previous[$i]) { throw "Keep the existing uSync ledger entries. Line $($i + 1) changed." }
+            }
+          }
 
       - name: Fetch AppBlocks main
         run: |

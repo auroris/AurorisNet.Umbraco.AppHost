@@ -5,6 +5,7 @@ using AurorisNet.AppBlocks.DataSources;
 using AurorisNet.AppBlocks.Documents;
 using AurorisNet.AppBlocks.InteractiveReports;
 using AurorisNet.AppBlocks.Setup;
+using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoAppHost.Hosting;
 
 namespace UmbracoAppHost.Tests;
@@ -33,6 +34,53 @@ public sealed class DefinitionOwnershipTests
     private static string Text(XElement element, string name) => element.Element(name)?.Value.Trim() ?? "";
     private static IEnumerable<XElement> Properties(XElement type) => type.Element("GenericProperties")!.Elements("GenericProperty");
     private static XElement SchemaType(string alias) => SchemaDefinitions("ContentTypes").Single(type => Alias(type) == alias);
+
+    [Fact]
+    public void Each_schema_participant_embeds_its_own_shipped_keys()
+    {
+        foreach (var package in Schemas)
+        {
+            var assembly = package.Assembly;
+            using var stream = assembly.GetManifestResourceStream(assembly.GetName().Name + ".usync-ledger.jsonl");
+            Assert.NotNull(stream);
+            using var reader = new StreamReader(stream);
+            var keys = new HashSet<Guid>();
+            while (reader.ReadLine() is { } line)
+                Assert.True(keys.Add(System.Text.Json.JsonSerializer.Deserialize<USyncExportLedger.Entry>(line)!.Key), line);
+            foreach (var item in Kinds.SelectMany(package.Definitions)) Assert.Contains(Key(item), keys);
+        }
+    }
+
+    [Fact]
+    public void The_packaged_ledger_identifies_every_item_in_the_library_export()
+    {
+        var registered = new Dictionary<Guid, string>();
+        var languages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in USyncExportLedger.AppHost)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(item.Kind) || string.IsNullOrWhiteSpace(item.Alias) || string.IsNullOrWhiteSpace(item.FirstRelease), item.ToString());
+            Assert.NotEqual(Guid.Empty, item.Key);
+            if (item.Kind == "Language") Assert.True(languages.Add(item.Alias), $"Repeated language ISO code: {item.Alias}");
+            else Assert.True(registered.TryAdd(item.Key, item.Kind), $"Repeated ledger key: {item.Key}");
+        }
+
+        var root = Directory.CreateTempSubdirectory("apphost-shipped-export-");
+        try
+        {
+            USyncFiles.EnsureWorkingCopy(root.FullName, null, NullLogger.Instance);
+            var files = Directory.GetDirectories(root.FullName).SelectMany(folder => Directory.EnumerateFiles(folder, "*.config", SearchOption.AllDirectories)).ToArray();
+            Assert.NotEmpty(files);
+            foreach (var file in files)
+            {
+                var item = XElement.Load(file);
+                var included = item.Name.LocalName == "Language"
+                    ? languages.Contains(item.Element("IsoCode")!.Value)
+                    : registered.TryGetValue(Key(item), out var kind) && kind == item.Name.LocalName;
+                Assert.True(included, $"Run build/Update-USyncLedger.ps1 to register {Path.GetRelativePath(root.FullName, file)}.");
+            }
+        }
+        finally { root.Delete(true); }
+    }
 
     [Fact]
     public void The_export_carries_no_definition_a_schema_ships_except_the_ones_the_host_owns()

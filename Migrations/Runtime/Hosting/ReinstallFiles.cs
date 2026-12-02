@@ -1,0 +1,235 @@
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
+using AurorisNet.AppBlocks.Setup;
+using Microsoft.Extensions.FileProviders;
+using UmbracoAppHost.Themes;
+using uSync.BackOffice;
+using uSync.BackOffice.SyncHandlers.Models;
+using uSync.Core.Tracking;
+
+namespace UmbracoAppHost.Hosting;
+
+internal static partial class ReinstallFiles
+{
+    internal sealed record Item(string Kind, Guid Key, string Alias, string Hash);
+    internal sealed record Manifest(string Fingerprint, Item[] Items, Guid[] RegisteredKeys, string[] RegisteredLanguages);
+    internal sealed record Export(string Path, XElement Xml, Item Item);
+    internal sealed record Release(Manifest Manifest, Export[] Files, byte[] Marker,
+        IReadOnlyDictionary<Guid, Item> Rc1Library, HashSet<string> Rc1TemplateAliases)
+    {
+        public string Fingerprint => Manifest.Fingerprint;
+    }
+
+    internal static ISyncTrackerBase? Tracker(IServiceProvider services, string folder)
+        => services.GetRequiredService<ISyncHandlerFactory>().GetAll()
+            .FirstOrDefault(handler => folder.Equals(handler.DefaultFolder, StringComparison.OrdinalIgnoreCase))?.GetBaseTracker();
+
+    internal static Release Compose(string? hostExport, string workingFolder, IEnumerable<ThemeLibrary> libraries,
+        Func<string, ISyncTrackerBase?>? tracker = null, Assembly? application = null, IEnumerable<PackageDefinitions>? schemas = null)
+    {
+        var files = new Dictionary<string, Export>(StringComparer.OrdinalIgnoreCase);
+        var registered = new HashSet<Guid>();
+        var languages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var rc1 = new Dictionary<Guid, Item>();
+        var rc1Templates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var participants = new HashSet<Assembly>();
+        var library = new ManifestEmbeddedFileProvider(typeof(USyncFiles).Assembly, "uSync");
+        using var markerStream = library.GetFileInfo("usync.config").CreateReadStream();
+        using var markerBytes = new MemoryStream();
+        markerStream.CopyTo(markerBytes);
+
+        void Register(string kind, Guid key, string alias)
+        {
+            if (kind == "Language") languages.Add(alias);
+            else registered.Add(key);
+        }
+
+        void AddSource(IEnumerable<(string Path, XElement Xml)> source, bool fillMissing = false)
+        {
+            var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (path, original) in source)
+            {
+                var xml = original;
+                var info = Describe(xml);
+                if (info.Kind == "Empty") continue; // Retired keys remain in the participant's ledger.
+                var id = Identity(info);
+                if (!identities.Add(id)) throw new InvalidDataException($"Duplicate shipped uSync identity {id} in {path}.");
+                if (files.TryGetValue(id, out var previous))
+                {
+                    if (fillMissing) continue;
+                    if (previous.Item.Kind != info.Kind)
+                        throw new InvalidDataException($"The uSync key {info.Key} is shared by {previous.Item.Kind} and {info.Kind}.");
+                    if (previous.Item.Hash == info.Hash) continue;
+                    var folder = path.Split('/')[0];
+                    var native = tracker?.Invoke(folder)
+                        ?? throw new InvalidDataException($"No uSync merge tracker is available for {folder} ({info.Alias}).");
+                    xml = native.MergeFiles(new XElement(previous.Xml), new XElement(xml))
+                        ?? throw new InvalidDataException($"uSync could not merge {info.Kind} {info.Alias} ({info.Key}).");
+                    info = Describe(xml);
+                    if (!StringComparer.OrdinalIgnoreCase.Equals(id, Identity(info)))
+                        throw new InvalidDataException($"uSync changed the identity of {path} during merge.");
+                }
+                files[id] = new Export(path, xml, info);
+                Register(info.Kind, info.Key, info.Alias);
+            }
+        }
+
+        void ReadParticipant(Assembly assembly)
+        {
+            if (!participants.Add(assembly)) return;
+            foreach (var name in assembly.GetManifestResourceNames().Where(n => n == "usync-ledger.jsonl" || n.EndsWith(".usync-ledger.jsonl", StringComparison.Ordinal)))
+            {
+                using var stream = assembly.GetManifestResourceStream(name)!;
+                using var reader = new StreamReader(stream);
+                while (reader.ReadLine() is { } line)
+                {
+                    var entry = JsonSerializer.Deserialize<USyncExportLedger.Entry>(line) ?? throw new InvalidDataException($"Invalid ledger entry in {name}.");
+                    Register(entry.Kind, entry.Key, entry.Alias);
+                    if (entry.Rc1TemplateAlias) rc1Templates.Add(entry.Alias);
+                }
+            }
+            if (!ThemeLibrary.HasEmbeddedDirectory(assembly, "uSyncBaselines")) return;
+            foreach (var (_, xml) in Embedded(new ManifestEmbeddedFileProvider(assembly), "uSyncBaselines/rc1"))
+            {
+                var item = Describe(xml);
+                if (item.Kind != "Element") continue;
+                rc1.Add(item.Key, item);
+                registered.Add(item.Key);
+            }
+        }
+
+        var themes = libraries.DistinctBy(t => t.Assembly).ToArray();
+        AddSource(Embedded(library, "/"));
+        if (application is not null && ThemeLibrary.HasEmbeddedDirectory(application, "uSync"))
+            AddSource(Embedded(new ManifestEmbeddedFileProvider(application), "uSync"));
+        if (hostExport is not null)
+            AddSource(PhysicalExport(hostExport, workingFolder));
+        foreach (var theme in themes.Where(t => t.Assembly != application)) AddSource(Embedded(theme.Files, "uSync"), fillMissing: true);
+        foreach (var assembly in themes.Select(t => t.Assembly).Append(typeof(USyncFiles).Assembly).Concat(application is null ? [] : [application]).Distinct())
+            ReadParticipant(assembly);
+
+        var schemaItems = new List<Item>();
+        foreach (var package in (schemas ?? []).DistinctBy(s => s.Assembly))
+        {
+            ReadParticipant(package.Assembly);
+            foreach (var xml in package.Definitions("ContentTypes").Concat(package.Definitions("DataTypes")))
+            {
+                var item = Describe(xml);
+                Register(item.Kind, item.Key, item.Alias);
+                schemaItems.Add(item);
+            }
+        }
+        var effective = files.Values.OrderBy(f => Identity(f.Item), StringComparer.OrdinalIgnoreCase).ToArray();
+        var items = effective.Select(f => f.Item).Concat(schemaItems.OrderBy(i => i.Key)).ToArray();
+        var keys = registered.Order().ToArray();
+        var isos = languages.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        var fingerprint = Hash(JsonSerializer.Serialize(new { items, keys, isos }));
+        return new Release(new Manifest(fingerprint, items, keys, isos), effective, markerBytes.ToArray(), rc1, rc1Templates);
+    }
+
+    private static IEnumerable<(string Path, XElement Xml)> Embedded(IFileProvider provider, string root, string relative = "")
+    {
+        foreach (var entry in provider.GetDirectoryContents(root))
+        {
+            var path = string.IsNullOrEmpty(relative) ? entry.Name : relative + "/" + entry.Name;
+            if (entry.IsDirectory)
+            {
+                foreach (var child in Embedded(provider, (root + "/" + entry.Name).TrimStart('/'), path)) yield return child;
+            }
+            else if (!path.Equals("usync.config", StringComparison.OrdinalIgnoreCase) && path.EndsWith(".config", StringComparison.OrdinalIgnoreCase))
+            {
+                using var stream = entry.CreateReadStream();
+                yield return (path, XElement.Load(stream));
+            }
+        }
+    }
+
+    private static IEnumerable<(string Path, XElement Xml)> PhysicalExport(string root, string working)
+    {
+        var workingRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(working));
+        foreach (var folder in Directory.EnumerateDirectories(root))
+        {
+            foreach (var file in SafeFiles(folder, workingRoot))
+                if (file.EndsWith(".config", StringComparison.OrdinalIgnoreCase))
+                    yield return (Path.GetRelativePath(root, file).Replace('\\', '/'), XElement.Load(file));
+        }
+    }
+
+    private static IEnumerable<string> SafeFiles(string folder, string? exclude = null)
+    {
+        if (Path.GetFullPath(folder).Equals(exclude, StringComparison.OrdinalIgnoreCase)) yield break;
+        if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException($"The uSync folder contains a link: {folder}");
+        foreach (var file in Directory.EnumerateFiles(folder))
+        {
+            if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException($"The uSync folder contains a link: {file}");
+            yield return file;
+        }
+        foreach (var directory in Directory.EnumerateDirectories(folder))
+            foreach (var file in SafeFiles(directory, exclude)) yield return file;
+    }
+
+    private static Item Describe(XElement xml)
+    {
+        var kind = xml.Name.LocalName;
+        var key = Guid.Parse((string?)xml.Attribute("Key") ?? throw new InvalidDataException($"Missing uSync key on {kind}."));
+        var alias = (kind == "Language" ? (string?)xml.Element("IsoCode") : null) ?? (string?)xml.Attribute("Alias") ?? "";
+        var normalized = new XElement(xml);
+        if (kind == "Element")
+        {
+            // uSync exports the times of an installer's save on each fresh capture.
+            normalized.Element("Info")?.Elements().Where(e => e.Name.LocalName is "CreateDate" or "UpdateDate").Remove();
+        }
+        return new Item(kind, key, alias, Hash(normalized.ToString(SaveOptions.DisableFormatting)));
+    }
+
+    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+    private static string Identity(Item item) => item.Kind == "Language" ? "Language/" + item.Alias : item.Key.ToString("D");
+
+    internal static void SeedWorkingCopy(Release release, string workingFolder)
+    {
+        var marker = Path.Combine(workingFolder, "usync.config");
+        Directory.CreateDirectory(workingFolder);
+        var staged = new HashSet<string>(SafeFiles(workingFolder).Select(f => Path.GetRelativePath(workingFolder, f).Replace('\\', '/')), StringComparer.OrdinalIgnoreCase);
+        var keys = release.Files.Select(f => f.Item.Key).ToHashSet();
+        var languages = release.Manifest.RegisteredLanguages.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in staged.Where(p => p.Contains('/') && p.EndsWith(".config", StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
+            var xml = XElement.Load(Path.Combine(workingFolder, path));
+            var shipped = path.StartsWith("Languages/", StringComparison.OrdinalIgnoreCase)
+                ? languages.Contains((string?)xml.Element("IsoCode") ?? (string?)xml.Attribute("Alias") ?? "")
+                : Guid.TryParse((string?)xml.Attribute("Key"), out var key) && keys.Contains(key);
+            if (!shipped) continue;
+            File.Delete(Path.Combine(workingFolder, path));
+            staged.Remove(path);
+        }
+        foreach (var file in release.Files)
+        {
+            var path = Available(file.Path, file.Item.Key, staged);
+            WriteXml(workingFolder, path, file.Xml);
+            staged.Add(path);
+        }
+        if (!File.Exists(marker)) File.WriteAllBytes(marker, release.Marker);
+    }
+
+    private static string Available(string path, Guid key, HashSet<string> used)
+    {
+        if (!used.Contains(path)) return path;
+        var extension = Path.GetExtension(path);
+        var stem = path[..^extension.Length] + "_" + uSync.Core.StringExtensions.ToShortKeyString(key, 8);
+        var candidate = stem + extension;
+        for (var n = 2; used.Contains(candidate); n++) candidate = stem + "_" + n + extension;
+        return candidate;
+    }
+
+    private static void WriteXml(string root, string relative, XElement xml)
+    {
+        var target = Path.Combine(root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        xml.Save(target);
+    }
+}

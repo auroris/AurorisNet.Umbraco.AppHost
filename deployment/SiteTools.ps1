@@ -191,6 +191,13 @@ function Write-UncommittedWarning($Manifest) {
     if ($changed.Count -gt 0) { Write-Warning "Build $($Manifest.id) holds changes that are in no commit, from: $($changed -join ', ')." }
 }
 
+function Get-PublishedUmbracoVersion([string] $App, [string] $Assembly) {
+    $dependencies = Read-JsonFile (Join-Path $App ([IO.Path]::ChangeExtension($Assembly, 'deps.json')))
+    $core = @($dependencies.libraries.Keys | Where-Object { $_ -like 'Umbraco.Cms.Core/*' })
+    if ($core.Count -ne 1) { throw "Cannot identify the Umbraco CMS version published with $Assembly." }
+    return $core[0].Split('/')[1]
+}
+
 function Publish-Reference([string] $RepositoryRoot, [string] $Project, [string] $Assembly, [string[]] $MsBuildProperties) {
     if (!$Project) {
         $Project = Join-Path $RepositoryRoot $script:ReferenceProject
@@ -231,9 +238,8 @@ function Publish-Reference([string] $RepositoryRoot, [string] $Project, [string]
     foreach ($file in @('new-site.ps1', 'update-site.ps1', 'refresh-definitions.ps1')) { Copy-Item (Join-Path $RepositoryRoot $file) $root }
     Copy-Tree (Join-Path $RepositoryRoot deployment) (Join-Path $root deployment)
     Copy-Item (Join-Path $RepositoryRoot 'docs/deployment.md') (Join-Path $root README.md)
-    [xml] $versions = Get-Content (Join-Path $RepositoryRoot Directory.Packages.props) -Raw
-    $umbraco = @($versions.Project.ItemGroup.PackageVersion | Where-Object Include -EQ 'Umbraco.Cms')[0].Version
     $app = Join-Path $root app
+    $umbraco = Get-PublishedUmbracoVersion $app $Assembly
     $appFiles = [ordered]@{}
     foreach ($file in Get-ChildItem -LiteralPath $app -Recurse -File -Force | Sort-Object FullName) {
         $appFiles[[IO.Path]::GetRelativePath($app, $file.FullName).Replace('\', '/')] = Get-AppFileHash $file.FullName

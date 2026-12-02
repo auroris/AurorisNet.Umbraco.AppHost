@@ -572,6 +572,12 @@ public sealed partial class TestSite : IAsyncDisposable
     {
         UmbracoTestSupport.ResetBackOfficePath();
         UmbracoTestSupport.ResetPublishedContentServices();
+        // Each deployed restart gets a new process. uSync remembers the last startup import
+        // in a static field and otherwise suppresses the next fixture's same-folder import.
+        var lastImport = typeof(uSync.BackOffice.ISyncService).Assembly.GetType("uSync.BackOffice.SyncService", true)!
+            .GetField("_lastStartupRun", BindingFlags.Static | BindingFlags.NonPublic)
+            ?? throw new TestSiteException("The uSync startup import cache has changed.");
+        lastImport.SetValue(null, null);
     }
 
     private static void Check(IdentityResult result, string account)

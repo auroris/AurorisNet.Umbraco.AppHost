@@ -189,6 +189,14 @@ the unattended administrator's email before a Data Protection error interrupted 
 
 ## Update a site
 
+Before copying the new release over the site, stop the site and back up its files and databases.
+Keep the previous version's application files, working uSync folder, settings, media, data-protection
+keys and matching database backups until the upgrade completes and you verify that the site opens.
+Include the deployment inventory at `.apphost/instance.json` and, if present, the installed release
+record at `.apphost/installed-release.json`.
+Keep a record of local edits to supplied files. The release replaces shipped pages and definitions.
+A shipped Library item keeps its local edits or deletion when its supplied definition is unchanged.
+
 ```powershell
 pwsh update-site.ps1 -Site E:/Sites/MyWebsite -WhatIf
 # Stop the running site, then:
@@ -197,7 +205,7 @@ pwsh E:/Sites/MyWebsite/start-site.ps1
 ```
 
 Upgrade Umbraco and the packages in the checkout, check the result in the reference website,
-then update the sites. Take a backup before updating a production site. `update-site.ps1` then:
+then update the sites. The update script takes the following steps.
 
 1. Takes the instance lock, resolves an interrupted update and checks the installed files.
    Operators may customize `app/appsettings.json`. Razor template hashes use Umbraco's newline
@@ -205,25 +213,20 @@ then update the sites. Take a backup before updating a production site. `update-
 2. Publishes the application or reads the supplied build. Creation and updates compare the
    incoming application's paths and hashes to `build.json`, then verify the staged copy before
    applying site settings. A missing, changed or unlisted file stops installation.
-3. Copies the site's settings and files created through Umbraco into the staged app. A conflict
-   with a newly shipped file stops the update. Stages the working uSync folder with the incoming
-   shared definitions and removes the staged copies of definitions AppBlocks owns.
-4. Moves the previous app to `.apphost/backups/`, installs the staged app and uSync folder,
-   then atomically replaces the installed inventory. A failure before that last step restores
-   the previous files. If the process stops during the switch, keep the site stopped and rerun
-   the update. The updater uses its pending record to recover before applying the build.
+3. Copies the site's settings and files created through Umbraco into the staged application. A conflict with a newly shipped file stops the update.
+4. Moves the previous application to `.apphost/backups/`, installs the new application and replaces the deployment inventory. If this switch is interrupted, keep the site stopped and run the updater again.
 
-`-WhatIf` checks installed files and verifies an explicitly supplied or bundled build. With
-`-Project` it skips publishing. Previews leave a pending update for the actual update to recover.
+You can also copy the new application files over the stopped site and start Umbraco directly. Startup compares the incoming release with the installed release. A due reinstall begins automatically. Use the working folder from the previous installation so AppHost can inspect the site’s exports. The default `ExportOnSave` is `All`. Before the update, check **Settings → Health Check → AppHost → uSync export coverage**. If it lists missing pages or media, run a full export in the previous build and check again.
 
-Settings, databases, media, sign-in keys and content stay as they are. Keep custom source out
-of `app/`: make changes in the checkout and publish them.
+To rehearse on a copy, set `UmbracoAppHost:Upgrade:ReportOnly` to `true`, start the incoming build and read `.apphost/upgrade/inspection.json`. Disable report mode for the actual reinstall. The deployment script’s `-WhatIf` checks files before deployment.
 
-The site imports the build's definitions at its next start, before it serves a page, and records
-them. An import that fails stops the start, so read the log of the first start after an update.
-`Content/` is not copied, because pages belong to the site after it is created.
-[A site takes each build's definitions](usync-exports.md#a-site-takes-each-builds-definitions)
-describes the start and how to import by hand instead.
+Report mode inspects an existing CMS and starts it with its current working uSync files. With an empty CMS it writes the diagnostic to the inspection file and stops before installation. If an interrupted reinstall has an active journal, turn report mode off and restart the same release to resume.
+
+The upgrade backs up the original working folder and encrypts the account export with the instance’s data-protection keys. AppHost backs up the managed SQLite database as well. The operator supplies the matching external database backups. The reset targets Umbraco’s tables and migration records. AppHost replaces a managed SQLite file only when it contains just CMS data. If it finds unrelated tables or another application’s migration history, it resets the named CMS tables in place. On the first boot Umbraco installs fresh CMS tables and uSync imports the composed working folder. The built-in administrator keeps its sign-in, and any configured BreakGlass credentials apply. The site opens after accounts, access rules and application content have been restored.
+
+If startup stops before it opens a journal, correct the inspection findings and retry. With an open `.apphost/upgrade/active.json`, restart the same release against the same database. AppHost repeats the reinstall using the captured inputs. Keep the journal and key ring together. A completed journal contains `completed.json` and the content restore report. Operators can remove completed journals once they have verified the upgrade.
+
+Members with a session from RC1 sign in again with their existing credentials. The new session identifies their cases and saved views by their permanent member key.
 
 | The script stops when | Remedy |
 |---|---|
@@ -240,15 +243,9 @@ application files.
 `update-site.ps1` takes the same `-Build`, `-Project`, `-Assembly` and `-MsBuildProperties` as
 `new-site.ps1`.
 
-### Refresh an instance run from a project
+### Upgrade an instance run from a project
 
-`refresh-definitions.ps1 -Instance <folder>` does the uSync part of an update for an instance
-that a host runs from its own project, such as a development instance after the host was
-rebuilt against a newer library. It reads the instance's `.apphost/runtime.json`, copies the
-definition folders of the export in the host's build output over the instance's `uSync/` folder,
-removes the copies of AppBlocks' definitions and lists what changed. `-WhatIf` only lists. A host
-does the same by itself at its next start and imports the definitions then. Run the script for a
-host that keeps running, and import from **Settings → uSync** in its backoffice.
+Back up the stopped instance as above, rebuild the host project with the new release and start it. The same release comparison, inspection and recovery apply.
 
 ## Verify the scripts
 

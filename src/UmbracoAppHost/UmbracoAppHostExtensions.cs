@@ -90,6 +90,7 @@ public static class UmbracoAppHostExtensions
     {
         THost.ConfigureServices(builder);
         var hostAssembly = typeof(THost).Assembly;
+        builder.Services.AddSingleton(new ReleaseApplication(hostAssembly));
         if (ThemeLibrary.HasEmbeddedContent(hostAssembly)
             && !builder.Services.Any(d => d.ServiceType == typeof(ThemeLibrary) && d.ImplementationInstance is ThemeLibrary existing && existing.Assembly == hostAssembly))
             builder.Services.AddSingleton(new ThemeLibrary(hostAssembly));
@@ -117,6 +118,16 @@ public static class UmbracoAppHostExtensions
     {
         SiteHosting.ApplyVirtualPath(configuration);
         builder.Services.AddAppHostStartupCheck<UmbracoStartupCheck>();
+        builder.Services.TryAddSingleton<ReinstallUpgrade>();
+        var managed = builder.Services.Any(s => s.ServiceType == typeof(AppHostInstance));
+        if (managed) builder.Services.TryAddScoped<ReinstallDatabase>();
+        builder.Services.TryAddSingleton<ReinstallImportMonitor>();
+        builder.AddNotificationAsyncHandler<UnattendedInstallNotification, ReinstallNotifications>();
+        // Application registrations can precede AppHost. Restore groups with their original
+        // keys before any application handler can create a group of the same name.
+        builder.Services.Insert(0, ServiceDescriptor.Transient<
+            Umbraco.Cms.Core.Events.INotificationAsyncHandler<uSyncImportStartingNotification>, ReinstallNotifications>());
+        builder.AddNotificationAsyncHandler<uSyncImportCompletedNotification, ReinstallNotifications>();
         SharedViews.Configure(builder.Services);
         BlockPreviews.Configure(builder.Services);
         builder.AddNotificationHandler<UmbracoApplicationStartedNotification, BlockPreviews.BlockPreviewPluginAliases>();
@@ -134,7 +145,7 @@ public static class UmbracoAppHostExtensions
             settings.ImportOnFirstBoot = configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true);
             settings.FirstBootGroup = configuration["uSync:Settings:FirstBootGroup"] ?? "All";
             var working = Path.GetFullPath(settings.RootFolder, environment.ContentRootPath);
-            USyncFiles.EnsureWorkingCopy(working,
+            if (!managed) USyncFiles.EnsureWorkingCopy(working,
                 USyncFiles.HostExport(configuration, environment.ContentRootPath, working), loggers.CreateLogger(typeof(USyncFiles)), libraries);
             SharedViews.EnsureTemplates(environment, loggers.CreateLogger(typeof(SharedViews)), libraries);
         });
@@ -201,8 +212,7 @@ public static class UmbracoAppHostExtensions
             // AppBlocks' definitions exist before uSync imports what uses them, and only AppBlocks changes them.
             .AddNotificationAsyncHandler<uSyncImportStartingNotification, AppBlocksDefinitionImport>()
             .AddNotificationAsyncHandler<uSyncImportingItemNotification, AppBlocksDefinitionImport>()
-            // After uSync's own startup work, which its composer registered: the build's definitions reach a site that an
-            // earlier build created, and applications then hear that they may install their content.
+            // Run application installers after uSync has imported the combined first-boot folder.
             .AddNotificationAsyncHandler<UmbracoApplicationStartingNotification, SiteDefinitions>();
 
         // When a host registers exactly one application database, store attachments and saved report views there
@@ -340,7 +350,8 @@ public static class UmbracoAppHostExtensions
         Action<IUmbracoApplicationBuilderContext>? configureMiddleware = null,
         Action<IUmbracoEndpointBuilderContext>? configureEndpoints = null)
     {
-        if (app.Services.GetService<AppHostInstance>() is { } instance)
+        var instance = app.Services.GetService<AppHostInstance>();
+        if (instance is not null)
             app.Logger.LogInformation("Site data: {DataRoot}. Initial administrator credentials: {SettingsPath}",
                 instance.Root, instance.SettingsPath);
         var report = app.Services.GetService<AppHostStartupReport>() ?? new AppHostStartupReport();
@@ -363,6 +374,22 @@ public static class UmbracoAppHostExtensions
             }
         }
         report.ThrowIfBlocked();
+        if (instance is not null)
+        {
+            // uSync's native merge trackers construct Umbraco serializers. BootUmbracoAsync
+            // normally sets this provider after our pre-boot inspection has already run.
+            Umbraco.Cms.Core.DependencyInjection.StaticServiceProvider.Instance = app.Services;
+            var upgrade = app.Services.GetRequiredService<ReinstallUpgrade>();
+            await upgrade.PrepareAsync(instance, app.Lifetime.ApplicationStopping);
+            app.Use(async (context, next) =>
+            {
+                if (!upgrade.Closed) { await next(context); return; }
+                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                context.Response.Headers.CacheControl = "no-store";
+                context.Response.Headers.RetryAfter = "60";
+                await context.Response.WriteAsync("This site is being upgraded. Please try again shortly.");
+            });
+        }
         await app.BootUmbracoAsync();
 
         if (app.Configuration.GetValue<bool>("UmbracoAppHost:RedirectToHttps"))

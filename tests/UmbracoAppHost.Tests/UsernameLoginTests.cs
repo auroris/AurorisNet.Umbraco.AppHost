@@ -10,10 +10,12 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration.Models;
+using Umbraco.Cms.Core.HealthChecks;
 using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Extensions;
+using UmbracoAppHost.Hosting;
 
 namespace UmbracoAppHost.Tests;
 
@@ -70,6 +72,14 @@ public sealed class UsernameLoginTests
         {
             // Umbraco completes unattended upgrades in a background service after the host starts.
             await UmbracoTestSupport.WaitForInstallAsync(app.Services);
+            if (!useWebBuilder)
+            {
+                Assert.Null(app.Services.GetService<AppHostInstance>());
+                Assert.True(File.Exists(Path.Combine(root, "uSync", "ContentTypes", "reportpage.config")));
+                var coverage = new USyncExportHealthCheck(app.Services.GetRequiredService<IServiceScopeFactory>());
+                var pages = Assert.Single(await coverage.GetStatusAsync(), item => item.Message?.StartsWith("Pages") == true);
+                Assert.NotEqual(StatusResultType.Error, pages.ResultType);
+            }
             Assert.False(app.Services.GetRequiredService<IOptions<SecuritySettings>>().Value.UsernameIsEmail);
             using (var scope = app.Services.CreateScope())
             {
