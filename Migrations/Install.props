@@ -1,22 +1,10 @@
 <Project>
   <PropertyGroup>
-    <_CurrentInstallDirectory>$([System.IO.Directory]::GetDirectories('$(MSBuildThisFileDirectory)', '*-Current'))</_CurrentInstallDirectory>
-    <InstallSnapshot Condition="'$(AppHostInstallSnapshot)' != ''">$(AppHostInstallSnapshot)</InstallSnapshot>
-    <InstallSnapshot Condition="'$(InstallSnapshot)' == ''">$([System.IO.Path]::GetFileName('$(_CurrentInstallDirectory)'))</InstallSnapshot>
-    <InstallRoot>$(MSBuildThisFileDirectory)$(InstallSnapshot)/</InstallRoot>
+    <MigrationsDirectory Condition="'$(MigrationsDirectory)' == ''">$(MSBuildThisFileDirectory)</MigrationsDirectory>
+    <MigrationsComponent>.</MigrationsComponent>
+    <UseAppBlocksInstallSnapshot>false</UseAppBlocksInstallSnapshot>
+    <EmbedMigrationSql>false</EmbedMigrationSql>
+    <InstallSnapshot Condition="'$(InstallSnapshot)' == ''">$(AppHostInstallSnapshot)</InstallSnapshot>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="$(InstallRoot)**/*.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)*-*/**/*.cs"
-             Exclude="$(MSBuildThisFileDirectory)*-Base/**/*;$(MSBuildThisFileDirectory)*-Current/**/*"
-             Condition="$(InstallSnapshot.EndsWith('-Current'))" />
-    <_CurrentInstallDirectories Include="$([System.IO.Directory]::GetDirectories('$(MSBuildThisFileDirectory)', '*-Current'))" />
-    <_MigrationFolder Include="$([System.IO.Directory]::GetDirectories('$(MSBuildThisFileDirectory)', '*-*'))" />
-    <AssemblyMetadata Include="MigrationFolders" Value="@(_MigrationFolder->'%(Filename)%(Extension)', '|')" />
-    <AssemblyMetadata Include="InstallSnapshot" Value="$(InstallSnapshot)" />
-  </ItemGroup>
-  <Target Name="CheckMigrationSnapshot" BeforeTargets="PrepareForBuild">
-    <Error Condition="@(_CurrentInstallDirectories->Count()) != 1" Text="Migrations must contain exactly one *-Current folder under $(MSBuildThisFileDirectory)." />
-    <Error Condition="!Exists('$(InstallRoot)')" Text="Missing install snapshot $(InstallRoot)." />
-  </Target>
+  <Import Project="$(AppBlocksRoot)/src/AppBlocks/buildTransitive/AurorisNet.Umbraco.AppBlocks.targets" />
 </Project>

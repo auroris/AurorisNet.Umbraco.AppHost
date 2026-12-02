@@ -149,14 +149,14 @@
       <_AppBlocksEmbeddedVersions>@(_AppBlocksPackageReference->WithMetadataValue('Identity', 'Microsoft.Extensions.FileProviders.Embedded')->Metadata('Version')->Distinct())</_AppBlocksEmbeddedVersions>
     </PropertyGroup>
     <Error Condition="'$(_AppBlocksUmbracoVersions)' != '$(_AppHostUmbracoVersion)'"
-           Text="Umbraco.Cms is $(_AppHostUmbracoVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksUmbracoVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Change both together." />
+           Text="Umbraco.Cms is $(_AppHostUmbracoVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksUmbracoVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
     <Error Condition="'$(_AppHostDevelopmentModeVersion)' != '$(_AppHostUmbracoVersion)'"
-           Text="Umbraco.Cms.DevelopmentMode.Backoffice is $(_AppHostDevelopmentModeVersion) but Umbraco.Cms is $(_AppHostUmbracoVersion) in UmbracoAppHost's Directory.Packages.props. Change both together." />
+           Text="Umbraco.Cms.DevelopmentMode.Backoffice is $(_AppHostDevelopmentModeVersion) but Umbraco.Cms is $(_AppHostUmbracoVersion) in UmbracoAppHost's Directory.Packages.props. Check the shared AppBlocks.Versions.props and project version overrides." />
     <!-- AppBlocks stopped pinning Microsoft.Data.Sqlite on 2026-11-01 (it comes with Umbraco.Cms); the check applies only while a project still pins it. -->
     <Error Condition="'$(_AppBlocksSqliteVersions)' != '' and '$(_AppBlocksSqliteVersions)' != '$(_AppHostSqliteVersion)'"
-           Text="Microsoft.Data.Sqlite is $(_AppHostSqliteVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksSqliteVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Change both together." />
+           Text="Microsoft.Data.Sqlite is $(_AppHostSqliteVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksSqliteVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
     <Error Condition="'$(_AppBlocksEmbeddedVersions)' != '$(_AppHostEmbeddedVersion)'"
-           Text="Microsoft.Extensions.FileProviders.Embedded is $(_AppHostEmbeddedVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksEmbeddedVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Change both together." />
+           Text="Microsoft.Extensions.FileProviders.Embedded is $(_AppHostEmbeddedVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksEmbeddedVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
   </Target>
 
   <Import Project="Frontend.targets" />
