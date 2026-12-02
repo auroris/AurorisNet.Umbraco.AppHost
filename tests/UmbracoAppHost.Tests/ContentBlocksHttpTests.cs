@@ -134,7 +134,7 @@ public sealed class ContentBlocksHttpTests
         Assert.Matches(Field("customer") + "[^>]*data-default=\"content-test\"", html);
         Assert.Matches(Field("notes") + "[^>]*data-default=\"content-test@example\\.invalid\"", html);
         Assert.Matches(Field("status") + $"[^>]*data-default=\"{Sid}\"", html);
-        Assert.Matches(Field("amount") + $"[^>]*data-default=\"{member.Id}\"", html);
+        Assert.Matches(Field("amount") + $"[^>]*data-default=\"{member.Key:D}\"", html);
         Assert.Matches(Field("region") + "[^>]*data-default=\"EAST\"", html);
         var today = Regex.Match(html, Field("orderDate") + "[^>]*data-default=\"(\\d{4}-\\d{2}-\\d{2})\"").Groups[1].Value;
         Assert.Contains(today, new[] { DateTime.Today.AddDays(-1), DateTime.Today }.Select(day => day.ToString("yyyy-MM-dd")));

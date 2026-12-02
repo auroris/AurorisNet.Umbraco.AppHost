@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Claims;
 using AurorisNet.AppBlocks.DataSources;
 using AurorisNet.AppBlocks.Forms;
@@ -27,7 +26,7 @@ public sealed class WindowsMemberSidResolver(
 {
     public string? WindowsMemberSid(DataSourceUser user)
         => user.Member is { } member
-            && int.TryParse(member.Key, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            && Guid.TryParse(member.Key, out var id)
             && members.GetById(id) is { } account
             ? WindowsMemberSid(account)
             : null;
@@ -52,7 +51,7 @@ public sealed class WindowsMemberSidResolver(
         return linked.Length == 1 ? MemberKey(linked[0]) : null;
     }
 
-    private static string MemberKey(IMember member) => member.Id.ToString(CultureInfo.InvariantCulture);
+    private static string MemberKey(IMember member) => member.Key.ToString("D");
 }
 
 /// <summary>

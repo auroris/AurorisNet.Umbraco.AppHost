@@ -3,7 +3,9 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string] $InstanceRoot = (Join-Path $PSScriptRoot reference),
-    [string[]] $Path = @()
+    [string[]] $Path = @(),
+    [string] $Release,
+    [string] $Ledger
 )
 . (Join-Path $PSScriptRoot 'deployment/SiteTools.ps1')
 . (Join-Path $PSScriptRoot 'deployment/Read-ExportOwners.ps1')
@@ -48,7 +50,10 @@ foreach ($relative in ($current.Keys | Sort-Object)) {
     if ($relative -in $script:RewrittenDefinitions) { continue }
     if ($owner) {
         if ($owner.Path -eq $relative -and $owner.Xml -ceq $xml.OuterXml) { continue }
-        $action = 'Review'; $note = "Shipped by $($owner.Assembly)."
+        if ($Release -and $key -and $owner.Path -eq $relative -and $owner.Assembly -eq 'UmbracoAppHost' -and
+            ([xml]$owner.Xml).DocumentElement.GetAttribute('Key') -eq $key -and $xml.LocalName -ne 'Empty') {
+            $note = 'Project changes to a shared AppHost item. uSync merges both exports at install.'
+        } else { $action = 'Review'; $note = "Shipped by $($owner.Assembly)." }
     } elseif ($relative -in $script:AppBlocksDefinitions) {
         $action = 'Review'; $note = 'Owned by an AppBlocks schema.'
     } elseif ($xml.LocalName -eq 'Empty' -or ($key -and $savedKeys.ContainsKey($key) -and $savedKeys[$key] -ne $relative)) {
@@ -56,8 +61,8 @@ foreach ($relative in ($current.Keys | Sort-Object)) {
     } elseif ($saved.ContainsKey($relative) -and $key -ne (([xml][IO.File]::ReadAllText($saved[$relative])).DocumentElement.GetAttribute('Key'))) {
         $action = 'Review'; $note = 'The saved and working items have different uSync keys at this path.'
     } elseif (!$saved.ContainsKey($relative) -and $folder -notin $script:SharedDefinitionFolders) {
-        # New content, media, and installer-seeded records have no evidence of project ownership.
-        continue
+        if (!$Release -or !$key -or $xml.LocalName -notin 'Content','Media','Element') { continue }
+        $note = "Selecting this item for release $Release makes it part of the application's export."
     } elseif ($folder -eq 'Templates') {
         $alias = $xml.GetAttribute('Alias')
         $view = Get-SafePath (Get-SafePath $project 'Views') "$alias.cshtml"
@@ -109,5 +114,12 @@ foreach ($file in $selected) {
             [IO.File]::Move($temporary, $file.Target, $true)
         } finally { [IO.File]::Delete($temporary) }
         $file.Change
+    }
+}
+if ($Release -and $Path.Count) {
+    if (!$Ledger) { $Ledger = Join-Path (Split-Path $export -Parent) 'usync-ledger.jsonl' }
+    $captured = @($Path | ForEach-Object { Get-SafePath $export ($_.Replace('\','/')) } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+    if ($captured.Count -and $PSCmdlet.ShouldProcess($Ledger, 'Register selected release exports')) {
+        & (Join-Path $PSScriptRoot 'build/Update-USyncLedger.ps1') -Release $Release -Ledger $Ledger -ItemFiles $captured
     }
 }

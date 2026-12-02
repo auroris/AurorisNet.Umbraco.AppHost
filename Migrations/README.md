@@ -10,6 +10,8 @@ For each release after 1.0.0, follow these steps.
 
 The host snapshot contains its uSync export, people-picker definition and sample installer. The build exposes the export at `uSync/` for downstream sites and deployment tools. The startup code in `Runtime/` preserves the site's uSync working copy and applies changes to shared definitions under the existing import settings.
 
+When the library's Current snapshot ships a new uSync item, run `./build/Update-USyncLedger.ps1 -Release <release>` and commit the new entries in `Migrations/usync-ledger.jsonl`. The library embeds this ledger alongside its export. It keeps each item's kind, key, original alias and first tracked release, including entries for items that were later retired. For a language, the alias field holds its ISO code. The first tracked snapshot is `1.0.0-Current`, the release candidate being finalized after RC1.
+
 The sample database uses `Sample/Schema/<dialect>/` within a snapshot or transition. AppBlocks owns its attachment tables and block definitions. AppHost builds these migrations from its AppBlocks checkout. After packing, run `Migrations/Tests/Test-PackageInstall.ps1 <AppHost.nupkg>` to verify first boot with an empty database and package cache. Use the MSBuild property `InstallSnapshot=1.0.0-Base` to exercise the original installer.
 
-For an upgrade to stored CMS content, implement the patch in the transition folder and register it in Current’s `SiteDefinitions.ContentUpgrades`. Startup records the initial installation and runs pending patches once, in order.
+Ship CMS content changes in the release’s uSync export and append new keys to the participant ledger. AppHost composes the exports for a fresh installation. Application database upgrades continue to use their transition folders.

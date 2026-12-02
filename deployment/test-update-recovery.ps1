@@ -56,7 +56,7 @@ try {
     $custom = Get-SafePath $site 'uSync/Dictionary/operator.config'
     [IO.File]::WriteAllText($custom, 'operator')
     if ($IsWindows) {
-        # Force the last rename to fail after both live directories have been replaced.
+        # Force the inventory replacement to fail after the new application has been installed.
         $handle = [IO.File]::Open($inventory, 'Open', 'Read', 'Read')
         try { Assert-Rejected { & $update -Site $site -Build $new } 'Move' } finally { $handle.Dispose() }
         Assert-Equal $snapshot (Get-BinaryHash $inventory)
@@ -104,7 +104,8 @@ try {
     & $update -Site $site -Build $new
     Assert-Equal second (Read-JsonFile $inventory).build
     Assert-Equal second ([IO.File]::ReadAllText($liveApp))
-    Assert-Equal second ([IO.File]::ReadAllText($liveSync))
+    # Startup needs the old working folder to inspect site-owned exports before reinstall.
+    Assert-Equal first ([IO.File]::ReadAllText($liveSync))
     Assert-Equal operator ([IO.File]::ReadAllText($custom))
     Write-Host 'PASS: build verification, update rollback, interruption recovery and retry.'
 } finally {

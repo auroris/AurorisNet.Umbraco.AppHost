@@ -46,7 +46,7 @@ Use `AddUmbracoAppHost<Program>()` / `UseUmbracoAppHostAsync<Program>()` when im
 | `InstanceRoot` | `App_Data/UmbracoAppHost` | Instance folder holding `instance.json`, `data/`, `media/`, and `uSync/`. |
 | `UmbracoAppHost:HostExport` | `uSync` | Project's own uSync export folder copied over the library's export (empty disables). |
 | `UmbracoAppHost:ProjectRoot` | content root | Folder holding project files such as uSync exports and schema scripts. |
-| `UmbracoAppHost:ImportDefinitions` | `true` | Imports shared uSync definitions on first boot of each build. |
+| `UmbracoAppHost:Upgrade:ReportOnly` | `false` | Writes the reinstall inspection to `.apphost/upgrade/inspection.json` and starts the existing CMS. |
 
 Settings layer in order: library `defaults.json` → `instance.json` → `appsettings*.json` → environment variables → CLI args.
 

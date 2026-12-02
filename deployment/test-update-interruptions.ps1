@@ -13,8 +13,8 @@ $stopped = 99
 # Every stop point in the scripts, by file. A point that is missing, repeated or not listed here fails the test, so a
 # change to the transaction cannot drop or add one unnoticed.
 $stopPoints = [ordered]@{
-    'update-site.ps1' = @('update-staged', 'journal-written', 'app-moved-to-backup', 'new-app-installed', 'previous-usync-moved', 'new-usync-installed', 'inventory-replaced')
-    'deployment/UpdateTransaction.ps1' = @('restore-live-set-aside', 'restore-previous-returned', 'restore-usync-set-aside', 'journal-retired')
+    'update-site.ps1' = @('update-staged', 'journal-written', 'app-moved-to-backup', 'new-app-installed', 'inventory-replaced')
+    'deployment/UpdateTransaction.ps1' = @('restore-live-set-aside', 'restore-previous-returned', 'journal-retired')
 }
 
 function Assert-True([bool] $Condition, [string] $Message) { if (!$Condition) { throw $Message } }
@@ -93,7 +93,7 @@ function Assert-Installed([string] $Site, [bool] $HadSync, [string] $Case) {
     }
     Assert-True ((Read-JsonFile (Get-SafePath $Site '.apphost/instance.json')).build -eq 'second') "${Case}: the inventory does not name the new build."
     Assert-True ((Read-Text (Get-SafePath $Site 'app/Test.dll')) -eq 'second') "${Case}: the application is not the new build."
-    Assert-True ((Read-Text (Get-SafePath $Site 'uSync/Dictionary/shared.config')) -eq 'second') "${Case}: the uSync folder lacks the new build's definitions."
+    Assert-True ((Read-Text (Get-SafePath $Site 'uSync/Dictionary/shared.config')) -eq $(if ($HadSync) { 'first' } else { '<missing>' })) "${Case}: deployment modified the working uSync folder."
     if ($HadSync) { Assert-True ((Read-Text (Get-SafePath $Site 'uSync/Dictionary/operator.config')) -eq 'operator') "${Case}: the operator's uSync file was lost." }
 }
 
@@ -138,11 +138,11 @@ try {
 
     # A stop after each rename of the update, then a complete run. The cleanup's journal-retired stop leaves the scratch
     # folder; update-staged leaves it before the journal exists.
-    $firstStops = @(
-        @($true, 'update-staged'), @($true, 'journal-written'), @($true, 'app-moved-to-backup'), @($true, 'new-app-installed'),
-        @($true, 'previous-usync-moved'), @($true, 'new-usync-installed'), @($true, 'inventory-replaced'), @($true, 'journal-retired'),
-        @($false, 'journal-written'), @($false, 'app-moved-to-backup'), @($false, 'new-app-installed'),
-        @($false, 'new-usync-installed'), @($false, 'inventory-replaced'), @($false, 'journal-retired'))
+    $firstStops = foreach ($hadSync in @($true, $false)) {
+        foreach ($point in @('update-staged', 'journal-written', 'app-moved-to-backup', 'new-app-installed', 'inventory-replaced', 'journal-retired')) {
+            ,@($hadSync, $point)
+        }
+    }
     foreach ($case in $firstStops) {
         $name = "stop at $($case[1]), uSync folder $($case[0])"
         $site = New-Site $case[0]
@@ -152,13 +152,10 @@ try {
         Assert-Installed $site $case[0] $name
     }
 
-    # A second stop during the recovery of the first. With a uSync folder the restore renames act on uSync first; without
-    # one, the uSync folder is set aside on its own and the restore renames act on the application.
-    $recoveryStops = @(
-        @($true, 'new-usync-installed', 'restore-live-set-aside'), @($true, 'new-usync-installed', 'restore-previous-returned'),
-        @($true, 'new-app-installed', 'journal-retired'),
-        @($false, 'new-usync-installed', 'restore-usync-set-aside'), @($false, 'new-usync-installed', 'restore-live-set-aside'),
-        @($false, 'new-usync-installed', 'restore-previous-returned'))
+    # Interrupt the rollback of the application directory itself.
+    $recoveryStops = foreach ($point in @('restore-live-set-aside', 'restore-previous-returned', 'journal-retired')) {
+        ,@($true, 'new-app-installed', $point)
+    }
     foreach ($case in $recoveryStops) {
         $name = "stop at $($case[1]), then at $($case[2]) during recovery, uSync folder $($case[0])"
         $site = New-Site $case[0]
@@ -169,8 +166,26 @@ try {
         Assert-Installed $site $case[0] $name
     }
 
+    # A journal written by the previous script format also contains a swapped working export.
+    # Recover that site's original files before the new updater takes over.
+    $legacy = New-Site $true
+    Invoke-Update $legacy 'new-app-installed'
+    $pending = Get-SafePath $legacy '.apphost/pending-update'
+    $planPath = Get-SafePath $pending 'plan.json'
+    $plan = Read-JsonFile $planPath
+    $plan.Remove('applicationOnly')
+    $plan.hadSync = $true
+    Write-JsonFile $planPath $plan
+    $working = Get-SafePath $legacy 'uSync'
+    [IO.Directory]::Move($working, (Get-SafePath $pending 'previous-uSync'))
+    [IO.Directory]::CreateDirectory($working) | Out-Null
+    [IO.File]::WriteAllText((Get-SafePath $working 'incoming.txt'), 'uncommitted')
+    Invoke-Update $legacy ''
+    Assert-Installed $legacy $true 'old-format update journal'
+    Assert-True (!(Test-Path -LiteralPath (Get-SafePath $working 'incoming.txt'))) 'Recovery kept the old journal’s uncommitted working folder.'
+
     # reset.ps1 deletes the backup an interrupted update's journal restores from, so it refuses and changes nothing.
-    foreach ($point in @('journal-written', 'app-moved-to-backup', 'new-app-installed', 'previous-usync-moved', 'new-usync-installed', 'inventory-replaced')) {
+    foreach ($point in @('journal-written', 'app-moved-to-backup', 'new-app-installed', 'inventory-replaced')) {
         $name = "reset after a stop at $point"
         $site = New-Site $true
         Invoke-Update $site $point
@@ -182,6 +197,17 @@ try {
         Assert-Installed $site $true $name
         $reset = Invoke-Script '' reset.ps1 @('-InstanceRoot', $site, '-Force')
         Assert-True ($reset.Code -eq 0) "${name}: the reset after recovery failed (exit $($reset.Code)): $($reset.Output)"
+    }
+
+    $site = New-Site $true
+    $active = Get-SafePath $site '.apphost/upgrade/active.json'
+    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($active)) | Out-Null
+    [IO.File]::WriteAllText($active, '{}')
+    $before = Get-Snapshot $site
+    foreach ($run in @(@('reset.ps1','-InstanceRoot',$site,'-Force'), @('update-site.ps1','-Site',$site,'-Build',$script:second))) {
+        $result = Invoke-Script '' $run[0] $run[1..($run.Count - 1)]
+        Assert-True ($result.Code -ne 0 -and $result.Output -like '*upgrade by reinstall is in progress*') "The open journal did not prevent $($run[0])."
+        Assert-True ((Get-Snapshot $site) -eq $before) "The open journal was changed by $($run[0])."
     }
 
     # A reset with no journal deletes the instance's data and keeps the application.

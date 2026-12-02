@@ -49,6 +49,15 @@ try {
         Assert-True ((Get-BinaryHash (Join-Path $working $path)) -eq (Get-BinaryHash (Join-Path $export $path))) "Bytes changed for $path."
         Assert-True ($path -notin $remaining.Path) "Already captured file still offered: $path."
     }
+    $page = 'Content/owned-page.config'
+    Put $working $page '<Content Key="a00db163-3492-419b-8151-589e15bb9505" Alias="Owned page" />'
+    $ledger = Join-Path $project 'usync-ledger.jsonl'
+    & $capture -InstanceRoot $instance -Path $page -Release RC2 -Ledger $ledger -WhatIf
+    Assert-True (!(Test-Path -LiteralPath $ledger)) 'A preview created a release ledger.'
+    & $capture -InstanceRoot $instance -Path $page -Release RC2 -Ledger $ledger | Out-Host
+    & $capture -InstanceRoot $instance -Path $page -Release RC3 -Ledger $ledger | Out-Host
+    $entries = @([IO.File]::ReadAllLines($ledger) | ConvertFrom-Json)
+    Assert-True ($entries.Count -eq 1 -and $entries[0].FirstRelease -eq 'RC2' -and $entries[0].Kind -eq 'Content') 'The captured page must keep its first tracked release.'
     Write-Host 'PASS: preview, ownership by key, selection, missing views, installer content, deletions and repeat capture.'
 } finally {
     if ([IO.Path]::GetDirectoryName($root) -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -and

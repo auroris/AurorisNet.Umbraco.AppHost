@@ -23,9 +23,17 @@ The library's defaults for uSync are:
 | `FirstBootGroup` | `All` | The first import takes definitions and content. |
 | `ImportAtStartup`, `ExportAtStartup` | `None` | uSync's own startup import and export stay off. |
 
-uSync records its first boot in the database and imports the whole folder only then. At later
-starts the host imports the shared definitions of a build the site has not imported yet. See
+uSync records its first boot in the database and imports the whole folder only then. When the release changes, AppHost prepares a new first-boot import as part of reinstall. See
 [A site takes each build's definitions](#a-site-takes-each-builds-definitions).
+
+## Check page and media exports
+
+Open **Settings → Health Check → AppHost → uSync export coverage**. The check compares the keys
+of live pages (including drafts) and media with the item files in the instance's working folder.
+The check includes Library elements. It skips recycled items, installer-owned nodes and shipped pages and media that the release will replace. A rename or delete marker on its own counts as a missing export.
+
+The result lists a count and up to five names and keys for each kind of missing item. It also reports the items recycled or set aside in the last completed reinstall. Run a full export under **Settings → uSync** and repeat the check to capture missing items. Media exports describe the media records. The uploaded files live in the site's
+media folder.
 
 ## What the export holds
 
@@ -87,18 +95,7 @@ export's copies stay as uSync imported them, at a start and when an administrato
 
 ## First start
 
-A working folder without `usync.config` has never been filled. Before uSync's first import, the
-host fills it in this order and never replaces a file that is already there:
-
-1. The library's export.
-2. The project's own export, the folder `UmbracoAppHost:HostExport` names (default `uSync` in the
-   project root), for every path the library does not ship.
-3. The embedded `uSync/` files of each registered [theme library](themes.md#a-theme-library), for
-   paths that neither of the first two ships.
-
-`new-site.ps1` copies the build's `app/uSync/` folder, which holds the library's export and the
-project's own, into each new site's working folder. `reset.ps1` copies the saved export into
-`reference/uSync/` for the reference website.
+A fresh installation composes the AppHost export, registered theme libraries and application export before uSync runs. An application can change an AppHost item by shipping its changes under the same key. AppHost uses the handler’s uSync tracker to merge those changes. Languages match by ISO code. The combined export is staged in the instance working folder for the first-boot import.
 
 The host also writes the views the library ships to the project's `Views/` folder before the
 import, so Umbraco finds a Razor file for every template registration. At each later start it
@@ -125,12 +122,15 @@ selected working files, byte for byte, to the project's configured export.
 ```
 
 Use the instance created by running the project from its checkout. Review the result in Git
-and include the corresponding Razor view for a template. A project that uses its own installer
-for forms or pages, such as RDAO, continues to maintain those items in its installer.
+and include the corresponding Razor view for a template. Applications use their own installers for items uSync cannot supply, including owned data sources, lists, reports and application page access.
 
 The command reads the files uSync has already exported. It can promote existing project files
-and new shared-definition files, including dictionary entries and templates. New content and media
-are installation-specific and require an explicit source decision outside the command.
+and new shared-definition files, including dictionary entries and templates. For release-owned
+pages, Library items, media, or changes to a shared AppHost item, add `-Release <release>` when
+previewing and when selecting exact `-Path` values. The selected identities are appended to
+`usync-ledger.jsonl` beside the project's export folder. Use `-Ledger <path>` to select the
+committed ledger when the project keeps it elsewhere. Embed the ledger in the application or
+theme assembly with a resource name ending in `.usync-ledger.jsonl`.
 Items shipped by another assembly, conflicting keys, and deletion or rename markers are listed for
 review. A selected template needs a project view that Git can include. Use `-WhatIf` to preview a
 selection. uSync continues to handle export on save and import into the database.
@@ -143,7 +143,7 @@ For a **shared AppHost library definition**:
    whole folder, leave out the paths that `deployment/appblocks-definitions.txt` lists, which
    uSync also writes there. Delete a file from the saved export when its item was deleted on
    purpose, because a copy leaves old files in place.
-3. Review the change and commit it with any related code or view changes.
+3. For new items run `./build/Update-USyncLedger.ps1 -Release <release>` to record their identities. Keep existing entries when an item is retired. Review the change and commit it with the ledger and any related code or view changes.
 
 After building AppHost against a changed AppBlocks schema, run `./build/Update-AppBlocksDefinitions.ps1`. It regenerates the deployment list from the three package manifests and leaves the definitions owned by the Current export with AppHost. `DefinitionOwnershipTests` checks the result against the host ownership declarations.
 
@@ -154,69 +154,19 @@ discarding them. The comparison leaves out AppBlocks' definitions and
 
 ## A site takes each build's definitions
 
-Each start brings the site the definitions of the build it runs, before the site serves a page:
+AppHost records the installed release fingerprint in `.apphost/installed-release.json`. When a new release changes the shipped definitions, copying its files and starting Umbraco starts the reinstall. An ordinary restart of the same release skips it.
 
-1. **AppBlocks' definitions.** AppBlocks installs the ones that are missing and resets the ones
-   the build changed since they were installed. Both need
-   `Umbraco:CMS:PackageMigration:RunSchemaAndContentMigrations`, which is on by default.
-2. **The shared definitions of the saved export.** These are the files in `ContentTypes`,
-   `DataTypes`, `Dictionary`, `Languages`, `MediaTypes`, `MemberTypes`, `RelationTypes` and
-   `Templates`, from the library's export, the host's and each theme library's, in the order a
-   [first start](#first-start) fills the working folder. The host keeps a fingerprint of the ones
-   the site last imported, in Umbraco's key-value table under `UmbracoAppHost:SharedDefinitions`.
-   When the build ships other ones, the host writes the files that differ into the working
-   folder, imports those eight folders and records the new fingerprint. Before the import it
-   removes two kinds of file that uSync's export on save leaves there: a second file for an item
-   the build ships, such as one under the name the item had before it was renamed, and the
-   copies of AppBlocks' definitions.
-3. **The blocks registered from code** are allowed in their Block Grids again, because the import
-   put those data types back as the export has them.
-4. **`DefinitionsReadyNotification`** is published, and an application
-   [installs its content](#install-content-when-the-definitions-are-ready).
-
-A start whose build ships the definitions the site already imported skips the import. A new site
-imports once after its first boot, which takes the dictionary only when it takes content.
-
-| On the site | What a build's definitions do to it |
+| Item | During reinstall |
 |---|---|
-| A shared definition changed in the site's backoffice | The next build that ships other shared definitions replaces it with the build's. Change shared definitions in the saved export |
-| `Content/` | Stays. Pages belong to the site after it is created. Copy a content file by hand when a site should receive it |
-| A definition file the site added | Stays, and is imported with the rest |
-| A definition the export no longer ships | Stays on the site until someone deletes it in the backoffice |
+| Shipped pages, media and definitions | The incoming release supplies their current values. A key retained in the ledger identifies an item the developers retired. |
+| Shipped Library items | A site edit or deletion survives when the shipped definition matches the previous release. A changed item is replaced in full. |
+| Site-owned pages and media | The working uSync files supply their latest exported values. A missing export stops inspection. Earlier revisions are discarded. |
+| A page whose parent or type was retired | AppHost moves the orphaned page to the recycle bin or preserves its file in the instance’s `uSync-set-aside` folder when its document type is unavailable. See the journal’s `content-restore.json`. |
+| AppBlocks and application-owned data sources, lists and reports | Their installers recreate them as on a fresh installation. |
+| Application database rows | Stay in the application database. The application runs its transition folders. |
 
-**When an import fails**, the site does not start. The log names each definition with uSync's
-reason. The host puts the working folder's files back, records nothing, and imports again at the
-next start, so a corrected build starts from the files the site had. What the failed import had
-changed in the database stays changed, so restore the database backup taken before the update
-when the site must return to the earlier build.
+The application receives `DefinitionsReadyNotification` once the import and AppBlocks definitions are available. Install the remaining application-owned items there. An application that holds account references registers an `IAppHostUpgradeParticipant` through `AddAppHostUpgradeParticipant<T>()` and converts old numeric member IDs to the original member GUIDs before the CMS schema is removed.
 
-**To import by hand**, set `UmbracoAppHost:ImportDefinitions` to `false`. A start then imports
-nothing. `update-site.ps1` and `refresh-definitions.ps1` copy the build's definition folders into
-the working folder, and an administrator runs **Report** and **Import** in **Settings → uSync**.
+Site owners should record any local changes they make to provided files. The developer maintains application changes in the deployment.
 
-### Install content when the definitions are ready
-
-An application that installs pages from code handles `DefinitionsReadyNotification`. The host
-publishes it at each start once the definitions above are on the site, and before the site
-serves a page. A handler that throws stops the start: the site does not come up, and its log
-carries the error.
-
-```csharp
-public sealed class NoticePages(IServiceScopeFactory scopes) : INotificationAsyncHandler<DefinitionsReadyNotification>
-{
-    public async Task HandleAsync(DefinitionsReadyNotification notification, CancellationToken ct)
-    {
-        using var scope = scopes.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<ContentStepRunner>().RunAsync("Notices", InstallAsync, Steps, ct);
-    }
-}
-
-// Among the host's registrations:
-builder.AddNotificationAsyncHandler<DefinitionsReadyNotification, NoticePages>();
-```
-
-AppBlocks' `ContentStepRunner` installs the pages on a new site and runs each later change once on
-an updated one.
-[Pages that change between releases](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/docs/site-integration.md#pages-that-change-between-releases)
-describes it. Umbraco publishes its own started notification once the site is ready to process
-requests, so that one suits work the site can run without.
+See [Update a site](deployment.md#update-a-site) for backup, inspection and recovery.

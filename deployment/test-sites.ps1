@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 # Integration checks for the site scripts: creates two disposable sites from one build, boots both, then
-# updates one, verifies what an update preserves and what it refreshes, and starts the updated site. Run from the
+# updates one, verifies the working files reach startup inspection intact, and starts the updated site. Run from the
 # checkout, it also publishes a second build that changes a shared definition, as a release does, updates the site
 # with it and checks that the site imports the definition at its start. Pass -Build to test a build made earlier.
 [CmdletBinding()]
@@ -133,26 +133,27 @@ Write-JsonFile $appSettingsPath $appSettings
 $preserved['app/appsettings.json'] = Get-AppFileHash $appSettingsPath
 $unknown = Join-Path $site app/Views/InstanceCreated.cshtml
 Set-Content $unknown '@* authored in Umbraco *@'
-# A shared definition edited on the site is refreshed; site content and site-added definitions are kept.
+# Deployment leaves every working file available to the startup inspection.
 $sharedDefinition = Join-Path $site 'uSync/ContentTypes/webpage.config'
 Add-Content $sharedDefinition '<!-- edited on the site -->'
 $siteContent = Join-Path $site 'uSync/Content/sample-application.config'
 Add-Content $siteContent '<!-- edited on the site -->'
 $siteDefinition = Join-Path $site 'uSync/ContentTypes/siteowned.config'
 Set-Content $siteDefinition '<ContentType Alias="siteOwned" />'
-# A copy of a definition AppBlocks installs, as an older build or uSync's export on save leaves it, is tidied away.
+# Include copies of definitions that an older build could have exported.
 $staleDefinitions = @('uSync/ContentTypes/appreport.config', 'uSync/ContentTypes/reportdefinition.config', 'uSync/DataTypes/ApplicationText.config') | ForEach-Object { Join-Path $site $_ }
 foreach ($stale in $staleDefinitions) { Set-Content $stale '<!-- the export of an older build -->' }
 # Updating to the same build exercises staging, preservation and the directory switch.
+$workingHash = Get-BinaryHash $sharedDefinition
 & (Join-Path $scripts update-site.ps1) -Site $site -Build $published.Root -WhatIf
 foreach ($stale in $staleDefinitions) { Assert-True (Test-Path $stale) 'Update -WhatIf removed a definition.' }
 & (Join-Path $scripts update-site.ps1) -Site $site -Build $published.Root
 foreach ($path in $preserved.Keys) { Assert-True ((Get-AppFileHash (Join-Path $site $path)) -eq $preserved[$path]) "Update changed $path" }
 Assert-True (Test-Path $unknown) 'Update lost an Umbraco-authored template.'
-Assert-True ((Get-BinaryHash $sharedDefinition) -eq (Get-BinaryHash (Join-Path $published.Root 'app/uSync/ContentTypes/webpage.config'))) 'Update did not refresh a shared uSync definition.'
+Assert-True ((Get-BinaryHash $sharedDefinition) -eq $workingHash) 'Deployment changed a working definition before inspection.'
 Assert-True ((Get-Content $siteContent -Raw) -like '*edited on the site*') 'Update overwrote site content.'
 Assert-True (Test-Path $siteDefinition) 'Update removed a site-added definition.'
-foreach ($stale in $staleDefinitions) { Assert-True (!(Test-Path $stale)) "Update left a stale copy of an AppBlocks definition: $stale" }
+foreach ($stale in $staleDefinitions) { Assert-True (Test-Path $stale) "Deployment removed $stale before inspection." }
 Assert-True (Test-Path (Join-Path $site 'uSync/DataTypes/ApplicationApplicationBlocks.config')) 'Update removed a definition the export keeps on purpose.'
 foreach ($relative in $script:AppBlocksDefinitions) { Assert-True (!(Test-Path (Join-Path $published.Root "app/uSync/$relative"))) "The build still ships $relative, which AppBlocks installs." }
 $updatedState = Read-JsonFile (Join-Path $site '.apphost/instance.json')
@@ -170,10 +171,13 @@ try {
 } finally { Stop-TestSite $running 'after-update' }
 # A release that changes a shared definition: the update delivers the file, and the site imports it at its next start,
 # before it serves a page. The second build needs the checkout, where one dictionary text is changed while it publishes.
-$dictionary = (Resolve-Path -Path (Join-Path $scripts 'Migrations/*-Current/uSync/Dictionary/app-skip.config')).Path
-if (!$Build -and (Test-Path -LiteralPath $dictionary)) {
+if (!$Build) {
+    $dictionary = (Resolve-Path -Path (Join-Path $scripts 'Migrations/*-Current/uSync/Dictionary/app-skip.config')).Path
     # The placeholder above is not a definition uSync can import, which the site's next start would try with the rest.
     Remove-Item -LiteralPath $siteDefinition
+    foreach ($stale in $staleDefinitions) { Remove-Item -LiteralPath $stale }
+    Copy-Item -LiteralPath (Join-Path $published.Root 'app/uSync/ContentTypes/webpage.config') -Destination $sharedDefinition -Force
+    Copy-Item -LiteralPath (Join-Path $published.Root 'app/uSync/Content/sample-application.config') -Destination $siteContent -Force
     $original = [IO.File]::ReadAllBytes($dictionary)
     try {
         $text = [IO.File]::ReadAllText($dictionary)
@@ -185,10 +189,10 @@ if (!$Build -and (Test-Path -LiteralPath $dictionary)) {
     & (Join-Path $scripts update-site.ps1) -Site $site -Build $release.Root
     $releasedState = Read-JsonFile (Join-Path $site '.apphost/instance.json')
     Assert-True ($releasedState.build -eq $release.Manifest.id) 'The release update did not record its build.'
-    Assert-True ((Get-Content (Join-Path $site 'uSync/Dictionary/app-skip.config') -Raw) -like '*release test*') 'The release update did not deliver the changed definition.'
     $running = Start-TestSite $site $releasedState.assembly
     try {
         $response = Wait-TestSite $running 'Skip to content, release test'
+        Assert-True ((Get-Content (Join-Path $site 'uSync/Dictionary/app-skip.config') -Raw) -like '*release test*') 'Startup did not deliver the changed definition.'
         Assert-True ($response -and $response.StatusCode -eq 200 -and $response.Content -match 'Skip to content, release test') "The site did not import the release's shared definition at its start. Logs: $site/app/umbraco/Logs"
         Write-Host 'PASS: a release that changes a shared definition reaches the site at its first start, with no step in the backoffice.'
     } finally { Stop-TestSite $running 'after-release' }
@@ -198,4 +202,4 @@ Add-Content $shared '@* local modification *@'
 $rejected = $false
 try { & (Join-Path $scripts update-site.ps1) -Site $site -Build $published.Root } catch { $rejected = $_.Exception.Message -like '*installed application was changed*' }
 Assert-True $rejected 'Update overwrote a modified shared template.'
-Write-Host "PASS: sites share identical application files; update preserves data, settings, media and content, refreshes shared definitions, removes stale copies of AppBlocks' definitions, and rejects conflicting edits. Test sites: $OutputRoot"
+Write-Host "PASS: both sites received the same application files. Deployment preserved the database, settings, media and working uSync files, and rejected a modified shipped template. Test sites: $OutputRoot"

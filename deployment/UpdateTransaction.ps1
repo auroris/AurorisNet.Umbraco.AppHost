@@ -21,16 +21,18 @@ function Resolve-PendingUpdate([string] $SiteRoot) {
     }
     $state = Read-JsonFile (Get-SafePath $SiteRoot '.apphost/instance.json')
     if ($state['updateId'] -ne $plan.id) {
-        $sync = Get-SafePath $SiteRoot uSync
-        $stagedSync = Get-SafePath $pending uSync
-        if ($plan.hadSync) {
-            Restore-UpdateDirectory (Get-SafePath $pending 'previous-uSync') $sync $stagedSync
-        } elseif (![IO.Directory]::Exists($stagedSync) -and [IO.Directory]::Exists($sync)) {
-            [IO.Directory]::Move($sync, $stagedSync)
-            # stop-point: restore-usync-set-aside
+        # A journal created by an older update script includes a working uSync directory swap.
+        if (!$plan['applicationOnly']) {
+            $sync = Get-SafePath $SiteRoot uSync
+            $stagedSync = Get-SafePath $pending uSync
+            if ($plan.hadSync) {
+                Restore-UpdateDirectory (Get-SafePath $pending 'previous-uSync') $sync $stagedSync
+            } elseif (![IO.Directory]::Exists($stagedSync) -and [IO.Directory]::Exists($sync)) {
+                [IO.Directory]::Move($sync, $stagedSync)
+            }
         }
         Restore-UpdateDirectory (Get-SafePath $SiteRoot ('.apphost/backups/' + $plan.backup)) (Get-SafePath $SiteRoot app) (Get-SafePath $pending app)
-        Write-Host 'Restored the previous application, uSync folder and installed build record.'
+        Write-Host 'Restored the previous deployment.'
     }
     # Retire the journal atomically. An interruption during cleanup leaves only scratch files.
     $scratch = Get-SafePath $SiteRoot '.apphost/preparing-update'

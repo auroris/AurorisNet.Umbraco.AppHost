@@ -37,6 +37,8 @@ function Assert-CompatibleBuild($State, $Incoming) {
 
 $siteRoot = (Resolve-Path -LiteralPath $Site).Path
 $statePath = Get-SafePath $siteRoot '.apphost/instance.json'
+$active = Get-SafePath $siteRoot '.apphost/upgrade/active.json'
+if ([IO.File]::Exists($active)) { throw 'An upgrade by reinstall is in progress. Start the same release to finish it, or restore the complete matching backup.' }
 $pending = Get-SafePath $siteRoot '.apphost/pending-update'
 if (![IO.File]::Exists($statePath)) { throw "Not a site created by new-site.ps1: $siteRoot" }
 if ($WhatIfPreference) {
@@ -47,12 +49,13 @@ if ($WhatIfPreference) {
         Assert-CompatibleBuild $state $published.Manifest
     }
 }
-if (!$PSCmdlet.ShouldProcess($siteRoot, 'Install the reference build and refresh the shared uSync definitions')) { return }
+if (!$PSCmdlet.ShouldProcess($siteRoot, 'Install the new application files')) { return }
 
 $lockPath = Get-SafePath $siteRoot '.apphost/run.lock'
 try { $running = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
 catch { throw 'Stop the site before updating it.' }
 try {
+    if ([IO.File]::Exists($active)) { throw 'An upgrade by reinstall is in progress. Finish recovery before updating.' }
     Resolve-PendingUpdate $siteRoot
     $state = Get-InstalledState $siteRoot
     $app = Get-SafePath $siteRoot app
@@ -71,8 +74,6 @@ try {
     $scratch = Get-SafePath $siteRoot '.apphost/preparing-update'
     if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
     $stage = Get-SafePath $scratch app
-    $sync = Get-SafePath $siteRoot uSync
-    $stagedSync = Get-SafePath $scratch uSync
     try {
         Copy-Tree (Get-SafePath $published.Root app) $stage
         Assert-BuildFiles $stage $incoming.appFiles
@@ -89,11 +90,6 @@ try {
             [IO.File]::Copy($source, $target)
         }
 
-        $hadSync = [IO.Directory]::Exists($sync)
-        if ($hadSync) { Copy-Tree $sync $stagedSync }
-        else { [IO.Directory]::CreateDirectory($stagedSync) | Out-Null }
-        $changed = @(Copy-SyncDefinitions (Get-SafePath $stage uSync) $stagedSync)
-        $removed = @(Remove-AppBlocksDefinitions $stagedSync)
         $state.schemaVersion = 3
         $state.build = $incoming.id
         $state.umbraco = $incoming.umbraco
@@ -103,7 +99,7 @@ try {
         $state.updateId = $id
         $state.Remove('release')
         Write-JsonFile (Get-SafePath $scratch 'instance.json') $state
-        Write-JsonFile (Get-SafePath $scratch 'plan.json') @{ id = $id; backup = $backupName; hadSync = $hadSync }
+        Write-JsonFile (Get-SafePath $scratch 'plan.json') @{ id = $id; backup = $backupName; applicationOnly = $true }
         [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($backup)) | Out-Null
         # stop-point: update-staged
         [IO.Directory]::Move($scratch, $pending)
@@ -118,12 +114,6 @@ try {
         # stop-point: app-moved-to-backup
         [IO.Directory]::Move((Get-SafePath $pending app), $app)
         # stop-point: new-app-installed
-        if ($hadSync) {
-            [IO.Directory]::Move($sync, (Get-SafePath $pending 'previous-uSync'))
-            # stop-point: previous-usync-moved
-        }
-        [IO.Directory]::Move((Get-SafePath $pending uSync), $sync)
-        # stop-point: new-usync-installed
         [IO.File]::Move((Get-SafePath $pending 'instance.json'), $statePath, $true)
         # stop-point: inventory-replaced
     } finally {
@@ -132,11 +122,5 @@ try {
     }
     Write-Host "Installed build $($incoming.id). The previous application is in $backup"
     Write-UncommittedWarning $incoming
-    if ($removed.Count) { Write-Host "Removed the following uSync definitions installed by AppBlocks:"; $removed | ForEach-Object { Write-Host "  $_" } }
-    if (!$changed.Count) { Write-Host 'The shared uSync definitions are unchanged.' }
-    else {
-        Write-Host "Updated the following shared uSync definitions in $sync"
-        $changed | ForEach-Object { Write-Host "  $_" }
-        Write-Host 'The site imports them at its next start. If automatic import is disabled, use Settings > uSync to report and import.'
-    }
+    Write-Host 'Start the site to inspect the working uSync export and run any required reinstall. Keep the previous application and matching file and database backups until the site opens.'
 } finally { $running.Dispose() }

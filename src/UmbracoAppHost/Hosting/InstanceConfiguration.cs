@@ -12,6 +12,7 @@ public sealed class AppHostInstance(string root, string settingsPath, FileStream
 {
     public string Root { get; } = root;
     public string SettingsPath { get; } = settingsPath;
+    internal string? ManagedSqliteFile { get; set; }
     public void Dispose() => lease.Dispose();
 }
 
@@ -43,8 +44,10 @@ internal static class InstanceConfiguration
             if (failure.InnerException is UnauthorizedAccessException)
             {
                 if (IsMissing(settingsPath)) CheckWritableDirectory(root, "the instance folder where AppHost creates instance.json", report!);
-                foreach (var name in new[] { "data", "media", "uSync" })
+                foreach (var name in new[] { "data", "media" })
                     CheckWritableDirectory(Path.Combine(root, name), $"the {name} folder", report!);
+                if (!builder.Configuration.GetValue<bool>("UmbracoAppHost:Upgrade:ReportOnly"))
+                    CheckWritableDirectory(Path.Combine(root, "uSync"), "the uSync folder", report!);
                 CheckWritableDirectory(Path.Combine(builder.Environment.ContentRootPath, "Views"), "the application's Views folder", report!);
             }
             throw;
@@ -68,7 +71,8 @@ internal static class InstanceConfiguration
             var media = Path.Combine(root, "media");
             var working = Path.Combine(root, "uSync");
             var keys = Path.Combine(data, "keys");
-            foreach (var path in new[] { data, media, Path.Combine(data, "App_Data"), working, keys })
+            // The coordinator checks the working export only after inspecting an existing site.
+            foreach (var path in new[] { data, media, Path.Combine(data, "App_Data"), keys })
                 CheckWritableDirectory(path, $"the {Path.GetFileName(path)} folder", report);
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -81,11 +85,14 @@ internal static class InstanceConfiguration
             var database = Path.Combine(data, "Umbraco.sqlite.db");
             var managedDatabase = string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("umbracoDbDSN"));
             if (managedDatabase)
+            {
+                instance.ManagedSqliteFile = database;
                 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:umbracoDbDSN"] = new SqliteConnectionStringBuilder { DataSource = database, ForeignKeys = true, Pooling = true }.ToString(),
                     ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
                 });
+            }
             File.WriteAllText(Path.Combine(state, "runtime.json"), JsonSerializer.Serialize(new
             {
                 projectRoot = builder.ProjectRoot(), managedDatabase,
