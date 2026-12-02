@@ -9,7 +9,7 @@ using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
 using Umbraco.Extensions;
-using AppBlocks.InteractiveReports.Reports;
+using AurorisNet.AppBlocks.InteractiveReports.Reports;
 
 namespace UmbracoAppHost.Tests;
 

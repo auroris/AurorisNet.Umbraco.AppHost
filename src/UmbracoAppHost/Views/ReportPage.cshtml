@@ -6,12 +6,12 @@
     await Visitor.ResolveAsync();
     Layout = (await Themes.ResolveForAsync(Model, NavigationQueryService, PublishedStatusFilteringService, TemplateService)).LayoutFor(Visitor.IsSignedIn);
     // The routes follow AppBlocks' configured route root, as the Interactive Report block's do.
-    var reports = Context.Request.PathBase + AppBlocks.InteractiveReports.Reports.InteractiveReportsSite.ReportsRouteFor(Configuration);
-    var download = Context.Request.PathBase + AppBlocks.InteractiveReports.Reports.InteractiveReportsSite.DownloadRouteFor(Configuration);
+    var reports = Context.Request.PathBase + AurorisNet.AppBlocks.InteractiveReports.Reports.InteractiveReportsSite.ReportsRouteFor(Configuration);
+    var download = Context.Request.PathBase + AurorisNet.AppBlocks.InteractiveReports.Reports.InteractiveReportsSite.DownloadRouteFor(Configuration);
     var pageQuery = Uri.EscapeDataString(Context.Request.QueryString.Value ?? "");
 }
 @if (Visitor.IsSignedIn)
 {
     <interactive-report report="@Model.Value("reportName")" api-base="@(reports)?appPageQuery=@pageQuery" download-base="@(download)?appPageQuery=@pageQuery"></interactive-report>
-    <script type="module" src="@(reports)/ui/ir.js" nonce="@AppBlocks.Blocks.AppPageAssets.Nonce(Context)"></script>
+    <script type="module" src="@(reports)/ui/ir.js" nonce="@AurorisNet.AppBlocks.Blocks.AppPageAssets.Nonce(Context)"></script>
 }

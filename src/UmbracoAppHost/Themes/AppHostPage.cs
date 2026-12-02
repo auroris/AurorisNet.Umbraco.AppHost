@@ -1,5 +1,5 @@
-using AppBlocks.Blocks;
-using AppBlocks.Publishing;
+using AurorisNet.AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Publishing;
 using Microsoft.AspNetCore.Html;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services.Navigation;

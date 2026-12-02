@@ -6,13 +6,13 @@ using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Services;
 using IdentityServer.Sso;
-using AppBlocks.Authentication;
-using AppBlocks.DataSources;
-using AppBlocks.InteractiveReports;
-using AppBlocks.InteractiveReports.Blocks;
-using AppBlocks.InteractiveReports.DataSources;
-using AppBlocks.InteractiveReports.Reports;
-using AppBlocks.InteractiveReports.Setup;
+using AurorisNet.AppBlocks.Authentication;
+using AurorisNet.AppBlocks.DataSources;
+using AurorisNet.AppBlocks.InteractiveReports;
+using AurorisNet.AppBlocks.InteractiveReports.Blocks;
+using AurorisNet.AppBlocks.InteractiveReports.DataSources;
+using AurorisNet.AppBlocks.InteractiveReports.Reports;
+using AurorisNet.AppBlocks.InteractiveReports.Setup;
 
 namespace UmbracoAppHost.Reports;
 

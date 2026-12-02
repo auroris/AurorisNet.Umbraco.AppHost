@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using AppBlocks.Authentication;
+using AurorisNet.AppBlocks.Authentication;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Actions;
 using Umbraco.Cms.Core.Models.Membership;

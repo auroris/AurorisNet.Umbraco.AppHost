@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Services;
 using IdentityServer.Sso;
-using AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Blocks;
 
 namespace UmbracoAppHost.Tests;
 

@@ -3,7 +3,7 @@ using InteractiveReport.AspNetCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using UmbracoAppHost.Application;
-using AppBlocks.DataSources;
+using AurorisNet.AppBlocks.DataSources;
 
 namespace UmbracoAppHost.Tests;
 

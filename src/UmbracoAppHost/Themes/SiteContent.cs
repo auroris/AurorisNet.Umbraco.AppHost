@@ -1,8 +1,8 @@
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services.Navigation;
 using Umbraco.Community.UmbNav.Core.Models;
-using AppBlocks.Documents.PaperReports;
-using AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Documents.PaperReports;
+using AurorisNet.AppBlocks.Blocks;
 using System.Text.Json;
 
 namespace UmbracoAppHost.Website;

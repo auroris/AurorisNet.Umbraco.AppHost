@@ -8,8 +8,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using UmbracoAppHost.Application;
-using AppBlocks.Connections;
-using AppBlocks.Forms;
+using AurorisNet.AppBlocks.Connections;
+using AurorisNet.AppBlocks.Forms;
 
 namespace UmbracoAppHost.Tests;
 

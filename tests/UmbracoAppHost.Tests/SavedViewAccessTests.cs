@@ -5,8 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Services;
 using UmbracoAppHost.Application;
-using AppBlocks.InteractiveReports.DataSources;
-using AppBlocks.InteractiveReports.Reports;
+using AurorisNet.AppBlocks.InteractiveReports.DataSources;
+using AurorisNet.AppBlocks.InteractiveReports.Reports;
 
 namespace UmbracoAppHost.Tests;
 

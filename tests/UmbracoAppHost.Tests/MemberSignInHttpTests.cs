@@ -63,11 +63,11 @@ public sealed class MemberSignInHttpTests
         var login = contents.Create("Member login", page.ParentId, "webPage");
         login.SetCultureName("Member login", "en");
         login.TemplateId = site.Services.GetRequiredService<IContentTypeService>().Get("webPage")!.DefaultTemplate!.Id;
-        var blocks = new AppBlocks.Blocks.AppBlockValues();
+        var blocks = new AurorisNet.AppBlocks.Blocks.AppBlockValues();
         var signInBlock = blocks.Add(MemberSignInBlock.BlockAlias, new { heading = "Sign in to the portal" });
-        blocks.Place(blocks.Add(AppBlocks.Blocks.AppBlockSchema.HtmlAlias, new { html = "<p>Before the form</p>" }));
+        blocks.Place(blocks.Add(AurorisNet.AppBlocks.Blocks.BlockDefinitionKeys.HtmlAlias, new { html = "<p>Before the form</p>" }));
         blocks.Place(signInBlock);
-        blocks.Place(blocks.Add(AppBlocks.Blocks.AppBlockSchema.HtmlAlias, new { html = "<p>After the form</p>" }));
+        blocks.Place(blocks.Add(AurorisNet.AppBlocks.Blocks.BlockDefinitionKeys.HtmlAlias, new { html = "<p>After the form</p>" }));
         login.SetValue("applicationBlocks", blocks.ToJson(), "en");
 #pragma warning disable CS0618
         Assert.True(contents.Save(login).Success);
@@ -112,7 +112,7 @@ public sealed class MemberSignInHttpTests
             }
         }
 
-        login.SetValue("applicationBlocks", new AppBlocks.Blocks.AppBlockValues().ToJson(), "en");
+        login.SetValue("applicationBlocks", new AurorisNet.AppBlocks.Blocks.AppBlockValues().ToJson(), "en");
 #pragma warning disable CS0618
         Assert.True(contents.Save(login).Success);
         Assert.True(contents.Publish(login, ["en"]).Success);

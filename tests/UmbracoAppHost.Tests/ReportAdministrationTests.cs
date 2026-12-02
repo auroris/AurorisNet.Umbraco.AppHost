@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using AppBlocks.InteractiveReports.Setup;
+using AurorisNet.AppBlocks.InteractiveReports.Setup;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;

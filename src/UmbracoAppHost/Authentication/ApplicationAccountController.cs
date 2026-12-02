@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Umbraco.Cms.Web.Common.Security;
-using AppBlocks.Authentication;
+using AurorisNet.AppBlocks.Authentication;
 
 namespace UmbracoAppHost.Authentication;
 

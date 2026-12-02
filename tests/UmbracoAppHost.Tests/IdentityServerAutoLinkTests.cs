@@ -64,7 +64,7 @@ public sealed class IdentityServerAutoLinkTests
                 app.MapGet("/__tests/native-sessions", async (HttpContext context) => await context.Response.WriteAsJsonAsync(new
                 {
                     member = (await context.AuthenticateAsync(Microsoft.AspNetCore.Identity.IdentityConstants.ApplicationScheme)).Succeeded,
-                    backOffice = await AppBlocks.Authentication.ApplicationAccessPolicy.BackOfficeTicketAsync(context) is not null,
+                    backOffice = await AurorisNet.AppBlocks.Authentication.ApplicationAccessPolicy.BackOfficeTicketAsync(context) is not null,
                 }));
                 app.MapGet("/__tests/native-login/{audience}", async (string audience, HttpContext context) =>
                 {

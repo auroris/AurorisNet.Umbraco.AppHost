@@ -1,4 +1,4 @@
-using AppBlocks.AccountPickers;
+using AurorisNet.AppBlocks.AccountPickers;
 using Microsoft.AspNetCore.Mvc;
 
 namespace UmbracoAppHost.PeoplePicker;

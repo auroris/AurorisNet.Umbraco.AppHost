@@ -1,5 +1,5 @@
 using System.Globalization;
-using AppBlocks.DataSources;
+using AurorisNet.AppBlocks.DataSources;
 using Umbraco.Cms.Core.Services;
 
 namespace UmbracoAppHost.Application;

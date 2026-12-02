@@ -1,4 +1,4 @@
-using AppBlocks.Setup;
+using AurorisNet.AppBlocks.Setup;
 
 namespace UmbracoAppHost.Hosting;
 

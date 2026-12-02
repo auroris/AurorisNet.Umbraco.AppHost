@@ -1,7 +1,8 @@
+using AurorisNet.AppBlocks;
 using InteractiveReport.AspNetCore;
 using InteractiveReport.Core.Model;
-using AppBlocks.Connections;
-using AppBlocks.Databases;
+using AurorisNet.AppBlocks.Connections;
+using AurorisNet.AppBlocks.Databases;
 
 namespace UmbracoAppHost.Application;
 

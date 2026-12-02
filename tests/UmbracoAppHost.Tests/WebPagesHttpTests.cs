@@ -12,8 +12,8 @@ using Umbraco.Cms.Core.Models.ContentEditing;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Strings;
-using AppBlocks.Blocks;
-using AppBlocks.InteractiveReports.Blocks;
+using AurorisNet.AppBlocks.Blocks;
+using AurorisNet.AppBlocks.InteractiveReports.Blocks;
 
 using UmbracoAppHost.Authentication;
 
@@ -85,8 +85,8 @@ public sealed class WebPagesHttpTests
         });
         Assert.True(domains.Success);
         var overviewContent = WebPageTestContent.Static("public-overview-marker");
-        WebPageTestContent.Layout(overviewContent).Add(WebPageTestContent.Add(overviewContent, AppBlockSchema.CssAlias, ("css", "/* block-css-marker */")));
-        WebPageTestContent.Layout(overviewContent).Add(WebPageTestContent.Add(overviewContent, AppBlockSchema.ScriptAlias, ("script", "/* block-js-marker */")));
+        WebPageTestContent.Layout(overviewContent).Add(WebPageTestContent.Add(overviewContent, BlockDefinitionKeys.CssAlias, ("css", "/* block-css-marker */")));
+        WebPageTestContent.Layout(overviewContent).Add(WebPageTestContent.Add(overviewContent, BlockDefinitionKeys.ScriptAlias, ("script", "/* block-js-marker */")));
         var overview = Create("Overview", site.Id, "webPage", overviewContent);
         overview.SetValue("css", "/* page-css-marker */");
         overview.SetValue("javascript", "/* page-js-marker */");

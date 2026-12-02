@@ -2,12 +2,12 @@ using System.Data.Common;
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.Json;
-using AppBlocks.Connections;
+using AurorisNet.AppBlocks.Connections;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Oracle.ManagedDataAccess.Client;
-using AppBlocks.DataSources;
-using AppBlocks.Forms;
+using AurorisNet.AppBlocks.DataSources;
+using AurorisNet.AppBlocks.Forms;
 
 namespace UmbracoAppHost.ProviderTests;
 

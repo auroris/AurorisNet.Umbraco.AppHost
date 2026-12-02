@@ -21,7 +21,7 @@ public sealed record SiteMenuEntry(string Label, string? Url, string? Target, bo
 /// "Signed in as {{user.name}}" appears only to someone signed in. A token nobody knows stays as
 /// typed, so a typo shows. UmbNav applies its own display settings to the member session.
 /// </summary>
-public sealed partial class SiteMenu(SiteVisitor visitor, IHttpContextAccessor http, AppBlocks.Blocks.AppPageAccess access,
+public sealed partial class SiteMenu(SiteVisitor visitor, IHttpContextAccessor http, AurorisNet.AppBlocks.Blocks.AppPageAccess access,
     Umbraco.Cms.Web.Common.Hosting.IBackOfficePathGenerator backOffice)
 {
     /// <summary>The application's sign-out action, which <see cref="ApplicationAccountController"/> serves.</summary>

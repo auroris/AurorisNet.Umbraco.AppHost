@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
-using AppBlocks.DataSources;
-using AppBlocks.Forms;
+using AurorisNet.AppBlocks.DataSources;
+using AurorisNet.AppBlocks.Forms;
 using IdentityServer.Sso;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Models;

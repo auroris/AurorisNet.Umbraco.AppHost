@@ -1,8 +1,8 @@
-using AppBlocks;
-using AppBlocks.Authentication;
-using AppBlocks.Connections;
-using AppBlocks.InteractiveReports;
-using AppBlocks.Documents;
+using AurorisNet.AppBlocks;
+using AurorisNet.AppBlocks.Authentication;
+using AurorisNet.AppBlocks.Connections;
+using AurorisNet.AppBlocks.InteractiveReports;
+using AurorisNet.AppBlocks.Documents;
 using AurorisNet.Umbraco.ApplicationVirtualPathFix.Hosting;
 using InteractiveReport.AspNetCore;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -16,24 +16,24 @@ using IdentityServer.Sso;
 using DirectoryAccounts;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.FileProviders;
-using AppBlocks.InteractiveReports.Reports;
+using AurorisNet.AppBlocks.InteractiveReports.Reports;
 using UmbracoAppHost.Reports;
-using AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Blocks;
 using Microsoft.AspNetCore.Identity;
 using Umbraco.Cms.Infrastructure.Migrations.Notifications;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Persistence.Repositories;
 using UmbracoAppHost.Application;
-using AppBlocks.Attachments;
-using AppBlocks.DataSources;
+using AurorisNet.AppBlocks.Attachments;
+using AurorisNet.AppBlocks.DataSources;
 using UmbracoAppHost.Hosting;
 using UmbracoAppHost.Themes;
 using uSync.BackOffice;
 using uSync.BackOffice.Configuration;
 using UmbracoAppHost.PeoplePicker;
-using AppBlocks.AccountPickers;
-using AppBlocks.Setup;
+using AurorisNet.AppBlocks.AccountPickers;
+using AurorisNet.AppBlocks.Setup;
 
 namespace UmbracoAppHost;
 
@@ -222,7 +222,7 @@ public static class UmbracoAppHostExtensions
                 new VerifiedSidDataSourceUserResolver(inner, services.GetRequiredService<IMemberSidResolver>()));
 
         builder.Services.AddSingleton<AppBlocksDefinitions>();
-        builder.Services.AddSingleton(new AppBlocksSchema(typeof(PeoplePickerBlock).Assembly));
+        builder.Services.AddSingleton(new PackageDefinitions(typeof(PeoplePickerBlock).Assembly));
         builder.Services.AddSingleton<IAppBlockPlugin, PeoplePickerBlock>();
         builder.Services.AddSingleton<IAppBlockPlugin, MemberSignInBlock>();
         builder.Services.AddSingleton<IAppBlockPlugin, ChildPageLinksBlock>();

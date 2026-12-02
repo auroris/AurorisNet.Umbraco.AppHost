@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using UmbracoAppHost.Application;
-using AppBlocks.Databases;
+using AurorisNet.AppBlocks.Databases;
 
 namespace UmbracoAppHost.Tests;
 

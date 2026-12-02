@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
-using AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Blocks;
 
 namespace UmbracoAppHost.Tests;
 
@@ -10,7 +10,7 @@ public sealed class TabularBlockTests
     [Fact]
     public void Both_grids_offer_the_tabular_form_in_the_content_group_in_areas()
     {
-        var key = AppBlockSchema.Key(AppBlockSchema.TabularAlias).ToString();
+        var key = BlockDefinitionKeys.Key(BlockDefinitionKeys.TabularAlias).ToString();
         foreach (var file in new[] { "ApplicationApplicationBlocks.config", "WebsiteBlocks.config" })
         {
             var config = JsonNode.Parse(XElement.Load(Path.Combine(AppContext.BaseDirectory, "uSync", "DataTypes", file)).Element("Config")!.Value)!;
@@ -21,7 +21,7 @@ public sealed class TabularBlockTests
             Assert.True(block["allowAtRoot"]!.GetValue<bool>());
             Assert.True(block["allowInAreas"]!.GetValue<bool>());
             // Right after the Attachments block, which it resembles.
-            var attachments = blocks.Select((b, i) => (b, i)).Single(p => p.b!["contentElementTypeKey"]!.GetValue<string>() == AppBlockSchema.Key(AppBlockSchema.AttachmentsAlias).ToString()).i;
+            var attachments = blocks.Select((b, i) => (b, i)).Single(p => p.b!["contentElementTypeKey"]!.GetValue<string>() == BlockDefinitionKeys.Key(BlockDefinitionKeys.AttachmentsAlias).ToString()).i;
             Assert.Same(block, blocks[attachments + 1]);
         }
     }

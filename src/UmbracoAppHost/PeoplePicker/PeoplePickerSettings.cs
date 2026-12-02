@@ -5,8 +5,8 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using IdentityServer.Directory;
-using AppBlocks.AccountPickers;
-using AppBlocks.DataSources;
+using AurorisNet.AppBlocks.AccountPickers;
+using AurorisNet.AppBlocks.DataSources;
 
 namespace UmbracoAppHost.PeoplePicker;
 

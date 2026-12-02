@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation;
 using Microsoft.Extensions.FileProviders;
-using AppBlocks.Publishing;
+using AurorisNet.AppBlocks.Publishing;
 using UmbracoAppHost.Themes;
 
 namespace UmbracoAppHost.Hosting;

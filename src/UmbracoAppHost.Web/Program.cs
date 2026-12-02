@@ -1,5 +1,6 @@
-using AppBlocks.Connections;
-using AppBlocks.Forms;
+using AurorisNet.AppBlocks;
+using AurorisNet.AppBlocks.Connections;
+using AurorisNet.AppBlocks.Forms;
 using UmbracoAppHost;
 using UmbracoAppHost.Application;
 

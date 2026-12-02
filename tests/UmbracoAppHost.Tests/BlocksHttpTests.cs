@@ -8,10 +8,10 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Extensions;
-using AppBlocks.Blocks;
-using AppBlocks.InteractiveReports.Blocks;
-using AppBlocks.Connections;
-using AppBlocks.Forms;
+using AurorisNet.AppBlocks.Blocks;
+using AurorisNet.AppBlocks.InteractiveReports.Blocks;
+using AurorisNet.AppBlocks.Connections;
+using AurorisNet.AppBlocks.Forms;
 using UmbracoAppHost.Application;
 using UmbracoAppHost.Reports;
 

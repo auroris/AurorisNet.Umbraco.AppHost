@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Services;
-using AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Blocks;
 
 namespace UmbracoAppHost.Tests;
 
@@ -215,7 +215,7 @@ public sealed class BlockLayoutsHttpTests
         Assert.NotNull(dataType);
         var config = JsonNode.Parse(JsonSerializer.Serialize(dataType.ConfigurationData))!;
         var blocks = config["blocks"]!.AsArray().ToDictionary(b => b!["contentElementTypeKey"]!.GetValue<Guid>(), b => b!);
-        JsonArray Areas(string alias) => blocks[AppBlockSchema.Key(alias)]["areas"]!.AsArray();
+        JsonArray Areas(string alias) => blocks[BlockDefinitionKeys.Key(alias)]["areas"]!.AsArray();
         // Umbraco uses the area's explicit list when present, or the grid-wide area flag otherwise.
         HashSet<Guid> Allowed(JsonNode area) => blocks.Where(pair =>
             area["specifiedAllowance"] is JsonArray { Count: > 0 } rules
@@ -223,32 +223,32 @@ public sealed class BlockLayoutsHttpTests
                     || rule["groupKey"]?.GetValue<Guid>() is Guid group && pair.Value["groupKey"]?.GetValue<Guid>() == group)
                 : pair.Value["allowInAreas"]!.GetValue<bool>()).Select(pair => pair.Key).ToHashSet();
 
-        string[] pageLayouts = ["appFullWidth", "appColumns", "appThreeColumns", AppBlockSchema.RegionAlias];
-        string[] formLayouts = ["appFormFullWidth", "appFormColumns", "appFormThreeColumns", AppBlockSchema.FormRegionAlias];
-        string[] controls = [.. AppBlockSchema.FieldAliases, "appActions", "appFieldset", "appUmbracoAccountPicker", AppBlockSchema.AntiSpamAlias];
+        string[] pageLayouts = ["appFullWidth", "appColumns", "appThreeColumns", BlockDefinitionKeys.RegionAlias];
+        string[] formLayouts = ["appFormFullWidth", "appFormColumns", "appFormThreeColumns", BlockDefinitionKeys.FormRegionAlias];
+        string[] controls = [.. BlockDefinitionKeys.FieldAliases, "appActions", "appFieldset", "appUmbracoAccountPicker", BlockDefinitionKeys.AntiSpamAlias];
         if (website) controls = [.. controls, "appPeoplePicker"];
         foreach (var alias in controls.Concat(formLayouts))
         {
-            var block = blocks[AppBlockSchema.Key(alias)];
+            var block = blocks[BlockDefinitionKeys.Key(alias)];
             Assert.False(block["allowAtRoot"]!.GetValue<bool>(), alias);
             Assert.False(block["allowInAreas"]!.GetValue<bool>(), alias);
         }
-        Assert.True(blocks[AppBlockSchema.Key("appReport")]["allowAtRoot"]!.GetValue<bool>());
-        Assert.True(blocks[AppBlockSchema.Key("appMemberSignIn")]["allowAtRoot"]!.GetValue<bool>());
+        Assert.True(blocks[BlockDefinitionKeys.Key("appReport")]["allowAtRoot"]!.GetValue<bool>());
+        Assert.True(blocks[BlockDefinitionKeys.Key("appMemberSignIn")]["allowAtRoot"]!.GetValue<bool>());
         foreach (var alias in pageLayouts)
         {
-            Assert.True(blocks[AppBlockSchema.Key(alias)]["allowAtRoot"]!.GetValue<bool>(), alias);
+            Assert.True(blocks[BlockDefinitionKeys.Key(alias)]["allowAtRoot"]!.GetValue<bool>(), alias);
             foreach (var area in Areas(alias))
             {
                 var allowed = Allowed(area!);
-                Assert.Contains(AppBlockSchema.Key("appReport"), allowed);
-                Assert.Contains(AppBlockSchema.Key("appMemberSignIn"), allowed);
-                Assert.Contains(AppBlockSchema.Key(AppBlockSchema.RegionAlias), allowed);
-                Assert.Contains(AppBlockSchema.Key(AppBlockSchema.RichTextAlias), allowed);
-                Assert.Contains(AppBlockSchema.Key(AppBlockSchema.AttachmentsAlias), allowed);
-                Assert.Equal(website, allowed.Contains(AppBlockSchema.Key("appForm")));
-                Assert.Equal(website, allowed.Contains(AppBlockSchema.Key("appColumns")));
-                Assert.DoesNotContain(controls.Concat(formLayouts), child => allowed.Contains(AppBlockSchema.Key(child)));
+                Assert.Contains(BlockDefinitionKeys.Key("appReport"), allowed);
+                Assert.Contains(BlockDefinitionKeys.Key("appMemberSignIn"), allowed);
+                Assert.Contains(BlockDefinitionKeys.Key(BlockDefinitionKeys.RegionAlias), allowed);
+                Assert.Contains(BlockDefinitionKeys.Key(BlockDefinitionKeys.RichTextAlias), allowed);
+                Assert.Contains(BlockDefinitionKeys.Key(BlockDefinitionKeys.AttachmentsAlias), allowed);
+                Assert.Equal(website, allowed.Contains(BlockDefinitionKeys.Key("appForm")));
+                Assert.Equal(website, allowed.Contains(BlockDefinitionKeys.Key("appColumns")));
+                Assert.DoesNotContain(controls.Concat(formLayouts), child => allowed.Contains(BlockDefinitionKeys.Key(child)));
             }
         }
 
@@ -257,11 +257,11 @@ public sealed class BlockLayoutsHttpTests
         {
             var allowed = Allowed(area!);
             foreach (var column in formLayouts.Take(3))
-                Assert.Equal(website || parent == "appForm", allowed.Contains(AppBlockSchema.Key(column)));
-            Assert.All(controls, alias => Assert.Contains(AppBlockSchema.Key(alias), allowed));
-            Assert.Contains(AppBlockSchema.Key(AppBlockSchema.RichTextAlias), allowed);
-            Assert.Contains(AppBlockSchema.Key(AppBlockSchema.FormRegionAlias), allowed);
-            Assert.DoesNotContain(pageLayouts.Concat(["appForm", "appReport"]), alias => allowed.Contains(AppBlockSchema.Key(alias)));
+                Assert.Equal(website || parent == "appForm", allowed.Contains(BlockDefinitionKeys.Key(column)));
+            Assert.All(controls, alias => Assert.Contains(BlockDefinitionKeys.Key(alias), allowed));
+            Assert.Contains(BlockDefinitionKeys.Key(BlockDefinitionKeys.RichTextAlias), allowed);
+            Assert.Contains(BlockDefinitionKeys.Key(BlockDefinitionKeys.FormRegionAlias), allowed);
+            Assert.DoesNotContain(pageLayouts.Concat(["appForm", "appReport"]), alias => allowed.Contains(BlockDefinitionKeys.Key(alias)));
         }
     }
 

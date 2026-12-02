@@ -1,4 +1,4 @@
-@model AppBlocks.Blocks.AppBlockView
+@model AurorisNet.AppBlocks.Blocks.AppBlockView
 @inject Umbraco.Cms.Web.Common.Hosting.IBackOfficePathGenerator BackOffice
 @using Umbraco.Cms.Web.Common.Models
 @using Umbraco.Cms.Web.Website.Controllers
@@ -27,8 +27,8 @@
 }
 @if (Context.Items.TryAdd(typeof(MemberSignInBlock), true))
 {
-    <link rel="stylesheet" href="~/dist/css/signin.css" asp-append-version="true" nonce="@AppBlocks.Blocks.AppPageAssets.Nonce(Context)" />
-    <script src="~/dist/scripts/signin.js" asp-append-version="true" defer nonce="@AppBlocks.Blocks.AppPageAssets.Nonce(Context)"></script>
+    <link rel="stylesheet" href="~/dist/css/signin.css" asp-append-version="true" nonce="@AurorisNet.AppBlocks.Blocks.AppPageAssets.Nonce(Context)" />
+    <script src="~/dist/scripts/signin.js" asp-append-version="true" defer nonce="@AurorisNet.AppBlocks.Blocks.AppPageAssets.Nonce(Context)"></script>
 }
 <section class="app-signin app-signin-content">
     <header class="app-signin-heading">

@@ -70,8 +70,8 @@ A project with tables of its own registers its database from the connections cal
 folder of schema scripts:
 
 ```csharp
-using AppBlocks.Connections;
-using AppBlocks.Databases;
+using AurorisNet.AppBlocks.Connections;
+using AurorisNet.AppBlocks.Databases;
 using UmbracoAppHost;
 
 var builder = WebApplication.CreateBuilder(args);

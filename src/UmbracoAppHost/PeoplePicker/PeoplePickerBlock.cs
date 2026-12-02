@@ -1,4 +1,4 @@
-using AppBlocks.AccountPickers;
+using AurorisNet.AppBlocks.AccountPickers;
 using IdentityServer.Directory;
 
 namespace UmbracoAppHost.PeoplePicker;
