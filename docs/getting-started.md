@@ -115,7 +115,7 @@ Copy-Item ../AurorisNet.Umbraco.AppHost/src/UmbracoAppHost/Views/_ViewImports.cs
 ```
 
 `new-site.ps1 -Project` creates the file when it is missing and leaves an existing one alone, so
-the host can add its own directives.
+the host can add its own directives. When upgrading to the `AurorisNet.AppBlocks` namespaces, update the host's `Views/_ViewImports.cshtml` too. Compare its `@using` and `@inject` directives with the library's copy and keep your site's additions. Open a templated page after the upgrade to exercise runtime Razor compilation.
 
 `Program.cs` starts the site through AppHost so it can serve the setup page if startup checks fail.
 

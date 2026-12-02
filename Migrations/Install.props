@@ -2,9 +2,11 @@
   <PropertyGroup>
     <MigrationsDirectory Condition="'$(MigrationsDirectory)' == ''">$(MSBuildThisFileDirectory)</MigrationsDirectory>
     <MigrationsComponent>.</MigrationsComponent>
-    <UseAppBlocksInstallSnapshot>false</UseAppBlocksInstallSnapshot>
     <EmbedMigrationSql>false</EmbedMigrationSql>
     <InstallSnapshot Condition="'$(InstallSnapshot)' == ''">$(AppHostInstallSnapshot)</InstallSnapshot>
   </PropertyGroup>
-  <Import Project="$(AppBlocksRoot)/src/AppBlocks/buildTransitive/AurorisNet.Umbraco.AppBlocks.targets" />
+  <Import Project="$(AppBlocksRoot)/src/AppBlocks/buildTransitive/AurorisNet.Umbraco.AppBlocks.targets" Condition="Exists('$(AppBlocksRoot)/src/AppBlocks/buildTransitive/AurorisNet.Umbraco.AppBlocks.targets')" />
+  <Target Name="CheckAppBlocksInstaller" BeforeTargets="PrepareForBuild;CollectPackageReferences" Condition="!Exists('$(AppBlocksRoot)/src/AppBlocks/buildTransitive/AurorisNet.Umbraco.AppBlocks.targets')">
+    <Error Text="Clone AurorisNet.Umbraco.AppBlocks beside this checkout or set AppBlocksRoot to its location. Expected $(AppBlocksRoot)/src/AppBlocks/buildTransitive/AurorisNet.Umbraco.AppBlocks.targets." />
+  </Target>
 </Project>

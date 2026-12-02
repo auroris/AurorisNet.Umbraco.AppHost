@@ -7,11 +7,7 @@
     <_AppBlocksVersions Condition="'$(AppBlocksRoot)' != ''">$(AppBlocksRoot)/AppBlocks.Versions.props</_AppBlocksVersions>
     <_AppBlocksVersions Condition="'$(_AppBlocksVersions)' == ''">$(MSBuildThisFileDirectory)../AurorisNet.Umbraco.AppBlocks/AppBlocks.Versions.props</_AppBlocksVersions>
   </PropertyGroup>
-  <Import Project="$(_AppBlocksVersions)" Condition="Exists('$(_AppBlocksVersions)')" />
-  <PropertyGroup>
-    <UmbracoVersion Condition="'$(UmbracoVersion)' == ''">18.3.2</UmbracoVersion>
-    <EmbeddedFileProviderVersion Condition="'$(EmbeddedFileProviderVersion)' == ''">10.0.15</EmbeddedFileProviderVersion>
-  </PropertyGroup>
+  <Import Project="$(_AppBlocksVersions)" />
   <ItemGroup>
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.15" />
