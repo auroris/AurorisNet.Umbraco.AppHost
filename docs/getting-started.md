@@ -316,7 +316,7 @@ message that names the mismatch.
     <ProjectReference Include="..\MyHost\MyHost.csproj" />
     <Using Include="Xunit" />
     <Using Include="UmbracoAppHost.Testing" />
-    <Using Include="AppBlocks.Testing" />
+    <Using Include="AurorisNet.AppBlocks.Testing" />
   </ItemGroup>
 </Project>
 ```
@@ -349,7 +349,7 @@ A fixture starts one site for a class of tests. This one signs in a member, save
 through the sample Orders form and reads the `orders` report:
 
 ```csharp
-using AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Blocks;
 using UmbracoAppHost.Testing;
 using Xunit;
 
@@ -369,8 +369,8 @@ public sealed class SiteFixture : IAsyncLifetime
 public sealed class OrdersTests(SiteFixture fixture) : IClassFixture<SiteFixture>
 {
     // The page and its form block; a host's own come from its saved export.
-    private static readonly Guid OrdersFormPage = AppBlockSchema.Key("sample:orders-form");
-    private static readonly Guid OrderForm = AppBlockSchema.Key("sample:form");
+    private static readonly Guid OrdersFormPage = BlockDefinitionKeys.Key("sample:orders-form");
+    private static readonly Guid OrderForm = BlockDefinitionKeys.Key("sample:form");
 
     [Fact]
     public async Task A_member_saves_an_order_and_reads_the_report()

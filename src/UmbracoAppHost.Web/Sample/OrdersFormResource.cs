@@ -1,3 +1,4 @@
+using AurorisNet.AppBlocks;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Data.Common;
@@ -7,10 +8,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
-using AppBlocks.Authentication;
-using AppBlocks.Connections;
-using AppBlocks.Databases;
-using AppBlocks.Forms;
+using AurorisNet.AppBlocks.Authentication;
+using AurorisNet.AppBlocks.Connections;
+using AurorisNet.AppBlocks.Databases;
+using AurorisNet.AppBlocks.Forms;
 
 namespace UmbracoAppHost.Application;
 

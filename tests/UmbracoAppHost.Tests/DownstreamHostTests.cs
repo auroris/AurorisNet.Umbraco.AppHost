@@ -15,11 +15,11 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Services;
 using UmbracoAppHost.Application;
-using AppBlocks.InteractiveReports.DataSources;
-using AppBlocks.DataSources;
-using AppBlocks.Forms;
+using AurorisNet.AppBlocks.InteractiveReports.DataSources;
+using AurorisNet.AppBlocks.DataSources;
+using AurorisNet.AppBlocks.Forms;
 using UmbracoAppHost.Hosting;
-using AppBlocks.Documents.PaperReports;
+using AurorisNet.AppBlocks.Documents.PaperReports;
 
 namespace UmbracoAppHost.Tests;
 
@@ -41,7 +41,7 @@ public sealed class DownstreamHostTests
     private static readonly Guid DataSourcesKey = new("dc3f9857-8628-c80c-fe4a-0e6d4a249318");
 
     internal const string ReportView = """
-        @using AppBlocks.Documents.PaperReports
+        @using AurorisNet.AppBlocks.Documents.PaperReports
         @model PaperReportModel
         @{
             Layout = null;
@@ -142,7 +142,7 @@ public sealed class DownstreamHostTests
 
                 // A template registered later joins the paper report's templates, and leaves them when deleted.
                 var templates = services.GetRequiredService<ITemplateService>();
-                Assert.True((await templates.CreateAsync("Downstream extra", "DownstreamExtra", "@using AppBlocks.Documents.PaperReports\n@model PaperReportModel\n@* A second report template. *@", Constants.Security.SuperUserKey)).Success);
+                Assert.True((await templates.CreateAsync("Downstream extra", "DownstreamExtra", "@using AurorisNet.AppBlocks.Documents.PaperReports\n@model PaperReportModel\n@* A second report template. *@", Constants.Security.SuperUserKey)).Success);
                 Assert.Contains("DownstreamExtra", await AllowedAsync(aliases => aliases.Contains("DownstreamExtra")));
                 Assert.True((await templates.DeleteAsync("DownstreamExtra", Constants.Security.SuperUserKey)).Success);
                 Assert.DoesNotContain("DownstreamExtra", await AllowedAsync(aliases => !aliases.Contains("DownstreamExtra")));

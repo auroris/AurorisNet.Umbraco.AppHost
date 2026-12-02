@@ -3,8 +3,8 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core.Services;
-using AppBlocks.Blocks;
-using AppBlocks.Schedules;
+using AurorisNet.AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Schedules;
 
 namespace UmbracoAppHost.Tests;
 

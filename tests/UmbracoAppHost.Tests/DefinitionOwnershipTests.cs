@@ -1,10 +1,10 @@
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
-using AppBlocks;
-using AppBlocks.DataSources;
-using AppBlocks.Documents;
-using AppBlocks.InteractiveReports;
-using AppBlocks.Setup;
+using AurorisNet.AppBlocks;
+using AurorisNet.AppBlocks.DataSources;
+using AurorisNet.AppBlocks.Documents;
+using AurorisNet.AppBlocks.InteractiveReports;
+using AurorisNet.AppBlocks.Setup;
 using UmbracoAppHost.Hosting;
 
 namespace UmbracoAppHost.Tests;
@@ -17,7 +17,7 @@ public sealed class DefinitionOwnershipTests
 {
     private static readonly string Export = Path.Combine(AppContext.BaseDirectory, "uSync");
 
-    private static readonly AppBlocksSchema[] Schemas =
+    private static readonly PackageDefinitions[] Schemas =
         [new(typeof(AppBlocksExtensions).Assembly), new(typeof(InteractiveReportsExtensions).Assembly), new(typeof(AppBlocksDocumentsExtensions).Assembly)];
 
     /// <summary>The kinds a schema can ship; the file name in the export is what a stale copy in a working folder would have.</summary>
@@ -86,7 +86,7 @@ public sealed class DefinitionOwnershipTests
                 // the host; field settings and every other schema setting must still follow AppBlocks.
                 expected.Remove("areas");
                 actual.Remove("areas");
-                if (element == AppBlocks.Blocks.AppBlockSchema.Key("appForm").ToString()) expected["allowInAreas"] = true;
+                if (element == AurorisNet.AppBlocks.Blocks.BlockDefinitionKeys.Key("appForm").ToString()) expected["allowInAreas"] = true;
             }
             Assert.True(JsonNode.DeepEquals(expected, actual), $"{file}'s {block["label"]} block differs from the schema's.");
         }
@@ -138,12 +138,7 @@ public sealed class DefinitionOwnershipTests
         while (!File.Exists(Path.Combine(repository!.FullName, "UmbracoAppHost.slnx"))) repository = repository.Parent;
         var listed = File.ReadAllLines(Path.Combine(repository.FullName, "deployment", "appblocks-definitions.txt")).Where(line => line.Length > 0).ToArray();
 
-        var expected = new List<string>();
-        foreach (var schema in Schemas)
-        foreach (var kind in Kinds)
-            expected.AddRange(new Microsoft.Extensions.FileProviders.ManifestEmbeddedFileProvider(schema.Assembly).GetDirectoryContents("Schema/" + kind)
-                .Where(file => !file.IsDirectory).Select(file => $"{kind}/{file.Name}"));
-        expected.RemoveAll(AppBlocksDefinitions.HostOwned.Values.Contains);
+        var expected = Schemas.SelectMany(schema => schema.Files()).Except(AppBlocksDefinitions.HostOwned.Values, StringComparer.OrdinalIgnoreCase);
 
         Assert.Equal(expected.Order(StringComparer.OrdinalIgnoreCase), listed.Order(StringComparer.OrdinalIgnoreCase));
         Assert.All(listed, path => Assert.False(File.Exists(Path.Combine(Export, path)), $"{path} is on the list the scripts remove, and the export ships it."));
@@ -159,7 +154,7 @@ public sealed class DefinitionOwnershipTests
         public Installed()
         {
             // The export comes second, as its import does: what the host keeps replaces the schema's.
-            var appHost = new AppBlocksSchema(typeof(UmbracoAppHost.PeoplePicker.PeoplePickerBlock).Assembly);
+            var appHost = new PackageDefinitions(typeof(UmbracoAppHost.PeoplePicker.PeoplePickerBlock).Assembly);
             foreach (var type in SchemaDefinitions("ContentTypes").Concat(appHost.Definitions("ContentTypes")).Concat(ExportDefinitions("ContentTypes").Select(item => item.Definition)))
             {
                 Types[Alias(type)] = type;

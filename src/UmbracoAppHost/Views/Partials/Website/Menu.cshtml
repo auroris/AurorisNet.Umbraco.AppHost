@@ -1,5 +1,5 @@
 @inherits UmbracoViewPage
-@inject AppBlocks.Blocks.AppPageAccess PageAccess
+@inject AurorisNet.AppBlocks.Blocks.AppPageAccess PageAccess
 @{
     var items = await SiteMenu.BuildAuthoredAsync(Model, NavigationQueryService, PublishedStatusFilteringService);
     var site = Model.SiteRoot(NavigationQueryService, PublishedStatusFilteringService);

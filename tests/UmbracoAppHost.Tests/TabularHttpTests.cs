@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using UmbracoAppHost.Application;
-using AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Blocks;
 
 namespace UmbracoAppHost.Tests;
 

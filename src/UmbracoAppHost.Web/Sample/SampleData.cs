@@ -1,7 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using Microsoft.Data.Sqlite;
-using AppBlocks.Databases;
+using AurorisNet.AppBlocks.Databases;
 
 namespace UmbracoAppHost.Application;
 

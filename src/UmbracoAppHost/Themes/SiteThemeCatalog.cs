@@ -1,5 +1,5 @@
 using System.Reflection;
-using AppBlocks.Setup;
+using AurorisNet.AppBlocks.Setup;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
@@ -25,7 +25,7 @@ public static class SiteThemeExtensions
 {
     /// <summary>
     /// Registers <paramref name="theme"/>, its embedded <see cref="ThemeLibrary"/> (when <see cref="SiteTheme.Assembly"/>
-    /// embeds <c>Views/</c> or <c>uSync/</c>), its <see cref="AppBlocksSchema"/> (when it embeds <c>Schema/</c>), and its
+    /// embeds <c>Views/</c> or <c>uSync/</c>), its <see cref="PackageDefinitions"/> (when it embeds <c>Schema/</c>), and its
     /// backoffice <see cref="LoginBranding"/> when provided.
     /// </summary>
     public static IUmbracoBuilder AddSiteTheme(this IUmbracoBuilder builder, SiteTheme theme)
@@ -46,8 +46,8 @@ public static class SiteThemeExtensions
                 services.AddSingleton(new ThemeLibrary(assembly));
 
             if (ThemeLibrary.HasEmbeddedDirectory(assembly, "Schema")
-                && !services.Any(d => d.ServiceType == typeof(AppBlocksSchema) && d.ImplementationInstance is AppBlocksSchema existing && existing.Assembly == assembly))
-                services.AddSingleton(new AppBlocksSchema(assembly));
+                && !services.Any(d => d.ServiceType == typeof(PackageDefinitions) && d.ImplementationInstance is PackageDefinitions existing && existing.Assembly == assembly))
+                services.AddSingleton(new PackageDefinitions(assembly));
         }
         if (theme.Login is { } login)
             services.AddLoginScreen(configuration, login);

@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
-using AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Blocks;
 
 namespace UmbracoAppHost.Tests;
 
@@ -16,9 +16,9 @@ public sealed class ContentBlocksTests
         var config = JsonNode.Parse(XElement.Load(Path.Combine(AppContext.BaseDirectory, "uSync", "DataTypes", "ApplicationApplicationBlocks.config"))
             .Element("Config")!.Value)!;
         var blocks = config["blocks"]!.AsArray().Select(b => b!).ToArray();
-        JsonNode Block(string alias) => blocks.Single(b => b["contentElementTypeKey"]!.GetValue<string>() == AppBlockSchema.Key(alias).ToString());
+        JsonNode Block(string alias) => blocks.Single(b => b["contentElementTypeKey"]!.GetValue<string>() == BlockDefinitionKeys.Key(alias).ToString());
         var content = ApplicationStarter.Key("blockgroup:Content").ToString();
-        foreach (var alias in AppBlockSchema.ContentAliases)
+        foreach (var alias in BlockDefinitionKeys.ContentAliases)
         {
             var block = Block(alias);
             Assert.Equal(content, block["groupKey"]!.GetValue<string>());
@@ -27,7 +27,7 @@ public sealed class ContentBlocksTests
             Assert.Empty(block["areas"]!.AsArray());
         }
         var fields = config["blockGroups"]!.AsArray().Single(group => (string?)group!["name"] == "Form fields")!["key"]!.GetValue<string>();
-        foreach (var alias in AppBlockSchema.FieldAliases)
+        foreach (var alias in BlockDefinitionKeys.FieldAliases)
             Assert.Equal(fields, Block(alias)["groupKey"]!.GetValue<string>());
     }
 

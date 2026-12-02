@@ -1,4 +1,4 @@
-using AppBlocks.Publishing;
+using AurorisNet.AppBlocks.Publishing;
 using Microsoft.Net.Http.Headers;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;

@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using AppBlocks.DataSources;
+using AurorisNet.AppBlocks.DataSources;
 
 namespace UmbracoAppHost.Tests;
 
@@ -10,7 +10,7 @@ internal static class ApplicationStarter
     public const string BlockPageAlias = "webPage";
     public const string BlockPropertyAlias = "applicationBlocks";
     // Sample nodes, block instances and editor groups retain the host's original identities.
-    // Only block type definitions moved to AppBlockSchema's package-owned key seed.
+    // Only block type definitions moved to BlockDefinitionKeys's package-owned key seed.
     public static Guid Key(string value) => new(SHA256.HashData(Encoding.UTF8.GetBytes("UmbracoAppHost.Blocks.v1:" + value))[..16]);
     public static readonly Guid ReportPageKey = Key("sample:orders-block");
     public static readonly Guid FormPageKey = Key("sample:orders-form");

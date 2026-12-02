@@ -1,8 +1,8 @@
 using System.Xml.Linq;
-using AppBlocks;
-using AppBlocks.Documents;
-using AppBlocks.InteractiveReports;
-using AppBlocks.Setup;
+using AurorisNet.AppBlocks;
+using AurorisNet.AppBlocks.Documents;
+using AurorisNet.AppBlocks.InteractiveReports;
+using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
@@ -27,7 +27,7 @@ public sealed class DefinitionInstallTests
     private static IEnumerable<XElement> SchemaDefinitions(string kind) =>
         new[] { typeof(AppBlocksExtensions).Assembly, typeof(InteractiveReportsExtensions).Assembly, typeof(AppBlocksDocumentsExtensions).Assembly,
             typeof(UmbracoAppHost.PeoplePicker.PeoplePickerBlock).Assembly }
-            .SelectMany(assembly => new AppBlocksSchema(assembly).Definitions(kind));
+            .SelectMany(assembly => new PackageDefinitions(assembly).Definitions(kind));
 
     /// <summary>Looks at the site when uSync reaches the first item it imports.</summary>
     private sealed class ImportProbe(IContentTypeService contentTypes, IDataTypeService dataTypes, ProbeResult result) : INotificationAsyncHandler<uSyncImportingItemNotification>
@@ -133,7 +133,7 @@ public sealed class DefinitionInstallTests
                     builder.Services.AddSingleton(probe);
                     builder.Services.AddTransient<INotificationAsyncHandler<uSyncImportingItemNotification>, ImportProbe>();
                     // This assembly embeds no schema, so configuring its block previews fails before boot.
-                    builder.Services.AddSingleton(new AppBlocksSchema(typeof(DefinitionInstallTests).Assembly));
+                    builder.Services.AddSingleton(new PackageDefinitions(typeof(DefinitionInstallTests).Assembly));
                 },
             }, TestContext.Current.CancellationToken);
         });

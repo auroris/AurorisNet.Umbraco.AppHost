@@ -74,7 +74,7 @@ Write-JsonFile (Join-Path $projectRoot appsettings.json) ([ordered]@{
     Accounts = @{ MembersManagedBy = 'Umbraco' }
 })
 Set-Content -LiteralPath (Join-Path $projectRoot 'Views/DownstreamReport.cshtml') -Encoding utf8NoBOM -Value @'
-@using AppBlocks.Documents.PaperReports
+@using AurorisNet.AppBlocks.Documents.PaperReports
 @model PaperReportModel
 @{
     Layout = null;

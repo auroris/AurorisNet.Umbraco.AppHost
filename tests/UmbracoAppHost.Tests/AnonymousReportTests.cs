@@ -4,8 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
-using AppBlocks.Blocks;
-using AppBlocks.InteractiveReports.Blocks;
+using AurorisNet.AppBlocks.Blocks;
+using AurorisNet.AppBlocks.InteractiveReports.Blocks;
 using UmbracoAppHost.Application;
 
 namespace UmbracoAppHost.Tests;
@@ -40,7 +40,7 @@ public sealed class AnonymousReportTests
         Publish(contents, website);
         var body = WebPageTestContent.Empty();
         var block = WebPageTestContent.Merge(body, JsonNode.Parse(ApplicationStarter.ReportContent())!)[0];
-        WebPageTestContent.Layout(body).Add(WebPageTestContent.Wrap(body, AppBlockSchema.RegionAlias, [block]));
+        WebPageTestContent.Layout(body).Add(WebPageTestContent.Wrap(body, BlockDefinitionKeys.RegionAlias, [block]));
         var page = contents.Create("Anonymous report", website.Id, "webPage");
         page.SetCultureName("Anonymous report", "en");
         page.TemplateId = types.Get("webPage")!.DefaultTemplate?.Id;

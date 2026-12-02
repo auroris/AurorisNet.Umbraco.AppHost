@@ -1,5 +1,5 @@
 using System.Text.Json;
-using AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Blocks;
 
 namespace UmbracoAppHost.Application;
 

@@ -1,4 +1,4 @@
-using AppBlocks.Setup;
+using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;

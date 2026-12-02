@@ -1,11 +1,11 @@
-using AppBlocks.Setup;
+using AurorisNet.AppBlocks.Setup;
 using Umbraco.Cms.Core.Events;
 using uSync.BackOffice;
 
 namespace UmbracoAppHost.Hosting;
 
 /// <summary>Which definitions belong to AppBlocks and its companions rather than to this library's saved export.</summary>
-public sealed class AppBlocksDefinitions(IEnumerable<AppBlocksSchema> schemas)
+public sealed class AppBlocksDefinitions(IEnumerable<PackageDefinitions> schemas)
 {
     /// <summary>
     /// The definitions the saved export deliberately keeps although a schema ships the same key. Each one adds something
@@ -19,7 +19,7 @@ public sealed class AppBlocksDefinitions(IEnumerable<AppBlocksSchema> schemas)
         [Guid.Parse("97b36051-4abe-e750-6667-9cb7ee6a9a99")] = "DataTypes/ApplicationApplicationBlocks.config",
         // Documents' schema cannot name site templates. The host gives the type a default template, its place in the tree
         // and its name; PaperReportTemplates rewrites its allowed templates, which is why SiteTools.ps1 lists it as rewritten.
-        // The key is the one AppBlocks derives for paperReport (AppBlockSchema.Key), so it changes with AppBlocks' key seed.
+        // The key is the one AppBlocks derives for paperReport (BlockDefinitionKeys.Key), so it changes with AppBlocks' key seed.
         [Guid.Parse("d37dd9c4-23b9-4299-ae83-5bf6a943a842")] = "ContentTypes/paperreport.config",
     };
 

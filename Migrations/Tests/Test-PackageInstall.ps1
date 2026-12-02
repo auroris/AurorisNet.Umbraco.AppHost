@@ -49,7 +49,7 @@ try {
             $null = New-Item -ItemType Directory -Path "$name/AppBlocks/Code" -Force
             '#error AppBlocks runtime scripts must be excluded from the site build.' | Set-Content "$name/AppBlocks/Code/Probe.cs"
         } else {
-            'Console.WriteLine(typeof(UmbracoAppHost.Testing.TestSite)); Console.WriteLine(typeof(AppBlocks.Testing.TestSiteException));' | Set-Content "$name/Program.cs"
+            'Console.WriteLine(typeof(UmbracoAppHost.Testing.TestSite)); Console.WriteLine(typeof(AurorisNet.AppBlocks.Testing.TestSiteException));' | Set-Content "$name/Program.cs"
         }
         # Reused MSBuild nodes can keep Umbraco task DLLs in this temporary cache locked on Windows.
         Invoke-DotNet restore $project --disable-build-servers --packages "$scratch/packages" --configfile NuGet.Config

@@ -30,7 +30,7 @@ using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
-using AppBlocks.Testing;
+using AurorisNet.AppBlocks.Testing;
 using BreakGlass;
 using IdentityServer.Sso;
 using UmbracoAppHost.Hosting;
@@ -104,7 +104,7 @@ public sealed partial class TestSite : IAsyncDisposable
     /// The SQLite file a connection registered with <c>AddApplicationDatabase</c> opens when nothing configures it, as AppBlocks
     /// resolves it: beside Umbraco's SQLite database, or an existing file under <c>App_Data</c> from before that.
     /// </summary>
-    public string ApplicationDatabaseFile(string fileName) => AppBlocks.Databases.ApplicationDatabase.DataFile(Services, fileName);
+    public string ApplicationDatabaseFile(string fileName) => AurorisNet.AppBlocks.Databases.ApplicationDatabase.DataFile(Services, fileName);
 
     /// <summary>The working uSync folder the site imported on first boot.</summary>
     public string USyncFolder { get; }

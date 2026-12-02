@@ -1,4 +1,5 @@
-using AppBlocks.Connections;
+using AurorisNet.AppBlocks;
+using AurorisNet.AppBlocks.Connections;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 
 namespace UmbracoAppHost;

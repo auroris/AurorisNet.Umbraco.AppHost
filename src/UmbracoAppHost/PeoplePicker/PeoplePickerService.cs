@@ -1,7 +1,7 @@
-using AppBlocks.AccountPickers;
+using AurorisNet.AppBlocks.AccountPickers;
 using System.Text.Json;
-using AppBlocks.DataSources;
-using AppBlocks.Forms;
+using AurorisNet.AppBlocks.DataSources;
+using AurorisNet.AppBlocks.Forms;
 using IdentityServer.Directory;
 using Microsoft.Extensions.Caching.Memory;
 

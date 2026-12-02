@@ -1,6 +1,6 @@
 using System.Text.Json;
-using AppBlocks.Blocks;
-using AppBlocks.Setup;
+using AurorisNet.AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Setup;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Options;
@@ -23,7 +23,7 @@ internal static class BlockPreviews
     public static void Configure(IServiceCollection services)
     {
         services.AddOptions<BlockPreviewOptions>()
-            .Configure<IEnumerable<AppBlocksSchema>, IEnumerable<SiteTheme>, IOptions<HostingSettings>>((options, schemas, themes, hosting) =>
+            .Configure<IEnumerable<PackageDefinitions>, IEnumerable<SiteTheme>, IOptions<HostingSettings>>((options, schemas, themes, hosting) =>
             {
                 // These schemas and simple plugin registrations own their own authoring views.
                 // Plugins with constructor dependencies are merged after boot (and on preview requests) to avoid DI cycles

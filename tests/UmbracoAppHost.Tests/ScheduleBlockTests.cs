@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
-using AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Blocks;
 
 namespace UmbracoAppHost.Tests;
 
@@ -10,7 +10,7 @@ public sealed class ScheduleBlockTests
     [Fact]
     public void Both_grids_offer_the_schedule_in_the_content_group_at_the_root_and_in_areas()
     {
-        var key = AppBlockSchema.Key(AppBlockSchema.ScheduleAlias).ToString();
+        var key = BlockDefinitionKeys.Key(BlockDefinitionKeys.ScheduleAlias).ToString();
         foreach (var file in new[] { "ApplicationApplicationBlocks.config", "WebsiteBlocks.config" })
         {
             var config = JsonNode.Parse(XElement.Load(Path.Combine(AppContext.BaseDirectory, "uSync", "DataTypes", file)).Element("Config")!.Value)!;

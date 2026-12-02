@@ -1,6 +1,6 @@
 using System.Text.Json;
-using AppBlocks.DataSources;
-using AppBlocks.Setup;
+using AurorisNet.AppBlocks.DataSources;
+using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -74,7 +74,7 @@ public sealed class Wave2PrimitivesTests
         using var provider = services.BuildServiceProvider();
         Assert.Same(theme, provider.GetServices<SiteTheme>().Single());
         Assert.Equal(typeof(UmbracoAppHostExtensions).Assembly, provider.GetServices<ThemeLibrary>().Single().Assembly);
-        Assert.Equal(typeof(UmbracoAppHostExtensions).Assembly, provider.GetServices<AppBlocksSchema>().Single().Assembly);
+        Assert.Equal(typeof(UmbracoAppHostExtensions).Assembly, provider.GetServices<PackageDefinitions>().Single().Assembly);
         Assert.Single(provider.GetServices<LoginBranding>());
     }
 

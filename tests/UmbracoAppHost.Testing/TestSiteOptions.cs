@@ -1,5 +1,6 @@
+using AurorisNet.AppBlocks;
 using System.Reflection;
-using AppBlocks.Connections;
+using AurorisNet.AppBlocks.Connections;
 using Microsoft.AspNetCore.Builder;
 
 namespace UmbracoAppHost.Testing;

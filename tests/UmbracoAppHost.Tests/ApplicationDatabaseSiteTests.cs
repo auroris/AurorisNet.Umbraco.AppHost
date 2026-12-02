@@ -3,7 +3,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Xml.Linq;
-using AppBlocks.Forms;
+using AurorisNet.AppBlocks.Forms;
 using InteractiveReport.Core.Execution;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
@@ -44,7 +44,7 @@ public sealed class ApplicationDatabaseSiteTests
             Assert.Equal(500L, Convert.ToInt64(command.ExecuteScalar()));
         }
 
-        using var forms = scope.ServiceProvider.GetRequiredService<AppBlocks.Connections.IApplicationConnectionFactory>().CreateConnection(SampleReport.Connection);
+        using var forms = scope.ServiceProvider.GetRequiredService<AurorisNet.AppBlocks.Connections.IApplicationConnectionFactory>().CreateConnection(SampleReport.Connection);
         forms.Open();
         using var read = forms.CreateCommand();
         read.CommandText = "SELECT COUNT(*) FROM ORDERS";
