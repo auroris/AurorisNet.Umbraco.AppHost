@@ -145,6 +145,8 @@ For a **shared AppHost library definition**:
    purpose, because a copy leaves old files in place.
 3. Review the change and commit it with any related code or view changes.
 
+After building AppHost against a changed AppBlocks schema, run `./build/Update-AppBlocksDefinitions.ps1`. It regenerates the deployment list from the three package manifests and leaves the definitions owned by the Current export with AppHost. `DefinitionOwnershipTests` checks the result against the host ownership declarations.
+
 `reset.ps1` compares the working folder with the saved export before it deletes anything. It
 lists the files that were changed, added or removed in the working folder and asks before
 discarding them. The comparison leaves out AppBlocks' definitions and
