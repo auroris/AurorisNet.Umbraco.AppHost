@@ -43,6 +43,7 @@ public sealed class AppHostStartupTests
             port.Stop();
             var run = AppHostStartup.RunAsync<CaseSite>(["--contentRoot", root, "--InstanceRoot", instance, "--urls", address,
                 "--applicationName", typeof(Program).Assembly.GetName().Name!, "--fault", fault,
+                "--" + TestSite.RunnerAssemblyExclusionSetting, "xunit.",
                 .. (fault == "runtime" ? new[] { "--Umbraco:CMS:Runtime:Mode", "Production" } : Array.Empty<string>()),
                 .. (fault == "cms-database" ? new[] { "--ConnectionStrings:umbracoDbDSN", $"Data Source={Path.Combine(root, "broken.db")}",
                     "--ConnectionStrings:umbracoDbDSN_ProviderName", "Microsoft.Data.Sqlite" } : Array.Empty<string>())], stopped.Token);

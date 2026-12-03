@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup><MigrationsComponent>ApplicationTheme</MigrationsComponent></PropertyGroup>
+  <Import Project="../../../build/AppHostPlugin.props" />
+  <Import Project="Frontend.targets" Condition="Exists('Frontend.targets')" />
+</Project>

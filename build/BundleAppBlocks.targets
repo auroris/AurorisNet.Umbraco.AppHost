@@ -6,9 +6,18 @@
     <PropertyGroup>
       <_BundleDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'appblocks-bundle', '$(PackageVersion)'))</_BundleDirectory>
     </PropertyGroup>
-    <MSBuild Projects="$(MSBuildProjectFullPath);@(BundledProject)" Targets="_GetRestoreProjectStyle;GenerateNuspec"
-             Properties="GenerateComponentSpec=true;NoBuild=true;ContinuePackingAfterGeneratingNuspec=false;NuspecOutputPath=$(_BundleDirectory);PackageVersion=$(PackageVersion)" />
-    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)Bundle-AppBlocks.ps1&quot; -Directory &quot;$(_BundleDirectory).&quot; -HostId &quot;$(PackageId)&quot; -Components &quot;@(BundledProject->'%(Filename)', ',')&quot; -HostProps &quot;$(MSBuildProjectDirectory)\buildTransitive\$(PackageId).props&quot;" />
+    <!-- Plugins compile against core. Only the pack target traverses the reverse edge. -->
+    <!-- NuGet's generated imports exist only after restore. Use separate project evaluations on first pack. -->
+    <MSBuild Projects="@(AppHostPluginProject)" Targets="Restore" Properties="ExcludeRestorePackageImports=true" Condition="'@(AppHostPluginProject)' != ''" />
+    <MSBuild Projects="@(AppHostPluginProject)" Targets="Build" Properties="AppHostBundleBuild=true" Condition="'@(AppHostPluginProject)' != ''" />
+    <ItemGroup>
+      <_BundleComponent Include="@(BundledProject);@(AppHostPluginProject)" />
+      <_PublishedSibling Include="@(PackageVersion)" Condition="$([System.String]::Copy('%(PackageVersion.Identity)').StartsWith('AurorisNet.Umbraco.'))" />
+    </ItemGroup>
+    <MSBuild Projects="$(MSBuildProjectFullPath);@(_BundleComponent)" Targets="_GetRestoreProjectStyle;GenerateNuspec"
+             RemoveProperties="Version;PackageVersion"
+             Properties="GenerateComponentSpec=true;AppHostBundleVersion=$(PackageVersion);NoBuild=true;ContinuePackingAfterGeneratingNuspec=false;NuspecOutputPath=$(_BundleDirectory)" />
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)Bundle-AppBlocks.ps1&quot; -Directory &quot;$(_BundleDirectory).&quot; -HostId &quot;$(PackageId)&quot; -Components &quot;@(_BundleComponent->'%(Filename)', ',')&quot; -PublishedVersions &quot;@(_PublishedSibling->'%(Identity)=%(Version)', ',')&quot; -HostProps &quot;$(MSBuildProjectDirectory)\buildTransitive\$(PackageId).props&quot;" />
     <PropertyGroup>
       <NuspecFile>$(_BundleDirectory)bundled.nuspec</NuspecFile>
     </PropertyGroup>

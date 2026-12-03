@@ -18,6 +18,12 @@
     <!-- The endpoint clients TestSite hands out, and TestSiteException, come from the bundled AppBlocks.Testing assembly. -->
     <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Testing/AppBlocks.Testing.csproj" />
     <ProjectReference Include="@(BundledProject)" />
+    <AppHostPluginProject Include="../../plugins/PeoplePicker/testing/AppHost.PeoplePicker.Testing.csproj" />
+    <!-- TestSite reads the owners' effective account options, including programmatic overrides and disabled SSO providers. -->
+    <ProjectReference Include="$(BreakGlassRoot)/src/AurorisNet.Umbraco.BreakGlass.csproj" Condition="'$(UseBreakGlassSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.BreakGlass" Condition="'$(UseBreakGlassSource)' != 'true'" />
+    <ProjectReference Include="$(IdentityServerSsoRoot)/src/AurorisNet.Umbraco.IdentityServer.SSO.csproj" Condition="'$(UseIdentityServerSsoSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.IdentityServer.SSO" Condition="'$(UseIdentityServerSsoSource)' != 'true'" />
     <InternalsVisibleTo Include="UmbracoAppHost.Tests" />
   </ItemGroup>
   <ItemGroup>

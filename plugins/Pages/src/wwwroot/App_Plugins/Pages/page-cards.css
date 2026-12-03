@@ -1,0 +1,44 @@
+.app-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.app-cards > .app-card {
+  margin: 0;
+  background: var(--ah-surface, #fff);
+  border: 1px solid var(--ah-border, #d9dee4);
+  border-radius: var(--ah-radius, 0.5rem);
+}
+
+.app-cards > .app-card:hover,
+.app-cards > .app-card:focus-within {
+  border-color: var(--ah-accent, currentColor);
+}
+
+.app-cards > .app-card > a {
+  display: block;
+  height: 100%;
+  padding: 1.25rem;
+  text-decoration: none;
+}
+
+.app-cards .app-card-kind {
+  display: block;
+  color: var(--ah-muted, #566074);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.app-cards .app-card-title {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}

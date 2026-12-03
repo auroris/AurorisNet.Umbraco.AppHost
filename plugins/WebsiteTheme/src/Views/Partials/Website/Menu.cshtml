@@ -1,0 +1,25 @@
+@inject UmbracoAppHost.Website.ISiteNavigation Navigation
+@using UmbracoAppHost.Website
+@inject Umbraco.Cms.Core.Services.Navigation.IDocumentNavigationQueryService NavigationQueryService
+@inject Umbraco.Cms.Core.Services.Navigation.IPublishedContentStatusFilteringService PublishedStatusFilteringService
+@inherits UmbracoViewPage
+@{
+    var items = await Navigation.BuildAuthoredAsync(Model, NavigationQueryService, PublishedStatusFilteringService);
+    var site = Model.SiteRoot(NavigationQueryService, PublishedStatusFilteringService);
+}
+@* The site's authored menu; without one, the site and the pages directly beneath it. *@
+<ul class="site-menu">
+    @if (items is not null)
+    {
+        <partial name="Website/MenuItems" model="items" />
+    }
+    else
+    {
+        var candidates = Navigation.Children(site).Prepend(site);
+        foreach (var entry in await Navigation.VisibleAsync(candidates))
+        {
+            <li><a href="@Navigation.Url(entry)" aria-current="@(entry.Key == Model.Key ? "page" : null)">@entry.NavigationTitle()</a></li>
+        }
+    }
+    <li class="site-languages"><partial name="Website/LanguageSelector" /></li>
+</ul>

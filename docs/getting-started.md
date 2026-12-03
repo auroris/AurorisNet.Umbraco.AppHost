@@ -6,8 +6,7 @@ sites and update them, see [Deployment](deployment.md).
 
 ## Run the reference website
 
-Clone `AurorisNet.Umbraco.AppBlocks` beside AppHost. Building needs the .NET 10 SDK, Node 20 or newer, and the sibling checkouts listed in
-[Developing](developing.md).
+Clone `AurorisNet.Umbraco.AppBlocks` beside AppHost. The SDK, Node.js version, and remaining sibling checkouts are listed in [Developing](developing.md).
 
 Open `UmbracoAppHost.slnx` in Visual Studio and start the **Website** launch profile, or run:
 
@@ -39,13 +38,14 @@ Stop the website, then run from the repository in PowerShell 7:
 ```
 
 The script deletes the instance's database files, media, sign-in keys, `instance.json` with its
-administrator credentials, the working uSync folder and Umbraco's temporary caches. It then
-copies the saved export into `reference/uSync/`. The next start installs a new database and
-imports it. Source files are left alone.
+administrator credentials, the working uSync folder and Umbraco's temporary caches. On its
+next start the reference host composes the enabled plugins and its own export, seeds
+`reference/uSync/`, and imports that release into a fresh database.
 
 Before it deletes anything, the script lists the files in `reference/uSync/` that differ from
-the saved export and asks whether to discard them. Answer **No**, copy the files you want to
-keep into `Migrations/1.0.0-Current/uSync/`, and run it again.
+the saved export and asks whether to discard them. Answer **No** to keep working changes.
+Save plugin definitions under `Migrations/1.0.0-Current/<Plugin>/uSync/` and mirror them in Base.
+Save reference-site content under `src/UmbracoAppHost.Web/uSync/`, then run the reset again.
 
 | Parameter | Effect |
 |---|---|
@@ -97,25 +97,27 @@ The project file references the library in the checkout of this repository:
     <CopyRazorGenerateFilesToPublishDirectory>true</CopyRazorGenerateFilesToPublishDirectory>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\AurorisNet.Umbraco.AppHost\src\UmbracoAppHost\UmbracoAppHost.csproj" />
+    <ProjectReference Include="../../../AurorisNet.Umbraco.AppHost/src/UmbracoAppHost/UmbracoAppHost.csproj" />
+    <ProjectReference Include="../../../AurorisNet.Umbraco.AppHost/plugins/Pages/src/AppHost.Pages.csproj" />
+    <ProjectReference Include="../../../AurorisNet.Umbraco.AppHost/plugins/WebsiteTheme/src/AppHost.WebsiteTheme.csproj" />
   </ItemGroup>
 </Project>
 ```
 
 The Razor settings publish templates as files and compile them when they are first rendered,
 which Umbraco needs for templates edited in the backoffice. In Visual Studio, add the library to
-the host's solution with **Add > Existing Project**. AppHost references the sibling AppBlocks, BreakGlass and two IdentityServer projects. Add only AppHost to the solution.
+the host's solution with **Add > Existing Project**. A source host selects the plugins it uses. This example installs the page model and the website theme. The aggregate NuGet package includes all plugins. See [Plugin contracts](plugins.md).
 
 Copy the library's `_ViewImports.cshtml` when you create the project, and commit it. It gives
-the Razor editor the shared namespaces and injected services before the first run:
+the Razor editor Umbraco's imports before the first run. Each view declares the services it consumes.
 
 ```powershell
 New-Item -ItemType Directory -Force src/MyHost.Web/Views | Out-Null
-Copy-Item ../AurorisNet.Umbraco.AppHost/src/UmbracoAppHost/Views/_ViewImports.cshtml src/MyHost.Web/Views/_ViewImports.cshtml
+Copy-Item ../AurorisNet.Umbraco.AppHost/src/UmbracoAppHost/Hosting/_ViewImports.cshtml src/MyHost.Web/Views/_ViewImports.cshtml
 ```
 
 `new-site.ps1 -Project` creates the file when it is missing and leaves an existing one alone, so
-the host can add its own directives. When upgrading to the `AurorisNet.AppBlocks` namespaces, update the host's `Views/_ViewImports.cshtml` too. Compare its `@using` and `@inject` directives with the library's copy and keep your site's additions. Open a templated page after the upgrade to exercise runtime Razor compilation.
+the host can add its own directives. On startup, AppHost upgrades an exact copy of the old generated imports. For a customised `Views/_ViewImports.cshtml`, move `@inject SiteVisitor Visitor` and `@inject UmbracoAppHost.Website.SiteMenu SiteMenu` into the individual views that need visitor state or navigation, and switch them to `IPageVisitor` and `ISiteNavigation`. Remove any unused `@using UmbracoAppHost.Authentication` or `@using UmbracoAppHost.Application`. Keep the site's own directives and open a templated page to check runtime Razor compilation.
 
 `Program.cs` starts the site through AppHost so it can serve the setup page if startup checks fail.
 
@@ -211,9 +213,9 @@ sign-in at `/umbraco`, use `UnattendedUserEmail` and `UnattendedUserPassword` fr
 
 ### The host's export and the library's
 
-Before the first import, the host fills the working folder `instance/uSync/` from the library's
-export and then from the host's own, as [uSync exports](usync-exports.md#first-start) describes.
-A host file at a path the library ships is ignored.
+A managed site starts with the registered plugin exports. A host item with the same identity
+can override a plugin item through uSync’s merge tracker. Ordinary theme libraries fill missing
+identities. AppHost stages the result in `instance/uSync/` for the first import. See [uSync exports](usync-exports.md#first-start).
 
 The project's `uSync/` folder holds the host's own files only: its content, its dictionary keys
 (prefix them with the host's name) and the registrations of its templates. Make them in the
@@ -456,8 +458,8 @@ import depends on also needs `UseInstallSnapshot = false`.
 
 ### Other test runners
 
-The library's defaults exclude assemblies whose names start with `xunit.` from Umbraco's type
+`TestSite` excludes assemblies whose names start with `xunit.` from Umbraco's type
 scan, because xUnit puts runner assemblies beside the test executable. For another runner, add
 its assembly prefixes through `TestSiteOptions.Settings` at an index of 10 or more, such as
 `Umbraco:CMS:TypeFinder:AdditionalAssemblyExclusionEntries:10`. A lower index replaces one of
-the library's entries.
+the test host's entries.

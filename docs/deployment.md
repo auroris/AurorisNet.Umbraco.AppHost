@@ -5,8 +5,8 @@ updating them. Every site created from one build runs the same application. Site
 their database content and instance settings.
 
 Run the scripts with PowerShell 7 (`pwsh`). Windows PowerShell 5.1 cannot run them, so keep the
-`pwsh -File` prefix when starting them from that shell. Publishing needs the .NET 10 SDK,
-Node 20 or newer and the sibling checkouts the repository's README lists. A site needs only the
+`pwsh -File` prefix when starting them from that shell. Publishing needs the SDK, Node.js version,
+and sibling checkouts listed in [Developing](developing.md). A site needs only the
 ASP.NET Core 10 runtime.
 
 ## Create a site
@@ -80,8 +80,10 @@ when the project has none. Commit that file with the project. The build's `app/V
 the library's own copies of the views it ships, whatever the project folder held, so a stale
 copy never reaches a site.
 
-`new-site.ps1` copies the build's `app/uSync/` folder into the site's `uSync/` folder. The
-publish places the library's export and the project's own export there.
+The publish collects the plugins’ uSync files and the host’s export in `app/uSync/`. On first
+start AppHost seeds the site's `uSync/` folder from the enabled plugins and the host. When
+installing older builds that predate plugin inventories, `new-site.ps1` copies the published
+export into the working folder before startup.
 
 ## The site folder
 

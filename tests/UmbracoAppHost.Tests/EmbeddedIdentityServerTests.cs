@@ -420,6 +420,7 @@ public sealed class EmbeddedIdentityServerTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["InstanceRoot"] = Path.Combine(root, "instance"),
+            [TestSite.RunnerAssemblyExclusionSetting] = "xunit.",
             ["EmbeddedIdentityServer:Enabled"] = "false",
         });
         var error = Assert.Throws<InvalidOperationException>(() => builder.AddUmbracoAppHost());

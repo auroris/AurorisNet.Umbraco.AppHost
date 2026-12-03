@@ -5,7 +5,7 @@ namespace UmbracoAppHost.Tests;
 
 public sealed class SampleContentTests
 {
-    /// <summary>The Data sources root's own children that only the samples use; the root and the Welcome report are every site's.</summary>
+    /// <summary>The child data sources used by the reference samples.</summary>
     private static readonly string[] SampleDataSources =
         ["/DataSources/Orders", "/DataSources/Orderslines", "/DataSources/OrdersPrintRows", "/DataSources/Ordersreport", "/DataSources/Orderregionchoices", "/DataSources/Orderstatuschoices",
             "/DataSources/Ordersschedulerows", "/DataSources/Ordersschedulebars", "/DataSources/Ordersschedule"];
@@ -19,12 +19,17 @@ public sealed class SampleContentTests
 
         var sampleFiles = Directory.EnumerateFiles(Path.Combine(ApplicationStarter.SampleExport, "Content"), "*.config").Select(XElement.Load).ToList();
         static bool Under(string path, string root) => path == root || path.StartsWith(root + "/", StringComparison.Ordinal);
-        Assert.All(sampleFiles, file =>
+        // The host supplies its children's parent even when the Reports composer is disabled.
+        var parent = Assert.Single(sampleFiles, file => (string?)file.Element("Info")?.Element("Path") == "/DataSources");
+        var reportsParent = Assert.Single(libraryFiles, file => (string?)file.Element("Info")?.Element("Path") == "/DataSources");
+        Assert.True(XNode.DeepEquals(reportsParent, parent));
+        var samples = sampleFiles.Except([parent]).ToArray();
+        Assert.All(samples, file =>
         {
             var path = file.Element("Info")!.Element("Path")!.Value;
             Assert.True(Under(path, "/SampleApplication") || Under(path, "/WebsiteThemeDemo") || SampleDataSources.Contains(path), path);
             Assert.True(SampleContent.IsSample(file), path);
         });
-        Assert.Equal(sampleFiles.Select(file => Guid.Parse(file.Attribute("Key")!.Value)).Order(), SampleContent.Keys.Order());
+        Assert.Equal(samples.Select(file => Guid.Parse(file.Attribute("Key")!.Value)).Order(), SampleContent.Keys.Order());
     }
 }

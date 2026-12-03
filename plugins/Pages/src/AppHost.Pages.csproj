@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup><MigrationsComponent>Pages</MigrationsComponent></PropertyGroup>
+  <Import Project="../../../build/AppHostPlugin.props" />
+  <ItemGroup>
+    <EmbeddedResource Include="GridDefaults\Views\**\*.cshtml" />
+    <PackageReference Include="Umbraco.Community.UmbNav" />
+  </ItemGroup>
+</Project>

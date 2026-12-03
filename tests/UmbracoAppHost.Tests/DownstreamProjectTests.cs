@@ -58,6 +58,10 @@ public sealed class DownstreamProjectTests
         {
             Assert.Equal(project, state.RootElement.GetProperty("projectRoot").GetString());
             Assert.Equal(Path.Combine(project, "uSync"), state.RootElement.GetProperty("hostExport").GetString());
+            var reportGrids = state.RootElement.GetProperty("gridAllowances").EnumerateArray()
+                .Where(entry => entry.GetProperty("ElementType").GetString() == "appReport")
+                .Select(entry => entry.GetProperty("DataType").GetString()).Order().ToArray();
+            Assert.Equal(["Application: Application blocks", "Website: Page blocks"], reportGrids);
         }
 
         // The host's services, with the project's path, and its database with the project's schema.

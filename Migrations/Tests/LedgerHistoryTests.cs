@@ -33,14 +33,19 @@ public sealed class LedgerHistoryTests
             while (reader.ReadLine() is { } line) lines.Add(line);
             return lines.ToArray();
         }
-        string[] paths = ["Migrations/usync-ledger.jsonl"];
+        var plugins = Directory.EnumerateDirectories(Path.Combine(repo.FullName, "plugins"))
+            .Select(dir => Path.Combine(dir, "src", "usync-ledger.jsonl")).Where(File.Exists)
+            .Select(file => Path.GetRelativePath(repo.FullName, file).Replace('\\', '/')).ToArray();
+        string[] paths = ["Migrations/usync-ledger.jsonl", .. plugins];
+        var union = paths.SelectMany(path => File.ReadAllLines(Path.Combine(repo.FullName, path))).ToHashSet(StringComparer.Ordinal);
         foreach (var path in paths)
         {
             var current = File.ReadAllLines(Path.Combine(repo.FullName, path));
             foreach (var revision in Git("log", "--format=%H", "--diff-filter=AM", "--", path))
             {
                 var previous = Git("show", revision + ":" + path);
-                Assert.True(current.Take(previous.Length).SequenceEqual(previous), $"Keep every line of {path} from {revision}.");
+                if (path == "Migrations/usync-ledger.jsonl") Assert.All(previous, line => Assert.Contains(line, union));
+                else Assert.True(current.Take(previous.Length).SequenceEqual(previous), $"Keep every line of {path} from {revision}.");
             }
         }
     }

@@ -33,3 +33,11 @@ var saved = await form.CreateAsync(new { customer = "Test order" });
 - **Logs & non-xUnit runners:** Full logs write to `umbraco/Logs` (set `TestSiteOptions.Settings[TestSite.ConsoleLogLevelSetting]` for console output). For runners other than xUnit, exclude their assembly prefix at index `10+` in `Umbraco:CMS:TypeFinder:AdditionalAssemblyExclusionEntries:10`.
 
 See [Test a host](https://github.com/auroris/AurorisNet.Umbraco.AppHost/blob/main/docs/getting-started.md#test-a-host) and [MIT License](https://github.com/auroris/AurorisNet.Umbraco.AppHost/blob/main/LICENSE).
+
+## Account helpers
+
+`TestSite` takes the member type for `CreateMember` from SSO's `AccountsSettings.MemberTypeAlias`. When you omit the scheme from `LinkWindowsIdentity`, it uses `IdentityServerSettings.MemberScheme`, including when the site's provider is disabled. Both helpers honor options configured in code. Pass a scheme explicitly to create a link for another provider.
+
+`AdminUserName` is the username requested through the effective BreakGlass options, or the installed Umbraco administrator's username when no rename was requested. Setting `WaitForAdministratorRename` to `false` returns the requested username immediately. The fixture suppresses the host project's `BreakGlass:AdminPassword` and legacy `UmbracoAppHost:AdminPassword` so the unattended installation can use `TestSiteOptions.AdminPassword`. The site's own settings can override these values.
+
+The testing package references BreakGlass and SSO directly for these public helpers. Umbraco's member type service reports the CMS default, its authentication services report registered schemes, and its user service reports the name already stored in the database. The packages' typed options also cover a pending rename, a disabled provider, and programmatic settings on a host that uses either package independently.

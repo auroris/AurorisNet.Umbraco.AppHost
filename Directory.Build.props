@@ -1,12 +1,24 @@
 <Project>
   <PropertyGroup>
     <AppBlocksRoot Condition="'$(AppBlocksRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.AppBlocks'))</AppBlocksRoot>
+    <CultureFallbackRoot Condition="'$(CultureFallbackRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.CultureFallback'))</CultureFallbackRoot>
+    <UseCultureFallbackSource Condition="'$(UseCultureFallbackSource)' == ''">true</UseCultureFallbackSource>
+    <BreakGlassRoot Condition="'$(BreakGlassRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.BreakGlass'))</BreakGlassRoot>
+    <UseBreakGlassSource Condition="'$(UseBreakGlassSource)' == ''">true</UseBreakGlassSource>
+    <IdentityServerSsoRoot Condition="'$(IdentityServerSsoRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.IdentityServer.SSO'))</IdentityServerSsoRoot>
+    <UseIdentityServerSsoSource Condition="'$(UseIdentityServerSsoSource)' == ''">true</UseIdentityServerSsoSource>
+    <IdentityServerDirectoryRoot Condition="'$(IdentityServerDirectoryRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.IdentityServer.Directory'))</IdentityServerDirectoryRoot>
+    <UseIdentityServerDirectorySource Condition="'$(UseIdentityServerDirectorySource)' == ''">true</UseIdentityServerDirectorySource>
+    <IdentityServerRoot Condition="'$(IdentityServerRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.IdentityServer'))</IdentityServerRoot>
+    <UseIdentityServerSource Condition="'$(UseIdentityServerSource)' == ''">$(UseIdentityServerDirectorySource)</UseIdentityServerSource>
   </PropertyGroup>
   <!-- Package metadata for the two packages this repository ships: AurorisNet.Umbraco.AppHost and
        AurorisNet.Umbraco.AppHost.Testing. They always carry the same version, because the testing package
        applies the host's registrations by reflection. The other projects build exactly as before. -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'UmbracoAppHost' or '$(MSBuildProjectName)' == 'UmbracoAppHost.Testing'">
-    <Version>1.0.0-alpha.1</Version>
+    <Version Condition="'$(AppHostBundleVersion)' == ''">1.0.0-alpha.1</Version>
+    <Version Condition="'$(AppHostBundleVersion)' != ''">$(AppHostBundleVersion)</Version>
+    <PackageVersion Condition="'$(AppHostBundleVersion)' != ''">$(AppHostBundleVersion)</PackageVersion>
     <Authors>auroris</Authors>
     <PackageProjectUrl>https://github.com/auroris/AurorisNet.Umbraco.AppHost</PackageProjectUrl>
     <RepositoryUrl>https://github.com/auroris/AurorisNet.Umbraco.AppHost</RepositoryUrl>

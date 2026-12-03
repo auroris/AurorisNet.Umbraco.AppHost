@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services;
 using uSync.BackOffice;
 using uSync.BackOffice.Models;
@@ -26,7 +27,7 @@ public sealed class DefinitionInstallTests
 
     private static IEnumerable<XElement> SchemaDefinitions(string kind) =>
         new[] { typeof(AppBlocksExtensions).Assembly, typeof(InteractiveReportsExtensions).Assembly, typeof(AppBlocksDocumentsExtensions).Assembly,
-            typeof(UmbracoAppHost.PeoplePicker.PeoplePickerBlock).Assembly }
+            typeof(UmbracoAppHost.PeoplePicker.PeoplePickerBlock).Assembly, typeof(UmbracoAppHost.Authentication.SiteVisitor).Assembly, typeof(UmbracoAppHost.Website.SiteMenu).Assembly }
             .SelectMany(assembly => new PackageDefinitions(assembly).Definitions(kind));
 
     /// <summary>Looks at the site when uSync reaches the first item it imports.</summary>
@@ -114,6 +115,53 @@ public sealed class DefinitionInstallTests
         }
         await site.WaitForPublishedAsync(OrdersInteractive, TimeSpan.FromMinutes(2));
         Assert.Contains("\"paperReport\"", contents.GetById(OrdersInteractive)!.GetValue<string>("applicationBlocks", "en"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [OwnInstall]
+    public async Task Page_and_report_text_properties_install_with_reduced_native_defaults(bool publishMemberModels)
+    {
+        var options = new TestSiteOptions
+        {
+            Application = typeof(Program).Assembly,
+            UseInstallSnapshot = false,
+            Settings =
+            {
+                ["Umbraco:CMS:InstallDefaultData:DataTypes:InstallData"] = "None",
+                ["Umbraco:CMS:InstallDefaultData:MediaTypes:InstallData"] = "None",
+                ["Umbraco:CMS:InstallDefaultData:MemberTypes:InstallData"] = "None",
+            },
+        };
+        if (publishMemberModels)
+        {
+            const string section = "Umbraco:CMS:InstallDefaultData:DataTypes";
+            options.Settings[section + ":InstallData"] = "Values";
+            options.Settings[section + ":Values:0"] = Constants.DataTypes.Guids.TextstringGuid.ToString();
+            options.Settings[section + ":Values:1"] = Constants.DataTypes.Guids.CheckboxGuid.ToString();
+            options.Settings[section + ":Values:2"] = Constants.DataTypes.Guids.LabelDateTimeGuid.ToString();
+        }
+        await using var site = await TestSite.StartAsync(options, TestContext.Current.CancellationToken);
+        using var scope = site.CreateScope();
+        var dataTypes = scope.ServiceProvider.GetRequiredService<IDataTypeService>();
+        var contentTypes = scope.ServiceProvider.GetRequiredService<IContentTypeService>();
+        var pages = (await dataTypes.GetAsync(Guid.Parse("f10a6149-4e8d-47f0-a5fb-9cc5d4875701")))!;
+        var reports = (await dataTypes.GetAsync(Guid.Parse("d2730911-9fbd-403d-aed6-d321593bad46")))!;
+        if (publishMemberModels)
+        {
+            var member = await scope.ServiceProvider.GetRequiredService<IMemberTypeService>()
+                .GetAsync(Guid.Parse("d59be02f-1df9-4228-aa1e-01917d806cda"));
+            var published = scope.ServiceProvider.GetRequiredService<IPublishedContentTypeFactory>().CreateContentType(member!);
+            Assert.NotNull(published.GetPropertyType("Username"));
+        }
+        else Assert.Null(await dataTypes.GetAsync(Constants.DataTypes.Guids.TextstringGuid));
+        Assert.NotEqual(pages.ParentId, reports.ParentId);
+        Assert.Equal("Umbraco.TextBox", pages.EditorAlias);
+        Assert.Equal(pages.EditorAlias, reports.EditorAlias);
+        foreach (var (type, property) in new[] { ("pageNavigation", "group"), ("pageNavigation", "link"), ("sitePresentation", "siteTitle"), ("webPageContent", "title") })
+            Assert.Equal(pages.Id, contentTypes.Get(type)!.PropertyTypes.Single(p => p.Alias == property).DataTypeId);
+        Assert.Equal(reports.Id, contentTypes.Get("reportPage")!.PropertyTypes.Single(p => p.Alias == "reportName").DataTypeId);
     }
 
     /// <summary>An invalid package schema stops the host before uSync can import content.</summary>

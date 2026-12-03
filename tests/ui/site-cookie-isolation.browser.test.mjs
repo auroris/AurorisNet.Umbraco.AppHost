@@ -1,12 +1,12 @@
-// Build UmbracoAppHost.Web, then run: node --test tests/ui/site-cookie-isolation.browser.test.mjs
-// Uses PowerShell 7 and the same Playwright installation as people-picker.browser.test.mjs.
+// Build UmbracoAppHost.Web and install the browser fixture with `npm ci --prefix tests/ui`.
+// Run `node --test tests/ui/site-cookie-isolation.browser.test.mjs` with PowerShell 7 and Chromium installed.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:https";
-import { createRequire } from "node:module";
+import { chromium } from "@playwright/test";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -14,8 +14,6 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
-const require = createRequire(resolve(process.env.INTERACTIVE_REPORTS_ROOT || resolve(repo, "../AurorisNet.InteractiveReports"), "package.json"));
-const { chromium } = require("playwright");
 const dll = resolve(process.env.APPHOST_WEB_DLL || resolve(repo, "src/UmbracoAppHost.Web/bin/Debug/net10.0/UmbracoAppHost.Web.dll"));
 
 function createTestCertificate(path, password) {

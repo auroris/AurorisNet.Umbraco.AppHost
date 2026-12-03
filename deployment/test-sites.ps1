@@ -72,8 +72,9 @@ foreach ($name in @('first', 'second')) {
     $site = Get-SafePath $OutputRoot $name
     & (Join-Path $scripts new-site.ps1) -Build $published.Root -Name ('Test' + $name) -Destination $site
     $sites[$name] = $site
-    Assert-True (Test-Path (Join-Path $site 'uSync/usync.config')) 'The saved uSync export was not copied into the site.'
-    Assert-True (Test-Path (Join-Path $site 'uSync/Content')) 'The starter content was not copied into the site.'
+    if (Get-ChildItem -LiteralPath (Join-Path $site 'app/uSync') -File -Filter '.apphost-*.files') {
+        Assert-True (!(Test-Path (Join-Path $site 'uSync/usync.config'))) 'The instance was marked seeded before its composers ran.'
+    }
     $assembly = (Read-JsonFile (Join-Path $site '.apphost/instance.json')).assembly
     Assert-True ($assembly -eq 'UmbracoAppHost.Web.dll') "The site records $assembly as its application, not the reference launcher."
     $settings = Read-JsonFile (Join-Path $site instance.json)
@@ -81,7 +82,7 @@ foreach ($name in @('first', 'second')) {
     Assert-True ($settings.UmbracoAppHost.RedirectToHttps -is [bool] -and !$settings.UmbracoAppHost.RedirectToHttps) 'New instance.json files must set RedirectToHttps to false.'
     # Without a sign-in provider an anonymous request to a signed-in page sees the member sign-in form instead of a challenge.
     $settings.IdentityServer = @{ Enabled = $false }
-    $settings.Accounts.SeedCurrentWindowsUserAsAdministrator = $false
+    $settings.Accounts = @{ SeedCurrentWindowsUserAsAdministrator = $false }
     $settings.Umbraco.CMS.Global.UseHttps = $false
     Write-JsonFile (Join-Path $site instance.json) $settings
     if ($recordsSources) {
@@ -95,6 +96,8 @@ foreach ($name in @('first', 'second')) {
         $response = Wait-TestSite $running $expectedTitle
         Assert-True ($response -and $response.StatusCode -eq 200) "$name home did not render. Logs: $site/app/umbraco/Logs"
         Assert-True ($response.Content -match $expectedTitle) "$name imported content missing."
+        Assert-True (Test-Path (Join-Path $site 'uSync/usync.config')) 'First boot left the working folder unfinished.'
+        Assert-True (Test-Path (Join-Path $site 'uSync/Content')) 'First boot did not seed the starter content.'
         # The Sample Application's home is public; its Orders form uses the Signed-in page template.
         $signIn = Invoke-WebRequest "$($running.Base)/orders-form/" -SkipHttpErrorCheck
         Assert-True ($signIn.StatusCode -eq 200 -and $signIn.Content -match 'loginModel.Username') "$name did not offer the member sign-in form on /orders-form/."
@@ -136,7 +139,7 @@ Set-Content $unknown '@* authored in Umbraco *@'
 # Deployment leaves every working file available to the startup inspection.
 $sharedDefinition = Join-Path $site 'uSync/ContentTypes/webpage.config'
 Add-Content $sharedDefinition '<!-- edited on the site -->'
-$siteContent = Join-Path $site 'uSync/Content/sample-application.config'
+$siteContent = Join-Path $site 'uSync/Content/theme-website.config'
 Add-Content $siteContent '<!-- edited on the site -->'
 $siteDefinition = Join-Path $site 'uSync/ContentTypes/siteowned.config'
 Set-Content $siteDefinition '<ContentType Alias="siteOwned" />'
@@ -170,22 +173,26 @@ try {
     Write-Host 'PASS: the updated site starts on its data and serves its pages and media.'
 } finally { Stop-TestSite $running 'after-update' }
 # A release that changes a shared definition: the update delivers the file, and the site imports it at its next start,
-# before it serves a page. The second build needs the checkout, where one dictionary text is changed while it publishes.
+# before it serves a page. Publish from a disposable copy of the release snapshot so concurrent builds keep their inputs.
 if (!$Build) {
-    $dictionary = (Resolve-Path -Path (Join-Path $scripts 'Migrations/*-Current/uSync/Dictionary/app-skip.config')).Path
+    $migrations = Join-Path $scripts Migrations
+    $releaseSource = Get-SafePath $scripts ('artifacts/site-test-snapshot-' + [guid]::NewGuid().ToString('N'))
+    Copy-Item -LiteralPath (Resolve-Path (Join-Path $migrations '*-Current')).Path -Destination $releaseSource -Recurse
+    $dictionary = Join-Path $releaseSource 'ApplicationTheme/uSync/Dictionary/app-skip.config'
     # The placeholder above is not a definition uSync can import, which the site's next start would try with the rest.
     Remove-Item -LiteralPath $siteDefinition
     foreach ($stale in $staleDefinitions) { Remove-Item -LiteralPath $stale }
     Copy-Item -LiteralPath (Join-Path $published.Root 'app/uSync/ContentTypes/webpage.config') -Destination $sharedDefinition -Force
-    Copy-Item -LiteralPath (Join-Path $published.Root 'app/uSync/Content/sample-application.config') -Destination $siteContent -Force
-    $original = [IO.File]::ReadAllBytes($dictionary)
+    Copy-Item -LiteralPath (Join-Path $published.Root 'app/uSync/Content/theme-website.config') -Destination $siteContent -Force
+    $text = [IO.File]::ReadAllText($dictionary)
+    Assert-True ($text.Contains('>Skip to content<')) "The dictionary item this test changes no longer reads 'Skip to content': $dictionary"
+    [IO.File]::WriteAllText($dictionary, $text.Replace('>Skip to content<', '>Skip to content, release test<'))
+    $snapshot = [IO.Path]::GetRelativePath($migrations,$releaseSource)
     try {
-        $text = [IO.File]::ReadAllText($dictionary)
-        Assert-True ($text.Contains('>Skip to content<')) "The dictionary item this test changes no longer reads 'Skip to content': $dictionary"
-        [IO.File]::WriteAllText($dictionary, $text.Replace('>Skip to content<', '>Skip to content, release test<'))
-        $release = Publish-Reference $scripts '' '' $MsBuildProperties
-    } finally { [IO.File]::WriteAllBytes($dictionary, $original) }
-    if ($recordsSources) { Assert-True (!$release.Manifest.committed) 'A build made from an edited checkout says it was made from committed files.' }
+        $release = Publish-Reference $scripts '' '' (@($MsBuildProperties) + "-p:AppHostInstallSnapshot=$snapshot")
+    } finally {
+        Remove-Item -LiteralPath $releaseSource -Recurse -Force
+    }
     & (Join-Path $scripts update-site.ps1) -Site $site -Build $release.Root
     $releasedState = Read-JsonFile (Join-Path $site '.apphost/instance.json')
     Assert-True ($releasedState.build -eq $release.Manifest.id) 'The release update did not record its build.'

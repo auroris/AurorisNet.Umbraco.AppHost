@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup><MigrationsComponent>BlockPreviews</MigrationsComponent></PropertyGroup>
+  <Import Project="../../../build/AppHostPlugin.props" />
+  <ItemGroup>
+    <PackageReference Include="Umbraco.Community.BlockPreview" />
+  </ItemGroup>
+</Project>

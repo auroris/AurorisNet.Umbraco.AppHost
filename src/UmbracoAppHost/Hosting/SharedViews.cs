@@ -1,6 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using System.Security.Cryptography;
+using System.Text;
+using UmbracoAppHost.Website;
 using AurorisNet.AppBlocks.Publishing;
 using UmbracoAppHost.Themes;
 
@@ -15,21 +19,29 @@ internal static class SharedViews
 {
     private const string Imports = "_ViewImports.cshtml";
 
-    private static readonly IFileProvider Files = new ManifestEmbeddedFileProvider(typeof(SharedViews).Assembly);
+    private static readonly IFileProvider CoreResources = new ManifestEmbeddedFileProvider(typeof(SharedViews).Assembly);
 
     public static void Configure(IServiceCollection services)
     {
+        services.TryAddScoped<IPageVisitor, UmbracoPageVisitor>();
+        services.TryAddScoped<ISiteNavigation, EmptySiteNavigation>();
         services.Configure<MvcOptions>(options => options.Filters.Add(new PageCacheResponseFilter()));
 
         // Umbraco 18 uses runtime compilation for templates edited in the backoffice.
 #pragma warning disable ASPDEPR003
-        services.AddOptions<MvcRazorRuntimeCompilationOptions>().Configure<IWebHostEnvironment, IEnumerable<ThemeLibrary>>((options, environment, libraries) =>
+        services.AddOptions<MvcRazorRuntimeCompilationOptions>().Configure<IWebHostEnvironment, IEnumerable<ThemeLibrary>, IEnumerable<AppHostPluginRegistration>>((options, environment, libraries, registrations) =>
         {
-            options.FileProviders.Add(Files);
-            foreach (var library in libraries) options.FileProviders.Add(library.Files);
+            foreach (var library in Ordered(libraries, registrations).Reverse()) options.FileProviders.Add(library.Files);
             EnsureImports(environment);
         });
 #pragma warning restore ASPDEPR003
+    }
+
+    // Packaged features supply the defaults. A site library may register before Umbraco discovers the plugin composers.
+    internal static IReadOnlyList<ThemeLibrary> Ordered(IEnumerable<ThemeLibrary> libraries, IEnumerable<AppHostPluginRegistration> registrations)
+    {
+        var foundation = registrations.Select(registration => registration.Plugin.GetType().Assembly).ToHashSet();
+        return libraries.OrderBy(library => foundation.Contains(library.Assembly) ? 0 : 1).ToArray();
     }
 
     private static void EnsureImports(IWebHostEnvironment environment)
@@ -37,12 +49,18 @@ internal static class SharedViews
         // Umbraco writes registered templates to the host. Keep their imports available to
         // both runtime compilation and the host's next normal Visual Studio build.
         var imports = Path.Combine(environment.ContentRootPath, "Views", Imports);
-        if (!File.Exists(imports))
-            WriteAtomic(imports, Files.GetFileInfo("Views/" + Imports).CreateReadStream, overwrite: false);
+        var exists = File.Exists(imports);
+        if (exists)
+        {
+            // Replace only the exact generated imports from the pre-plugin release.
+            var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Text(File.ReadAllText(imports)))));
+            if (hash != "296d4fa636267ed1a13cc2b51cdb947d851a9a02c903dc3e7c1f0c25ce193e0b") return;
+        }
+        WriteAtomic(imports, CoreResources.GetFileInfo("Hosting/" + Imports).CreateReadStream, overwrite: exists);
     }
 
     public static void EnsureTemplates(IWebHostEnvironment environment, ILogger logger, IEnumerable<ThemeLibrary> libraries)
-        => EnsureTemplates(environment, logger, libraries.Select(library => library.Files).Prepend(Files));
+        => EnsureTemplates(environment, logger, libraries.Select(library => library.Files));
 
     /// <summary>
     /// Writes each view name's winning version: this library's first, then each theme library's in order, so the last that ships
@@ -100,7 +118,4 @@ internal static class SharedViews
         return reader.ReadToEnd();
     }
 
-    /// <summary>Whether a top-level view is in the host's Views folder or packaged here, the two places Razor finds it.</summary>
-    public static bool Exists(IWebHostEnvironment environment, string name)
-        => File.Exists(Path.Combine(environment.ContentRootPath, "Views", name)) || Files.GetFileInfo("Views/" + name).Exists;
 }

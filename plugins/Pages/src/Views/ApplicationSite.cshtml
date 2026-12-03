@@ -1,0 +1,10 @@
+@inject Umbraco.Cms.Core.Services.Navigation.IDocumentNavigationQueryService NavigationQueryService
+@inject Umbraco.Cms.Core.Services.Navigation.IPublishedContentStatusFilteringService PublishedStatusFilteringService
+@inject AurorisNet.AppBlocks.Blocks.AppPageAssets PageAssets
+@inherits UmbracoViewPage
+@inject UmbracoAppHost.Themes.SiteThemeCatalog Themes
+@{
+    Layout = Themes.ResolveForTemplate(Model, NavigationQueryService, PublishedStatusFilteringService, "ApplicationSite").PageLayout;
+    PageAssets.RegisterPage(Model, NavigationQueryService, PublishedStatusFilteringService, Context);
+}
+<partial name="Pages/Content" />

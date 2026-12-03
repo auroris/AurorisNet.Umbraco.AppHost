@@ -58,6 +58,9 @@ public sealed partial class TestSite : IAsyncDisposable
     /// </summary>
     public const string ConsoleLogLevelSetting = "Serilog:WriteTo:0:Args:restrictedToMinimumLevel";
 
+    /// <summary>Umbraco's assembly filter for xUnit runner assemblies in a test host's dependency context.</summary>
+    public const string RunnerAssemblyExclusionSetting = "Umbraco:CMS:TypeFinder:AdditionalAssemblyExclusionEntries:0";
+
     // 1 while a site of this process is starting or running; see Claim.
     private static int running;
 
@@ -160,7 +163,9 @@ public sealed partial class TestSite : IAsyncDisposable
                 ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(root, "umbraco.db")};Pooling=False",
                 ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
                 ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = options.AdminPassword,
-                ["Umbraco:CMS:Global:UseHttps"] = "false",                ["Umbraco:CMS:Hosting:Debug"] = "false",
+                [RunnerAssemblyExclusionSetting] = builder.Configuration[RunnerAssemblyExclusionSetting] ?? "xunit.",
+                ["Umbraco:CMS:Global:UseHttps"] = "false",
+                ["Umbraco:CMS:Hosting:Debug"] = "false",
                 ["uSync:Settings:ImportAtStartup"] = "None",
                 ["uSync:Settings:ExportOnSave"] = "None",
                 ["uSync:Settings:FirstBootGroup"] = options.FirstBootGroup,
@@ -341,7 +346,6 @@ public sealed partial class TestSite : IAsyncDisposable
         var members = scope.ServiceProvider.GetRequiredService<IMemberService>();
         var memberType = scope.ServiceProvider.GetRequiredService<IOptions<AccountsSettings>>().Value.MemberTypeAlias;
         var member = members.CreateMemberWithIdentity(username, email, name, memberType, isApproved: true);
-        members.Save(member);
         if (groups.Length == 0) return member;
         // AddRole creates a group only when it is missing.
         foreach (var group in groups) members.AddRole(group);

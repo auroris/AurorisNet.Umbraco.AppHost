@@ -11,10 +11,7 @@ theme is chosen, what one consists of, and how to package one as a library.
 | `application` | `AppMaster.cshtml` | `AppSignIn.cshtml` | `/App_Plugins/PaperReports/application-print.css` | An application shell: a header with the account menu, a side menu, and regions with title bars. |
 | `website` | `WebsiteLayout.cshtml` | `WebsiteSignIn.cshtml` | `/App_Plugins/PaperReports/website-print.css` | A small public site: a top bar with the menu, a sidebar and plain typography. |
 
-`AppMaster.cshtml`, `AppSignIn.cshtml` and `WebsiteLayout.cshtml` are generated from the
-templates in [`Frontend`](../Frontend/README.md). The build writes them into the library's
-`Views/` folder and embeds them. Both themes' assets are in one build: `site.css` and `site.js`
-for the website theme, `app.css` and `app.js` for the application theme.
+WebsiteTheme and ApplicationTheme each embed their Razor layouts and partials. Each builds its own stylesheet and script. Pages renders the public page selected in the site’s member sign-in picker. A host with its own page model can register a `SignInComponent` for that selection. Authentication supplies the member sign-in block and its assets. [Frontend builds](../Frontend/README.md)
 
 ## How a page gets its theme
 
@@ -22,10 +19,9 @@ A page takes the theme of its nearest Web Site. `SiteThemeCatalog` resolves it i
 
 1. The site's **Theme** property (`theme`, on the Appearance tab), when it names a registered
    theme.
-2. The default of the site's template: **Website home** selects `website`, and **Application
-   site** selects `application`.
-3. `application` when the site's template is Application site, and `website` otherwise. This
-   step applies to views that pass no default, such as Report Page and Site sign in.
+2. A caller’s explicit default or the template registered in a theme’s `SiteTemplates` list. WebsiteTheme names `WebsiteHome`, and ApplicationTheme names `ApplicationSite`.
+3. The theme registered with `IsDefault`. WebsiteTheme supplies the built-in default. A replacement registered for that alias also applies here.
+4. If the host has just one registered theme alias, its effective theme handles the page. A host with multiple themes needs a matching choice or a default.
 
 A signed-in visitor gets the theme's page layout. Views that require sign-in, such as Report
 Page, use the sign-in layout until the visitor signs in as a member. The layout renders the blocks on the public **Member sign-in page** selected on the site root.
@@ -48,6 +44,21 @@ The layouts supply the theme's stylesheet and render the body. Give them file na
 own: the library rewrites the views it ships at every start, so a layout named like one of
 them would be replaced.
 
+## Migrating existing Razor imports
+
+AppHost updates the old generated `Views/_ViewImports.cshtml` on startup when its contents still match the generated version. Sites with a customised file can keep their own directives and move the following old injections into only the views that consume them.
+
+| Previous global injection | Declaration for the consuming view |
+|---|---|
+| `@inject SiteVisitor Visitor` | `@inject UmbracoAppHost.Themes.IPageVisitor Visitor` |
+| `@inject UmbracoAppHost.Website.SiteMenu SiteMenu` | `@inject UmbracoAppHost.Website.ISiteNavigation Navigation` |
+| `@inject IDocumentNavigationQueryService NavigationQueryService` | Keep this Umbraco service where a view needs the content tree. |
+| `@inject IPublishedContentStatusFilteringService PublishedStatusFilteringService` | Keep this Umbraco service where a view needs published content. |
+| `@inject AurorisNet.AppBlocks.Blocks.AppPageAssets PageAssets` | Keep this AppBlocks service where a view registers assets. |
+| `@inject Umbraco.Cms.Core.Services.ITemplateService TemplateService` | Keep this Umbraco service where a view resolves templates. |
+
+The old generated file imported `UmbracoAppHost.Authentication`, `IdentityServer.Sso`, `UmbracoAppHost.Application`, `UmbracoAppHost.Website`, `AurorisNet.AppBlocks.Authentication` and `AurorisNet.AppBlocks.Publishing`. Move any required namespaces to the owning view or use a fully qualified type. A theme that renders the sign-in body can call `@await UmbracoAppHost.Themes.SignInComponent.RenderAsync(Component, Context, Model)`. A template that formerly passed `SiteThemeCatalog.Application` or `.Website` as an explicit default can call `catalog.ResolveForTemplate(Model, navigation, published, "ApplicationSite")` or use `"WebsiteHome"`. A host with a registered or custom `SiteTheme` can continue passing it to `ResolveForAsync`.
+
 ## What a theme styles
 
 AppBlocks' block partials emit the same markup under every theme: Umbraco's block grid classes
@@ -66,45 +77,45 @@ The two themes style them in these files:
 
 | Theme | Stylesheet | Columns stack |
 |---|---|---|
-| Application | `Frontend/src/app/scss/_layouts.scss` | At 48rem and below, where the side menu becomes an overlay. |
-| Website | `Frontend/src/website/scss/_blocks.scss` | Below 48rem. |
+| Application | `plugins/ApplicationTheme/Frontend/src/scss/_layouts.scss` | At 48rem and below, where the side menu becomes an overlay. |
+| Website | `plugins/WebsiteTheme/Frontend/src/scss/_blocks.scss` | Below 48rem. |
 
 Twelve grid tracks have eleven gaps whatever the blocks span, so both themes cap the column gap
 at 3% of the grid's width. A fieldset in a narrow column then stays inside it.
 
-A theme of your own can import the two files every theme shares:
-`Frontend/src/scss/site/_blockgridlayout.scss`, the grid, and
-`Frontend/src/scss/components/_forms.scss`, the forms. The forms file reads the tokens
+Each theme owns the grid and form styles it uses. The bundled themes keep these files under their own `Frontend/src/scss/` directory. The forms stylesheet reads the tokens
 `--ah-accent`, `--ah-radius`, `--ah-surface`, `--ah-surface-alt`, `--ah-border`, `--ah-ink`,
 `--ah-muted`, `--ah-input-border` and `--ah-form-padding`, which the theme defines. AppBlocks'
 [styling guide](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/docs/site-integration.md#styling)
 lists the `--app-` tokens of the blocks' own stylesheet.
 
+Pages registers its child-page cards stylesheet whenever it renders a list. Themes can brand it with `--ah-accent`, `--ah-surface`, `--ah-muted`, `--ah-radius` and `--ah-border`. Set `--apphost-signin-accent` on the sign-in shell to brand Authentication’s sign-in block.
+
 ## A theme library
 
-A branded theme is a Razor class library with its own frontend build. A site references it and
-gets the theme. The library registers three things from an `IComposer`:
+A branded theme is a Razor class library with its own frontend build. Register it from an Umbraco composer.
 
 ```csharp
 public sealed class MyThemeComposer : IComposer
 {
     public void Compose(IUmbracoBuilder builder)
     {
-        builder.Services.AddSingleton(new SiteTheme("website", "MyLayout.cshtml", "MySignIn.cshtml"));
-        builder.Services.AddSingleton(new ThemeLibrary(typeof(MyThemeComposer).Assembly));
-        builder.Services.AddLoginScreen(builder.Config, "mytheme/logo.svg", "mytheme/panel.jpg");
+        builder.AddSiteTheme(new SiteTheme(
+            "website", "MyLayout.cshtml", "MySignIn.cshtml",
+            Assembly: typeof(MyThemeComposer).Assembly,
+            Login: new LoginBranding("mytheme/logo.svg", "mytheme/panel.jpg"))
+        {
+            SiteTemplates = ["WebsiteHome"],
+            IsDefault = true,
+        });
     }
 }
 ```
 
-- `SiteTheme` names the layouts, as above.
-- `ThemeLibrary` hands the host the assembly's embedded files. Its `Views/` folder is supplied
-  as the library's own views are: Razor finds every view, and the top-level ones are written to
-  the project's `Views/` folder before uSync imports. When two libraries ship a view of the same
-  name, the one registered last wins and is the only one written. Its `uSync/` files are copied into a new
-  working uSync folder, at paths that neither the library's export nor the project's export
-  ships. The project file sets `GenerateEmbeddedFilesManifest` to `true` and embeds both folders.
-- `AddLoginScreen` is optional and brands the login screen; see
-  [Login screen and backoffice](backoffice.md#brand-the-login-screen).
+- `SiteTheme` names the layouts, template choices and default. Specifying these choices lets this theme run independently of the bundled WebsiteTheme.
+- `AddSiteTheme` registers the assembly’s embedded `Views/` and `uSync/` through `ThemeLibrary`, and its `Schema/` through `PackageDefinitions` when present. Set `GenerateEmbeddedFilesManifest` to `true` and embed the folders that this theme owns.
+- Razor can read the embedded partials directly. Before uSync runs, AppHost writes the winning top-level templates to the host’s `Views/` folder. Feature plugins provide the defaults. A site theme library can override one of those views. Within either group, the library registered last wins.
+- When creating the working export, a plain theme library fills missing paths. A theme registered through `AddAppHostPlugin` contributes its export to the foundation.
+- `Login` supplies the optional backoffice branding. [Login screen and backoffice](backoffice.md#brand-the-login-screen)
 
 Serve the library's static files under paths of its own, so they do not replace the library's.

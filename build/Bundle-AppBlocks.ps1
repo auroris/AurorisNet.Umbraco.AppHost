@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory)][string] $Directory,
     [Parameter(Mandatory)][string] $HostId,
     [Parameter(Mandatory)][string] $Components,
+    [string] $PublishedVersions,
     [string] $HostProps
 )
 $ErrorActionPreference = 'Stop'
@@ -24,22 +25,32 @@ if ($HostProps -and (Test-Path -LiteralPath $HostProps)) {
 $group = $spec.package.metadata.dependencies.group
 $imports = [xml]'<Project />'
 $dependencies = @{}
+# Local source checkouts can have development-only versions. Consumers restore the centrally pinned releases.
+$pins = @{}
+foreach ($pair in ($PublishedVersions -split ',' | Where-Object { $_ })) {
+    $id, $version = $pair -split '=', 2
+    $pins[$id] = $version
+}
 $bundledIds = @($Components.Split(',') | ForEach-Object { "AurorisNet.Umbraco.$_" })
 foreach ($dependency in @($group.dependency)) {
-    if ($dependency.id -in $bundledIds -or $dependency.id -like 'AurorisNet.Umbraco.AppBlocks*') {
+    if ($pins.ContainsKey($dependency.id)) { $dependency.version = $pins[$dependency.id] }
+    if ($dependency.id -eq $HostId -or $dependency.id -in $bundledIds -or $dependency.id -like 'AurorisNet.Umbraco.AppBlocks*') {
         $null = $group.RemoveChild($dependency)
     } else {
         $dependencies[$dependency.id] = $dependency.version
     }
 }
 
+$exportPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($entry in $spec.package.files.file) { [void]$exportPaths.Add($entry.target.Replace('\', '/').TrimStart('/')) }
 foreach ($component in $Components.Split(',')) {
     $id = "AurorisNet.Umbraco.$component"
     $componentSpec = $specs[$id]
     $componentGroup = $componentSpec.package.metadata.dependencies.group
     if ($group.targetFramework -ne $componentGroup.targetFramework) { throw "Framework mismatch for $id." }
     foreach ($dependency in $componentGroup.dependency) {
-        if ($dependency.id -in $bundledIds -or $dependency.id -like 'AurorisNet.Umbraco.AppBlocks*') { continue }
+        if ($pins.ContainsKey($dependency.id)) { $dependency.version = $pins[$dependency.id] }
+        if ($dependency.id -eq $HostId -or $dependency.id -in $bundledIds -or $dependency.id -like 'AurorisNet.Umbraco.AppBlocks*') { continue }
         if ($dependencies.ContainsKey($dependency.id)) {
             if ($dependencies[$dependency.id] -ne $dependency.version) { throw "Conflicting versions of $($dependency.id) in $HostId and $id." }
         } else {
@@ -48,9 +59,18 @@ foreach ($component in $Components.Split(',')) {
         }
     }
 
+    foreach ($rule in @($componentSpec.package.metadata.contentFiles.files | Where-Object { $_ -and $_.include -like 'any/*/uSync/*' })) {
+        $destination = $spec.package.metadata.contentFiles
+        if (!$destination) {
+            $destination = $spec.CreateElement('contentFiles', $spec.DocumentElement.NamespaceURI)
+            $null = $spec.package.metadata.AppendChild($destination)
+        }
+        $null = $destination.AppendChild($spec.ImportNode($rule, $true))
+    }
     foreach ($file in $componentSpec.package.files.file) {
         $target = $file.target.Replace('\', '/').TrimStart('/')
-        if ($target -like 'lib/*') {
+        if ($target -like 'lib/*' -or $target -like 'content/uSync/*' -or $target -like 'contentFiles/any/*/uSync/*') {
+            if ($target -match '^(content|contentFiles)/' -and !$exportPaths.Add($target)) { throw "Duplicate packaged uSync path $target in $id." }
             $null = $spec.package.files.AppendChild($spec.ImportNode($file, $true))
         } elseif ($target -match '^(build|buildMultiTargeting|buildTransitive|staticwebassets)/') {
             # Preserve the paths between each Razor SDK manifest and the assets it describes.

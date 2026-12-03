@@ -1,4 +1,4 @@
-using Microsoft.Extensions.FileProviders;
+using System.Reflection;
 using UmbracoAppHost.Themes;
 
 namespace UmbracoAppHost.Hosting;
@@ -8,8 +8,6 @@ internal static class USyncFiles
 {
     /// <summary>The host's own saved export, relative to its <see cref="AppHostProject"/> root; empty disables it.</summary>
     public const string HostExportSetting = "UmbracoAppHost:HostExport";
-
-    private static readonly IFileProvider Files = new ManifestEmbeddedFileProvider(typeof(USyncFiles).Assembly, "uSync");
 
     /// <summary>
     /// The folder <see cref="HostExportSetting"/> names (default <c>uSync</c>) as an absolute path, or null when the
@@ -23,6 +21,6 @@ internal static class USyncFiles
             ? folder : null;
     }
 
-    public static void EnsureWorkingCopy(string destination, string? hostExport, ILogger logger, IEnumerable<ThemeLibrary>? libraries = null)
-        => ReinstallFiles.EnsureWorkingCopy(Files, destination, hostExport, logger, (libraries ?? []).Select(library => library.Files));
+    public static void EnsureWorkingCopy(IReadOnlyList<Assembly> foundation, string destination, string? hostExport, ILogger logger, IEnumerable<ThemeLibrary>? libraries = null)
+        => ReinstallFiles.EnsureWorkingCopy(foundation, destination, hostExport, logger, (libraries ?? []).Where(library => !foundation.Contains(library.Assembly)).Select(library => library.Files));
 }

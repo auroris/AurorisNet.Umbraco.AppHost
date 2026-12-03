@@ -8,11 +8,12 @@ page admits.
 | Package | Provides | Registered by |
 |---|---|---|
 | [`AurorisNet.Umbraco.BreakGlass`](https://github.com/auroris/AurorisNet.Umbraco.BreakGlass) | The configured administrator password and debug sign-in | Its own composer |
-| [`AurorisNet.Umbraco.IdentityServer.SSO`](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.SSO) | The OpenID Connect provider, the embedded identity server, login flows, configured accounts and account retirement | `AddUmbracoAppHost`, which calls `AddSingleSignOn` |
+| [`AurorisNet.Umbraco.IdentityServer.SSO`](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.SSO) | The OpenID Connect provider, the embedded identity server, login flows, configured accounts and account retirement | The Authentication plugin calls `AddSingleSignOn` |
 | [`AurorisNet.Umbraco.IdentityServer.Directory`](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.Directory) | The **Add from directory** button in Users and Members | Its own composer |
 
-Each package's README lists its settings. AppHost supplies SSO and directory defaults in
-`src/UmbracoAppHost/Hosting/defaults.json`. Each site opts into BreakGlass separately. Restart the site
+Each package's README lists its settings. Authentication supplies managed-site defaults in
+`plugins/Authentication/src/defaults.json`. Reports supplies its account policy settings in
+`plugins/Reports/src/defaults.json`. Each site opts into BreakGlass separately. Restart the site
 after changing a `BackOfficeLogin`, `IdentityServer` or `EmbeddedIdentityServer` setting.
 
 Each installation has its own sign-in cookies. For sites sharing a hostname, see
@@ -157,7 +158,7 @@ The single sign-on package and AppHost share the `Accounts` section.
 
 | `Accounts` setting | This host's default | Effect |
 |---|---|---|
-| `EnsureMemberGroups` | `Report Users`, `Users` | Member groups created when missing. |
+| `EnsureMemberGroups` | `Users` | Member groups created when missing. A site can configure additional groups here. |
 | `BackOfficeMemberGroups` | empty | Member groups granted when a backoffice user is created. An empty list still provisions a matching member. |
 | `EnsureUserGroups`, `EnsureBackOfficeUsers`, `EnsureMembers` | empty | User groups and accounts created when missing. |
 | `MemberTypeAlias` | `Member` | The type used for new backoffice users' members, configured members and, by default, directory members. |
@@ -179,7 +180,8 @@ AppHost prepares the groups used by imported content and configured users during
 
 AppHost provisions a website member when an administrator creates or invites a backoffice
 user, when startup creates a configured user, or when single sign-on creates a user. A fresh
-installation also provisions a member for its built-in administrator.
+installation also provisions a member for its built-in administrator. API users remain
+backoffice service accounts and receive no website member or member groups.
 
 Set the member groups in the site's `instance.json` and restart the site. For example,
 this grants new backoffice users the **Portal staff** and **Reviewers** member groups.

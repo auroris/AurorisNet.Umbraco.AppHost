@@ -7,6 +7,7 @@ function Read-EmbeddedXml($Section, [int] $Offset) {
 
 function Get-ExportOwners([string] $BuildOutput, [string] $HostAssembly) {
     $owners = @{}
+    $relationships = @{}
     foreach ($dll in Get-ChildItem -LiteralPath $BuildOutput -Filter '*.dll' -File) {
         $stream = $dll.OpenRead()
         $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
@@ -23,7 +24,7 @@ function Get-ExportOwners([string] $BuildOutput, [string] $HostAssembly) {
             if (!$offsets.ContainsKey($manifest)) { continue }
             $section = $pe.GetSectionData($pe.PEHeaders.CorHeader.ResourcesDirectory.RelativeVirtualAddress)
             $files = Read-EmbeddedXml $section $offsets[$manifest]
-            foreach ($file in $files.SelectNodes("/Manifest/FileSystem/Directory[@Name='Schema' or @Name='uSync']//File")) {
+            foreach ($file in $files.SelectNodes("/Manifest/FileSystem/Directory[@Name='Schema' or @Name='uSync' or @Name='Relationships']//File")) {
                 if ($file.Name -notlike '*.config' -or $file.Name -eq 'usync.config') { continue }
                 $directory = $file.ParentNode
                 $path = $file.Name
@@ -33,12 +34,27 @@ function Get-ExportOwners([string] $BuildOutput, [string] $HostAssembly) {
                 }
                 if ($directory.Name -eq 'uSync' -and $dll.BaseName -eq $HostAssembly) { continue }
                 $xml = Read-EmbeddedXml $section $offsets[$file.ResourcePath]
-                $owner = [pscustomobject]@{ Assembly = $dll.BaseName; Path = $path; Xml = $xml.DocumentElement.OuterXml }
-                $owners[$path] = $owner
-                $key = $xml.DocumentElement.GetAttribute('Key')
-                if ($key) { $owners[$key] = $owner }
+                if ($directory.GetAttribute('Name') -eq 'Relationships') {
+                    $key = $xml.DocumentElement.GetAttribute('Key')
+                    foreach ($xpath in 'Structure/ContentType','Info/AllowedTemplates/Template') {
+                        foreach ($entry in $xml.DocumentElement.SelectNodes($xpath)) {
+                            $relationships[$key] += @([pscustomobject]@{ Assembly = $dll.BaseName; XPath = $xpath; Entry = $entry })
+                        }
+                    }
+                    continue
+                }
+                $owner = [pscustomobject]@{ Assembly = $dll.BaseName; Source = $directory.GetAttribute('Name'); Path = $path; Xml = $xml.DocumentElement.OuterXml; Relationships = @() }
+                $ids = @($path, $xml.DocumentElement.GetAttribute('Key'))
+                if ($xml.DocumentElement.LocalName -eq 'Language') { $ids += "Language/$($xml.DocumentElement.IsoCode)" }
+                foreach ($id in $ids | Where-Object { $_ }) {
+                    # A site-owned definition may intentionally override an AppBlocks schema with the same identity.
+                    if (!$owners.ContainsKey($id) -or $owner.Source -eq 'uSync') { $owners[$id] = $owner }
+                }
             }
         } finally { $pe.Dispose(); $stream.Dispose() }
+    }
+    foreach ($key in $relationships.Keys) {
+        if ($owners.ContainsKey($key)) { $owners[$key].Relationships = $relationships[$key] }
     }
     return $owners
 }

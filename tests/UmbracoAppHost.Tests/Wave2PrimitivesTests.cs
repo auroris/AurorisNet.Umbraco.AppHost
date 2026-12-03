@@ -60,12 +60,13 @@ public sealed class Wave2PrimitivesTests
         var configuration = new ConfigurationBuilder().Build();
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
+        var assembly = typeof(UmbracoAppHost.Pages.PagesPlugin).Assembly;
         var theme = new SiteTheme(
             Alias: "custom",
             PageLayout: "CustomMaster.cshtml",
             SignInLayout: "CustomSignIn.cshtml",
             PrintStylesheet: "/custom/print.css",
-            Assembly: typeof(UmbracoAppHostExtensions).Assembly,
+            Assembly: assembly,
             Stylesheet: "/custom/site.css",
             Login: new LoginBranding("custom/logo.svg", "custom/panel.jpg"));
 
@@ -73,8 +74,8 @@ public sealed class Wave2PrimitivesTests
 
         using var provider = services.BuildServiceProvider();
         Assert.Same(theme, provider.GetServices<SiteTheme>().Single());
-        Assert.Equal(typeof(UmbracoAppHostExtensions).Assembly, provider.GetServices<ThemeLibrary>().Single().Assembly);
-        Assert.Equal(typeof(UmbracoAppHostExtensions).Assembly, provider.GetServices<PackageDefinitions>().Single().Assembly);
+        Assert.Equal(assembly, provider.GetServices<ThemeLibrary>().Single().Assembly);
+        Assert.Equal(assembly, provider.GetServices<PackageDefinitions>().Single().Assembly);
         Assert.Single(provider.GetServices<LoginBranding>());
     }
 

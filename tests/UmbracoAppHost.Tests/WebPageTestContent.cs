@@ -52,9 +52,12 @@ internal static class WebPageTestContent
     }
 
     internal static JsonNode Add(JsonNode content, string alias, params (string Alias, string Value)[] values)
+        => Add(content, BlockDefinitionKeys.Key(alias), values);
+
+    internal static JsonNode Add(JsonNode content, Guid elementType, params (string Alias, string Value)[] values)
     {
         var key = Guid.NewGuid().ToString();
-        var block = new JsonObject { ["key"] = key, ["contentTypeKey"] = BlockDefinitionKeys.Key(alias).ToString(), ["values"] = new JsonArray() };
+        var block = new JsonObject { ["key"] = key, ["contentTypeKey"] = elementType.ToString(), ["values"] = new JsonArray() };
         foreach (var value in values) SetValue(block, value.Alias, value.Value);
         content["contentData"]!.AsArray().Add(block);
         content["expose"]!.AsArray().Add(new JsonObject { ["contentKey"] = key, ["culture"] = null, ["segment"] = null });

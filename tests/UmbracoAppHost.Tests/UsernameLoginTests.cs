@@ -48,8 +48,8 @@ public sealed class UsernameLoginTests
             ["Umbraco:CMS:Unattended:UnattendedUserEmail"] = email,
             ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = password,
             ["Umbraco:CMS:Hosting:Debug"] = "false",
-            // CreateUmbracoBuilder scans assemblies before the library's defaults, which exclude these, are added.
-            ["Umbraco:CMS:TypeFinder:AdditionalAssemblyExclusionEntries:0"] = "xunit.",
+            [TestSite.RunnerAssemblyExclusionSetting] = "xunit.",
+            ["Directory:GlobalSearchMinLength"] = "5",
             ["uSync:Settings:ExportOnSave"] = "None",
             ["uSync:Settings:RootFolder"] = Path.Combine(root, "uSync"),
             ["uSync:Settings:FirstBootGroup"] = "Settings",
@@ -63,6 +63,12 @@ public sealed class UsernameLoginTests
         else
             builder.CreateUmbracoBuilder().AddBackOffice().AddWebsite().AddComposers()
                 .AddUmbracoAppHost(builder.Configuration).Build();
+
+        // Only the managed entry point loads plugin defaults. A host's settings retain precedence.
+        Assert.Equal(useWebBuilder ? "umbraco-backoffice" : null, builder.Configuration["IdentityServer:ClientId"]);
+        Assert.Equal(useWebBuilder ? true : (bool?)null, builder.Configuration.GetValue<bool?>("InteractiveReport:WhoamiEnabled"));
+        Assert.Equal(useWebBuilder ? true : (bool?)null, builder.Configuration.GetValue<bool?>("BlockPreview:BlockGrid:Enabled"));
+        Assert.Equal(5, builder.Configuration.GetValue<int>("Directory:GlobalSearchMinLength"));
 
         UmbracoTestSupport.UseSingleServer(builder.Services);
         await using var app = builder.Build();

@@ -1,0 +1,17 @@
+{
+  "Accounts": {
+    "ReportAdministratorUserGroups": [
+      "admin",
+      "interactiveReportAdministrators"
+    ],
+    "AllowAnonymousReportBlocks": false
+  },
+  "AppBlocks": {
+    "IncludeBackOfficeReports": true
+  },
+  "InteractiveReport": {
+    "WhoamiEnabled": true,
+    "Administrators": [],
+    "SavedReports": {}
+  }
+}

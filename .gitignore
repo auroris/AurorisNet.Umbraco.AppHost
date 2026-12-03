@@ -6,4 +6,15 @@
 [Bb]in/
 [Oo]bj/
 artifacts/
+TestResults/
 reference/
+# Umbraco and npm build outputs of individual plugins and their test hosts.
+/plugins/**/appsettings-schema*.json
+/plugins/**/umbraco-package-schema.json
+/plugins/**/node_modules/
+/tests/ui/node_modules/
+/plugins/**/dist/
+/plugins/**/umbraco/
+/plugins/**/App_Data/
+/tests/**/appsettings-schema*.json
+/tests/**/umbraco-package-schema.json

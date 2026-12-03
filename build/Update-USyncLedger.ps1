@@ -3,17 +3,26 @@
 param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string] $Release,
     [string] $Ledger,
+    [string] $Plugin,
     [string[]] $ItemFiles
 )
 
 $ErrorActionPreference = 'Stop'
 $migrations = Join-Path $PSScriptRoot '../Migrations'
-if (!$Ledger) { $Ledger = Join-Path $migrations 'usync-ledger.jsonl' }
+if ($Plugin) {
+    $owner = @(Get-ChildItem -Path (Join-Path $PSScriptRoot '../plugins/*/src/AppHost.*.csproj') | Where-Object { $_.Directory.Parent.Name -eq $Plugin })
+    if ($owner.Count -ne 1 -or $Ledger) { throw 'Use one existing -Plugin or an explicit -Ledger.' }
+    $Ledger = Join-Path $owner[0].DirectoryName 'usync-ledger.jsonl'
+} elseif (!$Ledger) { $Ledger = Join-Path $migrations 'usync-ledger.jsonl' }
 if (!$PSBoundParameters.ContainsKey('ItemFiles')) {
     $snapshots = @(Get-ChildItem -LiteralPath $migrations -Directory -Filter '*-Current')
     if ($snapshots.Count -ne 1) { throw 'Expected one Current install snapshot.' }
-    $export = Join-Path $snapshots[0].FullName 'uSync'
-    $ItemFiles = @(Get-ChildItem -LiteralPath $export -Recurse -File -Filter '*.config' | Where-Object Name -ne 'usync.config' | ForEach-Object FullName)
+    if (!$Plugin) { throw 'Select the owner with -Plugin, or supply -ItemFiles and -Ledger for a host export.' }
+    $component = Join-Path $snapshots[0].FullName $Plugin
+    $ItemFiles = @(foreach ($source in 'uSync','Schema') {
+        $export = Join-Path $component $source
+        if (Test-Path -LiteralPath $export) { Get-ChildItem -LiteralPath $export -Recurse -File -Filter '*.config' | Where-Object Name -ne 'usync.config' | ForEach-Object FullName }
+    })
 }
 
 # uSync resolves languages by ISO code. Its language Key attribute is synthetic.

@@ -1,0 +1,30 @@
+@inject UmbracoAppHost.Themes.IPageVisitor PageVisitor
+@inject Umbraco.Cms.Core.Services.Navigation.IDocumentNavigationQueryService NavigationQueryService
+@inject Umbraco.Cms.Core.Services.Navigation.IPublishedContentStatusFilteringService PublishedStatusFilteringService
+@inject AurorisNet.AppBlocks.Blocks.AppPageAssets PageAssets
+@inject Umbraco.Cms.Core.Services.ITemplateService TemplateService
+@inherits UmbracoViewPage<object>
+@inject UmbracoAppHost.Themes.SiteThemeCatalog Themes
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var page = Model is Umbraco.Cms.Core.Models.IContentModel content ? content.Content : Model as IPublishedContent;
+    if (page is null)
+    {
+        // Older paper reports can still have this template selected in their saved content.
+        Layout = null;
+        @await Html.PartialAsync("~/Views/TabularPaperReport.cshtml", Model)
+        return;
+    }
+    PageAssets.RegisterPage(page, NavigationQueryService, PublishedStatusFilteringService, Context);
+    var visitor = await PageVisitor.GetAsync();
+    Layout = (await Themes.ResolveForAsync(page, NavigationQueryService, PublishedStatusFilteringService, TemplateService)).LayoutFor(visitor.IsSignedIn);
+    // The routes follow AppBlocks' configured route root, as the Interactive Report block's do.
+    var reports = Context.Request.PathBase + AurorisNet.AppBlocks.InteractiveReports.Reports.InteractiveReportsSite.ReportsRouteFor(Configuration);
+    var download = Context.Request.PathBase + AurorisNet.AppBlocks.InteractiveReports.Reports.InteractiveReportsSite.DownloadRouteFor(Configuration);
+    var pageQuery = Uri.EscapeDataString(Context.Request.QueryString.Value ?? "");
+}
+@if (visitor.IsSignedIn)
+{
+    <interactive-report report="@(page.Value("reportName"))" api-base="@(reports)?appPageQuery=@pageQuery" download-base="@(download)?appPageQuery=@pageQuery"></interactive-report>
+    <script type="module" src="@(reports)/ui/ir.js" nonce="@AurorisNet.AppBlocks.Blocks.AppPageAssets.Nonce(Context)"></script>
+}
