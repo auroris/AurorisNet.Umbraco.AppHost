@@ -2,6 +2,6 @@
   <PropertyGroup><MigrationsComponent>Reports</MigrationsComponent></PropertyGroup>
   <Import Project="../../../build/AppHostPlugin.props" />
   <ItemGroup>
-    <ProjectReference Include="$(AppBlocksRoot)/src/AppBlocks.InteractiveReports/AppBlocks.InteractiveReports.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/InteractiveReports/src/AppBlocks.InteractiveReports.csproj" />
   </ItemGroup>
 </Project>

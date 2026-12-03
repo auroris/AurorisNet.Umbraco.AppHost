@@ -64,9 +64,26 @@
   <ItemGroup>
     <!-- AppBlocks owns forms/data sources; its optional companion supplies interactive reports. -->
     <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.InteractiveReports/AppBlocks.InteractiveReports.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Documents/AppBlocks.Documents.csproj" />
-    <ProjectReference Include="$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj;$(AppBlocksRoot)/src/AppBlocks.Documents/AppBlocks.Documents.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Abstractions/AppBlocks.Abstractions.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Databases/AppBlocks.Databases.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Identity/AppBlocks.Identity.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Definitions/AppBlocks.Definitions.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Sql/AppBlocks.Sql.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.DataSources/AppBlocks.DataSources.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.DataSources.Published/AppBlocks.DataSources.Published.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Blocks/AppBlocks.Blocks.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Forms/AppBlocks.Forms.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Api/AppBlocks.Api.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/plugins/Schedules/src/AppBlocks.Schedules.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/plugins/Attachments/src/AppBlocks.Attachments.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/plugins/AntiSpam/src/AppBlocks.AntiSpam.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/plugins/AccountPickers/src/AppBlocks.AccountPickers.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/plugins/Code/src/AppBlocks.Code.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/plugins/InteractiveReports/src/AppBlocks.InteractiveReports.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/plugins/Documents/src/AppBlocks.Documents.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/Documents/src/AppBlocks.Documents.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/Attachments/src/AppBlocks.Attachments.csproj" />
     <AppHostPluginProject Include="../../plugins/*/src/AppHost.*.csproj" />
   </ItemGroup>
 

@@ -2,6 +2,7 @@
   <PropertyGroup><MigrationsComponent>PeoplePicker</MigrationsComponent></PropertyGroup>
   <Import Project="../../../build/AppHostPlugin.props" />
   <ItemGroup>
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/AccountPickers/src/AppBlocks.AccountPickers.csproj" />
     <ProjectReference Include="$(IdentityServerRoot)/IdentityServer.Directory/IdentityServer.Directory.csproj" Condition="'$(UseIdentityServerSource)' == 'true'" />
     <PackageReference Include="AurorisNet.IdentityServer.Directory" Condition="'$(UseIdentityServerSource)' != 'true'" />
   </ItemGroup>
