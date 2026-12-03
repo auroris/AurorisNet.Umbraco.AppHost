@@ -74,9 +74,9 @@ public sealed class DefinitionInstallTests
 
         using var scope = site.CreateScope();
         var services = scope.ServiceProvider;
-        var releases = services.GetRequiredService<ContentStepRunner>();
-        Assert.Null(releases.Position("AppBlocks"));
-        Assert.Null(releases.Position("UmbracoAppHost"));
+        var keyValues = services.GetRequiredService<IKeyValueService>();
+        Assert.Null(keyValues.GetValue("AppBlocks:ContentSteps:AppBlocks"));
+        Assert.Null(keyValues.GetValue("AppBlocks:ContentSteps:UmbracoAppHost"));
         var types = services.GetRequiredService<IContentTypeService>();
         foreach (var definition in SchemaDefinitions("ContentTypes"))
         {
@@ -89,7 +89,7 @@ public sealed class DefinitionInstallTests
         // What the host keeps in the export is what was imported over the schema's.
         var grid = await services.GetRequiredService<IDataTypeService>().GetAsync(ApplicationGrid);
         Assert.Equal("Application: Application blocks", grid!.Name);
-        Assert.Null(types.Get("paperReport")!.DefaultTemplate);
+        Assert.Equal("TabularPaperReport", types.Get("paperReport")!.DefaultTemplate?.Alias);
         Assert.Equal(new[] { "sqlDataSource", "reportDefinition", "listOfValues", "apiEndpoint" }, types.Get("dataSources")!.AllowedContentTypes!.OrderBy(child => child.SortOrder).Select(child => child.Alias));
 
         foreach (var alias in new[] { "application", "appPage", "appBlockPage" }) Assert.Null(types.Get(alias));
