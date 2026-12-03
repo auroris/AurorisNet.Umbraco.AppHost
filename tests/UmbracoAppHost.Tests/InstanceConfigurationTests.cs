@@ -20,12 +20,17 @@ public sealed class InstanceConfigurationTests
         var root = Directory.CreateTempSubdirectory("instance-config-").FullName;
         try
         {
-            Apply(root, configured: null);
+            var configuration = Apply(root, configured: null);
+            Assert.Null(configuration["Accounts:EnsureMemberGroups:0"]);
+            Assert.Null(configuration["IdentityServer:ClientId"]);
+            Assert.Null(configuration["AppBlocks:IncludeBackOfficeReports"]);
+            Assert.Null(configuration["BlockPreview:BlockGrid:Enabled"]);
             using var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "instance", "instance.json")));
             var unattended = settings.RootElement.GetProperty("Umbraco").GetProperty("CMS").GetProperty("Unattended");
             Assert.Equal("Administrator", unattended.GetProperty("UnattendedUserName").GetString());
             Assert.Equal("admin@localhost.local", unattended.GetProperty("UnattendedUserEmail").GetString());
             Assert.False(settings.RootElement.TryGetProperty("BreakGlass", out _));
+            Assert.False(settings.RootElement.TryGetProperty("Accounts", out _));
             Assert.False(settings.RootElement.GetProperty("UmbracoAppHost").GetProperty("RedirectToHttps").GetBoolean());
         }
         finally { Directory.Delete(root, recursive: true); }

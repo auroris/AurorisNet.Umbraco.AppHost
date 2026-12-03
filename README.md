@@ -7,6 +7,8 @@ Reusable Umbraco 18 foundation bundling [AppBlocks](https://github.com/auroris/A
 ![Umbraco 18](https://raw.githubusercontent.com/auroris/AurorisNet.Build/main/badges/umbraco-18.svg)
 ![Status: alpha](https://raw.githubusercontent.com/auroris/AurorisNet.Build/main/badges/status-alpha.svg)
 
+A source host references the core and its chosen plugin projects. The NuGet distribution contains the complete set. See [Plugin contracts](docs/plugins.md) for ownership, startup and isolation checks.
+
 ## What's included
 
 - **Page types & themes:** Web Site and Web Page types with website/application themes, authored menus, language fallback, and block previews (`Umbraco.Community.BlockPreview`, `Umbraco.Community.UmbNav`).

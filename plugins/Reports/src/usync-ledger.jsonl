@@ -1,0 +1,7 @@
+{"Kind":"Content","Key":"dc3f9857-8628-c80c-fe4a-0e6d4a249318","Alias":"Data sources","FirstRelease":"1.0.0-Current"}
+{"Kind":"Content","Key":"cb890760-860f-f8aa-7bfc-d463589e7f38","Alias":"Recently changed pages report","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"d37dd9c4-23b9-4299-ae83-5bf6a943a842","Alias":"paperReport","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"6f1c0f3e-5d9a-4c2b-9a6e-2b4a7f3d0c01","Alias":"reportPage","FirstRelease":"1.0.0-Current"}
+{"Kind":"Template","Key":"089a885c-8dec-4812-ba07-e7d56150edc3","Alias":"ReportPage","FirstRelease":"1.0.0-Current"}
+{"Kind":"Template","Key":"86374cda-71a7-466f-8e51-cf8d2843e152","Alias":"TabularPaperReport","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"d2730911-9fbd-403d-aed6-d321593bad46","Alias":"Reports Text","FirstRelease":"1.0.0-Current"}

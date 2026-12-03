@@ -14,21 +14,27 @@ resizing, area creation and validation. The package's preview endpoints need a b
 
 ## What the host sets up
 
-- **AppBlocks' blocks are excluded from Razor previews.** `Hosting/BlockPreviews.cs` adds the
-  alias of every element type in the registered AppBlocks schemas to the package's
-  `IgnoredContentTypes`, for all four editors.
-- **All four editors are on, with the website theme's stylesheet.** The library's defaults set
-  `Enabled` to `true` and `Stylesheets` to `/dist/css/site.css` for `BlockGrid`, `BlockList`,
-  `RichText` and `SingleBlock`.
+- **AppBlocks' blocks are excluded from Razor previews.** `plugins/BlockPreviews/src/BlockPreviews.cs` adds
+  the base AppBlocks assembly's element aliases and registered `IAppBlockPlugin` aliases to the package's
+  `IgnoredContentTypes` for all four editors. A theme or plugin can ship a conventional block under
+  `Schema/ContentTypes/` and use a Razor partial for its preview.
+- **All four editors are on.** BlockPreviews enables `BlockGrid`, `BlockList`, `RichText` and
+  `SingleBlock` on a managed site. Each editor loads the stylesheets supplied by the site's
+  registered themes and any additional stylesheets configured for that editor.
 - **Stylesheets follow the virtual path.** A root-relative stylesheet gets the site's
   `Umbraco:CMS:Hosting:ApplicationVirtualPath` in front, so a site at `/portal` loads
-  `/portal/dist/css/site.css`.
+  `/portal/dist/css/site.css`. The same rule applies to the legacy singular `Stylesheet`, which loads first.
 - **An empty selection stays empty.** When every element is excluded, the package's settings
   answer carries an empty `ContentTypes` list, which its client would read as "all types". The
   host turns that editor's previews off in the answer.
-- **The shared grid partials render previews.** The library's `Views/Partials/blockgrid/`
-  partials call the package's preview helpers, so nested areas stay editable. Ordinary page
-  requests render the grid as before.
+- **The shared grid partials render previews.** BlockPreviews supplies the
+  `Views/Partials/blockgrid/` partials that keep nested areas editable. Pages supplies native
+  Umbraco grid rendering as a fallback. Each block's plugin registers its own backoffice preview.
+
+In a packaged host, disabling `BlockPreviewsPlugin` also removes the community package's MVC
+actions and backoffice entry point from discovery. A host that configures the community package
+independently can call `builder.Services.KeepAppHostCompanion<BlockPreviewApiController>()` before
+adding AppHost to retain those native registrations.
 
 ## Settings
 
@@ -79,17 +85,12 @@ block shows representative markup.
 need a backoffice login, that AppBlocks' aliases are excluded, and that Razor previews render
 unsaved English and French values with their nested areas and prefixed stylesheets.
 
-The frontend has two preview tests. The first scans the schemas and block editor configurations
-of the sibling checkouts and fails when an element type has no preview. The second renders the
-preview modules a running host serves in JSDOM, and is skipped when `PREVIEW_TEST_ORIGIN` is not
-set:
+The plugin's frontend test checks that the preview entry point adds the selected stylesheets
+only once. Run it from the repository root.
 
 ```powershell
-cd Frontend
-$env:PREVIEW_TEST_ORIGIN = 'http://localhost:5080'
-npm run test:previews
+./tests/test-frontend.ps1 -Plugin BlockPreviews
 ```
 
-JSDOM checks neither visual layout nor dragging. Check those in a real backoffice: edit a block
-without publishing, move a child between areas, and confirm that form controls in a preview
-stay disabled.
+To check dragging and layout in the backoffice, edit a block without publishing, move a child
+between areas, and confirm that form controls in the preview stay disabled.

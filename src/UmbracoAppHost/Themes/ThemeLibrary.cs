@@ -1,4 +1,5 @@
 using System.Reflection;
+using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.FileProviders;
 
 namespace UmbracoAppHost.Themes;
@@ -16,8 +17,29 @@ public sealed class ThemeLibrary(Assembly assembly)
 
     internal IFileProvider Files { get; } = new ManifestEmbeddedFileProvider(assembly);
 
+    internal static void Register(IServiceCollection services, Assembly assembly)
+    {
+        if (HasEmbeddedContent(assembly)
+            && !services.Any(d => d.ServiceType == typeof(ThemeLibrary) && d.ImplementationInstance is ThemeLibrary existing && existing.Assembly == assembly))
+            services.AddSingleton(new ThemeLibrary(assembly));
+
+        if (HasEmbeddedDirectory(assembly, "Schema")
+            && !services.Any(d => d.ServiceType == typeof(PackageDefinitions) && d.ImplementationInstance is PackageDefinitions existing && existing.Assembly == assembly))
+            services.AddSingleton(new PackageDefinitions(assembly));
+    }
+
     internal static bool HasEmbeddedDirectory(Assembly assembly, string directory)
-        => Hosting.ReinstallFiles.HasEmbeddedDirectory(assembly, directory);
+    {
+        try
+        {
+            var provider = new ManifestEmbeddedFileProvider(assembly);
+            return provider.GetDirectoryContents(directory).Exists;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
 
     internal static bool HasEmbeddedContent(Assembly assembly)
         => HasEmbeddedDirectory(assembly, "Views") || HasEmbeddedDirectory(assembly, "uSync");

@@ -1,9 +1,9 @@
 using AurorisNet.AppBlocks.Blocks;
 using AurorisNet.AppBlocks.Publishing;
 using Microsoft.AspNetCore.Html;
+using UmbracoAppHost.Themes;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services.Navigation;
-using UmbracoAppHost.Authentication;
 
 namespace UmbracoAppHost.Website;
 
@@ -27,23 +27,20 @@ public static class AppHostPage
         var published = services.GetRequiredService<IPublishedContentStatusFilteringService>();
         var site = page.SiteRoot(navigation, published);
 
-        var destination = services.GetService<PageDestination>();
-        // A destination the validation refuses is no redirect: the page renders as itself.
-        var redirect = destination is not null ? destination.Url(page) : PageDestination.Safe(SiteContent.Text(page, "link"));
-        if (redirect is not null)
+        var preparation = new PagePreparation();
+        foreach (var contributor in services.GetServices<IPagePreparation>())
         {
-            context.Response.Redirect(redirect);
-            return new(site, page.UpdateDate, ShouldShortCircuit: true);
+            await contributor.PrepareAsync(page, context, preparation);
+            if (preparation.Redirect is { } location)
+            {
+                context.Response.Redirect(location);
+                return new(site, page.UpdateDate, ShouldShortCircuit: true);
+            }
         }
 
         services.GetRequiredService<AppPageAssets>().RegisterPage(page, navigation, published, context);
-        services.GetService<NavigationUpdates>()?.Register(context);
-
-        // A backoffice session alone also changes the page: menu tokens, the sign-in block's note, and pages and links
-        // a host's admission rules open to an editor. Its validators are the same for everyone, so none of it may be stored.
-        if (services.GetService<SiteVisitor>() is { } visitor && (await visitor.ResolveAsync()) is { IsSignedIn: true } or { IsBackOfficeUser: true })
-            context.KeepOutOfCaches();
-
+        var visitor = await services.GetRequiredService<IPageVisitor>().GetAsync();
+        if (preparation.KeepOutOfCaches || visitor.IsMember || visitor.IsBackOfficeUser) context.KeepOutOfCaches();
         var updateDate = context.GetPageUpdateDate(page.UpdateDate);
         if (applyCacheHeaders && context.ApplyCacheHeaders(updateDate))
             return new(site, updateDate, ShouldShortCircuit: true);

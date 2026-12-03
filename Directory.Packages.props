@@ -17,13 +17,15 @@
     <PackageVersion Include="Umbraco.Cms" Version="$(UmbracoVersion)" />
     <!-- Keep Umbraco within the fix package's supported version range. -->
     <PackageVersion Include="AurorisNet.Umbraco.ApplicationVirtualPathFix" Version="18.3.2.2" />
+    <PackageVersion Include="AurorisNet.Umbraco.CultureFallback" Version="18.3.2.1" />
     <PackageVersion Include="AurorisNet.Umbraco.DisableTelemetry" Version="18.3.2.2" />
-    <!-- Used when UseBreakGlassSource is false, as the CI and Release workflows set it. Set it to the first published version. -->
-    <PackageVersion Include="AurorisNet.Umbraco.BreakGlass" Version="1.0.0" />
-    <!-- Used when UseIdentityServerSsoSource is false, as the CI and Release workflows set it. Set it to the first published version. -->
-    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.SSO" Version="1.0.0" />
-    <!-- Used when UseIdentityServerDirectorySource is false, as the CI and Release workflows set it. Set it to the first published version. -->
-    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.Directory" Version="1.0.0" />
+    <!-- Used when UseBreakGlassSource is false, as the CI and Release workflows set it. -->
+    <PackageVersion Include="AurorisNet.Umbraco.BreakGlass" Version="1.0.1" />
+    <!-- Used when UseIdentityServerSsoSource is false, as the CI and Release workflows set it. -->
+    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.SSO" Version="1.0.3" />
+    <!-- Used when UseIdentityServerDirectorySource is false, as the CI and Release workflows set it. -->
+    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.Directory" Version="1.0.2" />
+    <PackageVersion Include="AurorisNet.IdentityServer.Directory" Version="1.2.0" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoVersion)" />
     <PackageVersion Include="Umbraco.Community.UmbNav" Version="5.0.3" />
     <PackageVersion Include="Umbraco.Community.BlockPreview" Version="6.3.0" />

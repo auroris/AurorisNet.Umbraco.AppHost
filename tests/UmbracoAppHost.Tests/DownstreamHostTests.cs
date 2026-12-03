@@ -212,6 +212,7 @@ public sealed class DownstreamHostTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["InstanceRoot"] = Path.Combine(root, "instance"),
+            [TestSite.RunnerAssemblyExclusionSetting] = "xunit.",
             ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(root, "umbraco.db")};Pooling=False",
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
             ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = AdminPassword,
@@ -346,7 +347,7 @@ public sealed class DownstreamHostTests
 
     private static string Shipped(string path)
     {
-        using var reader = new StreamReader(new ManifestEmbeddedFileProvider(typeof(UmbracoAppHostExtensions).Assembly).GetFileInfo(path).CreateReadStream());
+        using var reader = new StreamReader(new ManifestEmbeddedFileProvider(typeof(UmbracoAppHost.Reports.ReportsPlugin).Assembly).GetFileInfo(path).CreateReadStream());
         return reader.ReadToEnd();
     }
 

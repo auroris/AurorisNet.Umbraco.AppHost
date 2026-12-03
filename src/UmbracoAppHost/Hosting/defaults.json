@@ -16,9 +16,6 @@
   },
   "Umbraco": {
     "CMS": {
-      "TypeFinder": {
-        "AdditionalAssemblyExclusionEntries": ["xunit."]
-      },
       "Global": {
         "TimeOut": "08:00:00",
         "UseHttps": false
@@ -51,88 +48,10 @@
       "ExportAtStartup": "None"
     }
   },
-  "Accounts": {
-    "MemberTypeAlias": "Member",
-    "ReportAdministratorUserGroups": [
-      "admin",
-      "interactiveReportAdministrators"
-    ],
-    "AllowAnonymousReportBlocks": false,
-    "EnsureMemberGroups": [
-      "Report Users",
-      "Users"
-    ],
-    "EnsureUserGroups": [],
-    "EnsureBackOfficeUsers": [],
-    "BackOfficeMemberGroups": [],
-    "EnsureMembers": [],
-    "SeedCurrentWindowsUserAsAdministrator": false,
-    "RetireDeletedUsers": true,
-    "RetireDeletedMembers": true
-  },
-  "BackOfficeLogin": {
-    "DefaultFlow": "Auto",
-    "DebugFlow": "Form"
-  },
-  "IdentityServer": {
-    "Enabled": true,
-    "Name": "Domain",
-    "Authority": "",
-    "ClientId": "umbraco-backoffice",
-    "ClientSecret": "",
-    "BackOfficeEnabled": true,
-    "MemberEnabled": true,
-    "DenyLocalLogin": false,
-    "BackOfficeAutoLink": {
-      "AutoLinkExternalAccount": false,
-      "AllowManualLinking": true,
-      "DefaultUserGroups": []
-    },
-    "MemberAutoLink": {
-      "AutoLinkExternalAccount": true,
-      "DefaultIsApproved": true,
-      "DefaultMemberTypeAlias": "Member",
-      "DefaultMemberGroups": [],
-      "ExternalOnly": false
-    },
-    "CallbackPath": "/signin-oidc",
-    "RequireHttpsMetadata": true,
-    "AcceptAnyServerCertificate": false,
-    "DirectoryApiKey": ""
-  },
-  "EmbeddedIdentityServer": {
-    "Enabled": true,
-    "Clients": [],
-    "Groups": [],
-    "PersistKeys": true,
-    "AccessTokenLifetime": "01:00:00",
-    "IdentityTokenLifetime": "01:00:00",
-    "AuthorizationCodeLifetime": "00:05:00"
-  },
-  "Directory": {
-    "UserRoot": "",
-    "UserRootGlobal": "",
-    "GlobalSearchMinLength": 2,
-    "GlobalSearchSizeLimitBuffer": 20,
-    "DefaultTake": 20,
-    "MaxTake": 50
-  },
-  "BlockPreview": {
-    "BlockGrid": { "Enabled": true, "Stylesheets": ["/dist/css/site.css"] },
-    "BlockList": { "Enabled": true, "Stylesheets": ["/dist/css/site.css"] },
-    "RichText": { "Enabled": true, "Stylesheets": ["/dist/css/site.css"] },
-    "SingleBlock": { "Enabled": true, "Stylesheets": ["/dist/css/site.css"] }
-  },
   "AppBlocks": {
-    "IncludeBackOfficeReports": true,
     "Definitions": {
       "UpdateAtStartup": true
     }
-  },
-  "InteractiveReport": {
-    "WhoamiEnabled": true,
-    "Administrators": [],
-    "SavedReports": {}
   },
   "Attachments": {
     "MaxFileSize": 26214400,

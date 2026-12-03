@@ -233,7 +233,16 @@ public sealed class BlockLayoutsHttpTests
             Assert.False(block["allowAtRoot"]!.GetValue<bool>(), alias);
             Assert.False(block["allowInAreas"]!.GetValue<bool>(), alias);
         }
-        Assert.True(blocks[BlockDefinitionKeys.Key("appReport")]["allowAtRoot"]!.GetValue<bool>());
+        var report = blocks[BlockDefinitionKeys.Key("appReport")];
+        Assert.True(report["allowAtRoot"]!.GetValue<bool>());
+        Assert.True(report["allowInAreas"]!.GetValue<bool>());
+        Assert.Equal("Interactive Report", report["label"]!.GetValue<string>());
+        Assert.Equal(new[] { 12, 6 }, report["columnSpanOptions"]!.AsArray().Select(span => span!["columnSpan"]!.GetValue<int>()));
+        Assert.Equal(12, report["areaGridColumns"]!.GetValue<int>());
+        Assert.Null(report["rowMinSpan"]);
+        Assert.Null(report["rowMaxSpan"]);
+        Assert.Equal(config["blockGroups"]!.AsArray().Single(group => group!["name"]!.GetValue<string>() == "Page blocks")!["key"]!.GetValue<Guid>(),
+            report["groupKey"]!.GetValue<Guid>());
         Assert.True(blocks[BlockDefinitionKeys.Key("appMemberSignIn")]["allowAtRoot"]!.GetValue<bool>());
         foreach (var alias in pageLayouts)
         {

@@ -1,13 +1,26 @@
 <Solution>
-  <Folder Name="/plugins/Reinstall/">
-    <Project Path="plugins/Reinstall/src/AppHost.Reinstall.csproj" />
-    <Project Path="plugins/Reinstall/tests/UmbracoAppHost.Reinstall.Tests.csproj" />
+  <Folder Name="/plugins/">
+    <Project Path="plugins/Authentication/tests/UmbracoAppHost.Authentication.Tests.csproj" />
+    <Project Path="plugins/Authentication/src/AppHost.Authentication.csproj" />
+    <Project Path="plugins/BlockPreviews/src/AppHost.BlockPreviews.csproj" />
+    <Project Path="plugins/Pages/tests/UmbracoAppHost.Pages.Tests.csproj" />
+    <Project Path="plugins/Pages/src/AppHost.Pages.csproj" />
+    <Project Path="plugins/WebsiteTheme/tests/UmbracoAppHost.WebsiteTheme.Tests.csproj" />
+    <Project Path="plugins/ApplicationTheme/tests/UmbracoAppHost.ApplicationTheme.Tests.csproj" />
+    <Project Path="plugins/WebsiteTheme/src/AppHost.WebsiteTheme.csproj" />
+    <Project Path="plugins/ApplicationTheme/src/AppHost.ApplicationTheme.csproj" />
+    <Project Path="plugins/PeoplePicker/testing/AppHost.PeoplePicker.Testing.csproj" />
+    <Project Path="plugins/PeoplePicker/tests/UmbracoAppHost.PeoplePicker.Tests.csproj" />
+    <Project Path="plugins/PeoplePicker/src/AppHost.PeoplePicker.csproj" />
+    <Project Path="plugins/Reports/tests/UmbracoAppHost.Reports.Tests.csproj" />
+    <Project Path="plugins/Reports/src/AppHost.Reports.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj" />
     <Project Path="src/UmbracoAppHost/UmbracoAppHost.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/UmbracoAppHost.Reinstall.Tests/UmbracoAppHost.Reinstall.Tests.csproj" />
     <Project Path="tests/UmbracoAppHost.ProviderTests/UmbracoAppHost.ProviderTests.csproj" />
     <Project Path="tests/UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj" />
     <Project Path="tests/UmbracoAppHost.Tests/UmbracoAppHost.Tests.csproj" />

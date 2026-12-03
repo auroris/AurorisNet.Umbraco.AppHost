@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 # Creates an independent site from the reference: publishes the application (or reuses a build with
-# -Build), copies it, generates the site's identity and credentials, and copies the saved uSync export
-# into the site's uSync folder. The site's first start installs Umbraco and imports that export.
+# -Build), copies it and generates the site's identity and credentials. On first start the host
+# selects the registered plugins, seeds the working uSync folder and installs Umbraco.
 # -Project publishes another host that references the library instead of the reference launcher.
 [CmdletBinding()]
 param(
@@ -27,7 +27,14 @@ try {
     $appSettings.InstanceRoot = '..'
     Write-JsonFile $appSettingsPath $appSettings
     New-InstanceSettings $stage $Name
-    $copied = @(Copy-SyncDefinitions (Get-SafePath $stage 'app/uSync') (Get-SafePath $stage uSync) -IncludeContent)
+    $export = Get-SafePath $stage 'app/uSync'
+    $working = Get-SafePath $stage uSync
+    [void][IO.Directory]::CreateDirectory($working)
+    # Current hosts determine the enabled foundation when the composers run. A preseeded
+    # inactive plugin item would look like a site export during first boot.
+    if (!(Get-ChildItem -LiteralPath $export -File -Filter '.apphost-*.files' | Select-Object -First 1)) {
+        $null = Copy-SyncDefinitions $export $working -IncludeContent
+    }
     Write-JsonFile (Get-SafePath $stage '.apphost/instance.json') ([ordered]@{
         schemaVersion = 3; name = $Name; build = $published.Manifest.id; umbraco = $published.Manifest.umbraco
         assembly = $published.Manifest.assembly
@@ -41,6 +48,6 @@ try {
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 }
 Write-UncommittedWarning $published.Manifest
-Write-Host "Created $siteRoot from build $($published.Manifest.id); $($copied.Count) uSync files are in its uSync folder."
+Write-Host "Created $siteRoot from build $($published.Manifest.id)."
 Write-Host "Start it with: pwsh '$siteRoot/start-site.ps1'. The first start installs Umbraco and imports the uSync folder."
 Write-Host "Administrator credentials: $siteRoot/instance.json"

@@ -1,0 +1,37 @@
+@using AurorisNet.AppBlocks.Documents.PaperReports
+@model PaperReportModel
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="@Model.Culture.Name">
+<head>
+    <meta charset="utf-8" />
+    <title>@Model.Page.Name</title>
+</head>
+<body class="paper-report">
+    <h1>@Model.Page.Name</h1>
+    <table>
+        <thead>
+            <tr>
+            @foreach (var column in Model.Columns)
+            {
+                <th scope="col">@column.Name</th>
+            }
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var row in Model.Rows)
+        {
+            <tr>
+            @foreach (var column in Model.Columns)
+            {
+                row.TryGetValue(column.Name, out var value);
+                <td>@Convert.ToString(value, Model.Culture)</td>
+            }
+            </tr>
+        }
+        </tbody>
+    </table>
+</body>
+</html>

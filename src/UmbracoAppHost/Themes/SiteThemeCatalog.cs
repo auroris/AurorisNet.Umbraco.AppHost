@@ -17,6 +17,9 @@ public sealed record SiteTheme(
     string? Stylesheet = null,
     LoginBranding? Login = null)
 {
+    public IReadOnlyList<string> SiteTemplates { get; init; } = [];
+    public bool IsDefault { get; init; }
+
     public string LayoutFor(bool signedIn) => signedIn ? PageLayout : SignInLayout;
 }
 
@@ -39,16 +42,7 @@ public static class SiteThemeExtensions
     {
         ArgumentNullException.ThrowIfNull(theme);
         services.AddSingleton(theme);
-        if (theme.Assembly is { } assembly)
-        {
-            if (ThemeLibrary.HasEmbeddedContent(assembly)
-                && !services.Any(d => d.ServiceType == typeof(ThemeLibrary) && d.ImplementationInstance is ThemeLibrary existing && existing.Assembly == assembly))
-                services.AddSingleton(new ThemeLibrary(assembly));
-
-            if (ThemeLibrary.HasEmbeddedDirectory(assembly, "Schema")
-                && !services.Any(d => d.ServiceType == typeof(PackageDefinitions) && d.ImplementationInstance is PackageDefinitions existing && existing.Assembly == assembly))
-                services.AddSingleton(new PackageDefinitions(assembly));
-        }
+        if (theme.Assembly is { } assembly) ThemeLibrary.Register(services, assembly);
         if (theme.Login is { } login)
             services.AddLoginScreen(configuration, login);
         return services;
@@ -61,16 +55,29 @@ public static class SiteThemeExtensions
 /// </summary>
 public sealed class SiteThemeCatalog
 {
-    public static readonly SiteTheme Application = new("application", "AppMaster.cshtml", "AppSignIn.cshtml", "/App_Plugins/PaperReports/application-print.css");
-    public static readonly SiteTheme Website = new("website", "WebsiteLayout.cshtml", "WebsiteSignIn.cshtml", "/App_Plugins/PaperReports/website-print.css");
-    private readonly Dictionary<string, SiteTheme> _themes = new(StringComparer.OrdinalIgnoreCase) {
-        [Application.Alias] = Application, [Website.Alias] = Website,
-    };
+    private readonly Dictionary<string, SiteTheme> _themes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _templateThemes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly string? _defaultAlias;
+
+    /// <summary>The effective registration for each theme alias, including host replacements.</summary>
+    public IReadOnlyCollection<SiteTheme> Themes => _themes.Values;
+
+    internal static SiteThemeCatalog Create(IServiceProvider services)
+    {
+        var foundation = services.GetServices<AppHostPluginRegistration>().Select(registration => registration.Plugin.GetType().Assembly).ToHashSet();
+        // Hosts may register their replacement before Umbraco discovers the bundled composers.
+        var themes = services.GetServices<SiteTheme>().OrderBy(theme => theme.Assembly is not null && foundation.Contains(theme.Assembly) ? 0 : 1);
+        return new SiteThemeCatalog(themes);
+    }
 
     public SiteThemeCatalog(IEnumerable<SiteTheme> themes)
     {
         foreach (var theme in themes)
+        {
             _themes[theme.Alias] = theme;
+            if (theme.IsDefault) _defaultAlias = theme.Alias;
+            foreach (var template in theme.SiteTemplates) _templateThemes[template] = theme.Alias;
+        }
     }
 
     public SiteTheme Resolve(IPublishedContent root) => Resolve(root.Value<string>("theme"), root.ContentType.Alias);
@@ -80,21 +87,27 @@ public sealed class SiteThemeCatalog
     {
         var site = page.SiteRoot(navigation, published);
         var alias = SiteContent.Text(site, "theme");
-        // The site's template is read only when neither an explicit theme nor the view's default decides.
-        var template = Find(alias) is null && defaultTheme is null && site.TemplateId is { } templateId ? (await templates.GetAsync(templateId))?.Alias : null;
+        var template = Find(alias) is null && defaultTheme is null && site.TemplateId is { } templateId
+            ? (await templates.GetAsync(templateId))?.Alias : null;
         return Resolve(alias, site.ContentType.Alias, defaultTheme, template);
     }
 
-    /// <summary>
-    /// A registered explicit choice wins, then the view's own default (Website home and Application site pass
-    /// theirs), then the Application site template on the root, then the website default.
-    /// </summary>
-    public SiteTheme Resolve(string? alias, string rootType, SiteTheme? defaultTheme, string? siteTemplate) =>
-        Find(alias) ?? (defaultTheme is not null ? Find(defaultTheme.Alias) ?? defaultTheme
-            : siteTemplate == "ApplicationSite" ? _themes[Application.Alias] : Resolve(null, rootType));
+    /// <summary>Uses the view's template as its default presentation while honouring an explicit site theme.</summary>
+    public SiteTheme ResolveForTemplate(IPublishedContent page, IDocumentNavigationQueryService navigation,
+        IPublishedContentStatusFilteringService published, string template)
+    {
+        var site = page.SiteRoot(navigation, published);
+        return Resolve(SiteContent.Text(site, "theme"), site.ContentType.Alias, null, template);
+    }
 
-    public SiteTheme Resolve(string? alias, string rootType) =>
-        Find(alias) ?? _themes[Website.Alias];
+    public SiteTheme Resolve(string? alias, string rootType, SiteTheme? defaultTheme, string? siteTemplate)
+        => Find(alias) ?? (defaultTheme is null ? null : Find(defaultTheme.Alias) ?? defaultTheme)
+            ?? (siteTemplate is not null && _templateThemes.TryGetValue(siteTemplate, out var selected) ? Find(selected) : null)
+            ?? Find(_defaultAlias) ?? (_themes.Count == 1 ? _themes.Values.Single() : null)
+            ?? throw new InvalidOperationException($"No site theme is registered for root '{rootType}', template '{siteTemplate}' and theme '{alias}'.");
 
-    private SiteTheme? Find(string? alias) => alias is not null && _themes.TryGetValue(alias.Trim(), out var selected) ? selected : null;
+    public SiteTheme Resolve(string? alias, string rootType) => Resolve(alias, rootType, null, null);
+
+    private SiteTheme? Find(string? alias) =>
+        alias is not null && _themes.TryGetValue(alias.Trim(), out var selected) ? selected : null;
 }

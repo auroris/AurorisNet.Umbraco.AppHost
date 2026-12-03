@@ -1,0 +1,39 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@using System.Text.Json
+@using AurorisNet.AppBlocks.Blocks
+@using Microsoft.AspNetCore.WebUtilities
+@using Umbraco.Extensions
+@using UmbracoAppHost.PeoplePicker
+@model AppBlockView
+@inject AppPageAssets Assets
+@inject AppBlocksText Text
+@{
+    var id = "people-" + Model.Block.ContentKey.ToString("N");
+    var settings = PeoplePickerSettings.Read(Model.Block.Content, Configuration["Directory:UserRoot"] ?? "");
+    if (Model.Anonymous && !settings.Permits(null)) {
+        <p role="status">@Text["pickerSignIn", "Sign in to choose an account."]</p>
+        return;
+    }
+    var label = string.IsNullOrWhiteSpace(Model.Block.Content.GetProperty("label")?.GetSourceValue()?.ToString())
+        ? Text["pickerFind", "Find person"] : settings.Label;
+    var showCurrentName = Model.Form?.Fields.Any(field =>
+        field.Content.Value<string>("field") == settings.NameField && AppBlockField.IsHidden(field.Content)) == true;
+    var endpoint = Url.Content($"~/api/people-picker/{Model.Page.Key}/{Model.Block.ContentKey}");
+    if (Model.Form?.Culture is { } culture) endpoint += "?appCulture=" + Uri.EscapeDataString(culture);
+    if (Context.Request.QueryString.HasValue)
+        endpoint = QueryHelpers.AddQueryString(endpoint, "appPageQuery", Context.Request.QueryString.Value);
+    var options = JsonSerializer.Serialize(new {
+        identityField = settings.IdentityField, nameField = settings.NameField, fieldMappings = settings.FieldMappings,
+        prefillMappings = settings.PrefillMappings,
+        fallbackFields = settings.FallbackFields, compactUpperFields = settings.CompactUpperFields,
+        allowManualEntry = settings.AllowManualEntry, minTermLength = settings.MinTermLength, maxResults = settings.MaxResults,
+    });
+    Assets.AddStylesheet(Url.Content("~/App_Plugins/PeoplePicker/people-picker.css"));
+}
+<div id="@id" class="app-people" data-app-account-picker data-block-alias="appPeoplePicker"
+    data-popup="@Url.Content("~/App_Plugins/PeoplePicker/people-picker.html")" data-key-parameter="sid" data-endpoint="@endpoint" data-settings="@options">
+    @if (showCurrentName) { <input type="text" data-current-name readonly aria-label="@Text["pickerSelectedAccount", "Selected account"]" /> }
+    <button type="button" data-find>@label</button>
+    <button type="button" data-manual hidden>@(settings.AllowManualEntry ? Text["pickerManual", "Enter manually"] : Text["pickerClear", "Clear selection"])</button>
+    <span data-status role="status" aria-live="polite"></span>
+</div>

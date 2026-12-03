@@ -15,6 +15,7 @@ using Umbraco.Cms.Core.Strings;
 using AurorisNet.AppBlocks.Blocks;
 using AurorisNet.AppBlocks.InteractiveReports.Blocks;
 
+using UmbracoAppHost.Application;
 using UmbracoAppHost.Authentication;
 
 namespace UmbracoAppHost.Tests;
@@ -76,7 +77,9 @@ public sealed class WebPagesHttpTests
             var result = contents.Publish(page, ["*"]);
             Assert.True(result.Success, string.Join(" ", result.EventMessages?.GetAll().Select(message => message.Message) ?? []));
         }
-        var site = Create("Public website", Constants.System.Root, "appHostWebsite", WebPageTestContent.Static("website-home-marker"));
+        var homeBlocks = WebPageTestContent.Static("website-home-marker");
+        WebPageTestContent.Layout(homeBlocks).Add(WebPageTestContent.Add(homeBlocks, ChildPageLinksBlock.ElementKey));
+        var site = Create("Public website", Constants.System.Root, "appHostWebsite", homeBlocks);
         site.SetValue("css", "/* ancestor-css-marker */");
         site.SetValue("javascript", "/* ancestor-js-marker */");
         Save(site);
@@ -145,6 +148,10 @@ public sealed class WebPagesHttpTests
 
         var home = await Page(anonymous, "/");
         Assert.Contains("website-home-marker", home.Html);
+        Assert.Contains("class=\"app-cards\"", home.Html);
+        const string pageCardsStylesheet = "/App_Plugins/Pages/page-cards.css";
+        Assert.Contains($"href=\"{pageCardsStylesheet}\"", home.Html);
+        Assert.Contains(".app-cards > .app-card", await anonymous.GetStringAsync(pageCardsStylesheet, TestContext.Current.CancellationToken));
         var publicPage = await Page(anonymous, "/overview/");
         Assert.Contains("public-overview-marker", publicPage.Html);
         Assert.Contains("id=\"site-header\"", publicPage.Html);
@@ -368,6 +375,7 @@ public sealed class WebPagesHttpTests
         await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
         var beforeProtection = await Page(visitor, "/");
         Assert.DoesNotContain("class=\"app-cards\"", beforeProtection.Html);
+        Assert.DoesNotContain(pageCardsStylesheet, beforeProtection.Html);
         Assert.DoesNotContain("Open the backoffice", beforeProtection.Html);
         Assert.Contains("Mixed content", beforeProtection.Html);
         Assert.DoesNotContain("Private tools", beforeProtection.Html);

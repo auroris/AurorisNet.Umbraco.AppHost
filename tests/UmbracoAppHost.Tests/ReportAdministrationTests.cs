@@ -64,6 +64,8 @@ public sealed class ReportAdministrationTests
         site.LinkWindowsIdentity(appBlocksAdministrator.Key, sharedSid, provider.BackOfficeScheme);
         var plainMember = site.CreateMember("plain-member", "plain-member@example.invalid", "Plain member");
         Assert.True(await policy.IsAdministratorAsync(Member(linkedMember)));
+        Assert.True(await policy.IsAdministratorAsync(new ClaimsPrincipal(new ClaimsIdentity(
+            [new(ClaimTypes.NameIdentifier, linkedMember.Key.ToString())], IdentityConstants.ApplicationScheme))));
         Assert.False(await policy.IsAdministratorAsync(Member(plainMember)));
 
         // With both accounts signed in, the backoffice user answers for themselves; otherwise the member's link decides.

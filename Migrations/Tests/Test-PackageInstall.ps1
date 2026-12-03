@@ -1,7 +1,7 @@
-param([Parameter(Mandatory)][string] $Package)
+param([Parameter(Mandatory)][string] $Package, [string] $DependencyFeed)
 $ErrorActionPreference = 'Stop'
 $packageFile = Get-Item -LiteralPath $Package
-$feed = [Security.SecurityElement]::Escape($packageFile.DirectoryName)
+
 $version = $packageFile.Name -replace '^AurorisNet\.Umbraco\.AppHost\.(?=\d)|\.nupkg$'
 $scratch = [IO.Directory]::CreateTempSubdirectory('ah-').FullName
 
@@ -13,38 +13,60 @@ function Invoke-DotNet {
 Push-Location -LiteralPath $scratch
 try {
     $null = New-Item -ItemType Directory -Path blocked
-    # Force the consumer to use the bundled libraries even if a package exists on NuGet.
+    # Pin each local package to the feed that actually supplied it. The blocked source catches self-dependencies.
+    $sources = @()
+    $mappings = @()
+    $assigned = @{}
+    $bundled = @(Get-ChildItem "$PSScriptRoot/../../plugins/*/src/AppHost.*.csproj" | ForEach-Object { "AurorisNet.Umbraco." + $_.BaseName })
+    foreach ($dir in @($packageFile.DirectoryName, $DependencyFeed | Where-Object { $_ } | Select-Object -Unique)) {
+        $dir = (Resolve-Path -LiteralPath $dir).Path
+        $id = 'local' + $sources.Count
+        $sources += '<add key="' + $id + '" value="' + [Security.SecurityElement]::Escape($dir) + '" />'
+        $patterns = foreach ($entry in Get-ChildItem -LiteralPath $dir -File -Filter '*.nupkg') {
+            $zip = [IO.Compression.ZipFile]::OpenRead($entry.FullName)
+            try {
+                $spec = @($zip.Entries | Where-Object FullName -like '*.nuspec')[0]
+                $reader = [IO.StreamReader]::new($spec.Open())
+                try { $name = ([xml]$reader.ReadToEnd()).package.metadata.id } finally { $reader.Dispose() }
+            } finally { $zip.Dispose() }
+            if ($name -in $bundled -or $name -like 'AurorisNet.Umbraco.AppBlocks*' -or $assigned.ContainsKey($name)) { continue }
+            $assigned[$name] = $true
+            '<package pattern="' + [Security.SecurityElement]::Escape($name) + '" />'
+        }
+        if ($patterns) { $mappings += '<packageSource key="' + $id + '">' + ($patterns -join '') + '</packageSource>' }
+    }
+    $blocked = @('AurorisNet.Umbraco.AppBlocks*') + $bundled | ForEach-Object { '<package pattern="' + $_ + '" />' }
     @"
 <configuration>
-  <packageSources><clear />
-    <add key="bundles" value="$feed" />
-    <add key="blocked" value="blocked" />
-    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-  </packageSources>
+  <packageSources><clear />$($sources -join '')
+    <add key="blocked" value="blocked" /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources>
   <fallbackPackageFolders><clear /></fallbackPackageFolders>
-  <packageSourceMapping><clear />
-    <packageSource key="bundles"><package pattern="AurorisNet.Umbraco.AppHost" /><package pattern="AurorisNet.Umbraco.AppHost.Testing" /></packageSource>
-    <packageSource key="blocked"><package pattern="AurorisNet.Umbraco.AppBlocks*" /><package pattern="AurorisNet.Umbraco.AppHost.Reinstall" /></packageSource>
-    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
-  </packageSourceMapping>
+  <packageSourceMapping><clear />$($mappings -join '')
+    <packageSource key="blocked">$($blocked -join '')</packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource></packageSourceMapping>
 </configuration>
 "@ | Set-Content NuGet.Config
 
-    foreach ($name in 'Site', 'Helpers') {
+    foreach ($name in 'Site', 'WithoutSelectedPlugins', 'WithoutPreviewPlugin', 'Helpers') {
         $null = New-Item -ItemType Directory -Path $name
-        $id = if ($name -eq 'Site') { 'AurorisNet.Umbraco.AppHost' } else { 'AurorisNet.Umbraco.AppHost.Testing' }
+        $id = if ($name -ne 'Helpers') { 'AurorisNet.Umbraco.AppHost' } else { 'AurorisNet.Umbraco.AppHost.Testing' }
         $project = "$name/$name.csproj"
+        $define = switch ($name) {
+            'WithoutSelectedPlugins' { 'WITHOUT_SELECTED_PLUGINS' }
+            'WithoutPreviewPlugin' { 'WITHOUT_PREVIEW_PLUGIN' }
+        }
         @"
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants>$define</DefineConstants>
     <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
   <ItemGroup><PackageReference Include="$id" Version="[$version]" /></ItemGroup>
 </Project>
 "@ | Set-Content $project
-        if ($name -eq 'Site') {
+        if ($name -ne 'Helpers') {
             Copy-Item "$PSScriptRoot/PackageSite/Program.cs" $name
             $null = New-Item -ItemType Directory -Path "$name/AppBlocks/Code" -Force
             '#error AppBlocks runtime scripts must be excluded from the site build.' | Set-Content "$name/AppBlocks/Code/Probe.cs"
@@ -54,7 +76,7 @@ try {
         # Reused MSBuild nodes can keep Umbraco task DLLs in this temporary cache locked on Windows.
         Invoke-DotNet restore $project --disable-build-servers --packages "$scratch/packages" --configfile NuGet.Config
         $assets = Get-Content -Raw "$name/obj/project.assets.json" | ConvertFrom-Json -AsHashtable
-        if ($assets.libraries.Keys -like 'AurorisNet.Umbraco.AppBlocks*' -or $assets.libraries.Keys -like 'AurorisNet.Umbraco.AppHost.Reinstall/*' -or $assets.libraries.Values.type -contains 'project') {
+        if ($assets.libraries.Keys -like 'AurorisNet.Umbraco.AppBlocks*' -or @($assets.libraries.Keys | Where-Object { $_.Split('/')[0] -in $bundled }).Count -or $assets.libraries.Values.type -contains 'project') {
             throw "The $name consumer restored a bundled component or a project reference."
         }
         $output = "$scratch/out-$name"
@@ -62,7 +84,7 @@ try {
         Push-Location -LiteralPath $output
         try { Invoke-DotNet "$name.dll" } finally { Pop-Location }
     }
-    Write-Host 'Both consumers restored AppHost with its bundled AppBlocks and reinstall libraries.'
+    Write-Host 'Verified the full package, both reduced plugin combinations and the testing package.'
 } finally {
     Pop-Location
     if ((Split-Path $scratch -Parent) -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath())) {

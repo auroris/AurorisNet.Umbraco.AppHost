@@ -128,7 +128,7 @@ function Initialize-ViewImports([string] $RepositoryRoot, [string] $ProjectRoot)
     # Razor's editor needs a physical imports file before the host runs. Keep any host customizations.
     $target = Get-SafePath $ProjectRoot 'Views/_ViewImports.cshtml'
     if (Test-Path -LiteralPath $target) { return }
-    $source = Join-Path $RepositoryRoot 'src/UmbracoAppHost/Views/_ViewImports.cshtml'
+    $source = Join-Path $RepositoryRoot 'src/UmbracoAppHost/Hosting/_ViewImports.cshtml'
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
     [IO.File]::Copy($source, $target, $false)
 }
@@ -226,8 +226,13 @@ function Publish-Reference([string] $RepositoryRoot, [string] $Project, [string]
     }
     # Every start rewrites the views the library ships when the content root's copies differ, and an update refuses
     # a shipped file that changed, so the build carries the library's views whatever the project folder held.
-    $libraryViews = Join-Path $RepositoryRoot 'src/UmbracoAppHost/Views'
-    foreach ($view in @(Get-ChildItem -LiteralPath $libraryViews -File -Filter '*.cshtml' -ErrorAction SilentlyContinue)) {
+    $published = Join-Path $root app
+    $views = @(Get-Item -LiteralPath (Join-Path $RepositoryRoot 'src/UmbracoAppHost/Hosting/_ViewImports.cshtml'))
+    foreach ($plugin in Get-ChildItem (Join-Path $RepositoryRoot 'plugins') -Directory) {
+        if (!(Test-Path -LiteralPath (Join-Path $published "UmbracoAppHost.$($plugin.Name).dll"))) { continue }
+        $views += @(Get-ChildItem -LiteralPath (Join-Path $plugin.FullName 'src/Views') -File -Filter '*.cshtml' -ErrorAction SilentlyContinue)
+    }
+    foreach ($view in $views) {
         $target = Get-SafePath (Join-Path $root app) "Views/$($view.Name)"
         # As at startup, a host may add its own usings to the imports.
         if ((Test-Path -LiteralPath $target) -and ($view.Name -eq '_ViewImports.cshtml' -or (Get-TextHash $target) -eq (Get-TextHash $view.FullName))) { continue }
@@ -322,13 +327,28 @@ function Get-SyncExportFiles([string] $Root, [string] $Skip, [switch] $IncludeOw
     return $files
 }
 
-function Compare-SyncFolders([string] $Working, [string] $Baseline) {
+function Compare-SyncFolders([string] $Working, [string[]] $Baseline, [string] $HostExport) {
     # Lists what a working uSync folder has that its saved export does not: changed, added and removed
     # files. Byte-order marks and line endings are ignored.
     $differences = @()
     # A folder without usync.config was never seeded, so nothing has been exported there yet.
     if (!(Test-Path -LiteralPath (Join-Path $Working usync.config))) { return $differences }
-    $baselineFiles = Get-SyncExportFiles $Baseline
+    $baselineFiles = @{}
+    foreach ($root in $Baseline) {
+        foreach ($pair in (Get-SyncExportFiles $root).GetEnumerator()) {
+            if ($baselineFiles.ContainsKey($pair.Key)) { throw "Multiple release owners ship $($pair.Key)." }
+            $baselineFiles[$pair.Key] = $pair.Value
+        }
+    }
+    if ($HostExport -and (Test-Path -LiteralPath $HostExport -PathType Container)) {
+        # A host may ship the same parent as a plugin for use when that plugin is absent.
+        $hashes = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($file in $baselineFiles.Values) { [void]$hashes.Add((Get-TextHash $file)) }
+        foreach ($pair in (Get-SyncExportFiles $HostExport).GetEnumerator()) {
+            if (!$baselineFiles.ContainsKey($pair.Key) -and $hashes.Contains((Get-TextHash $pair.Value))) { continue }
+            $baselineFiles[$pair.Key] = $pair.Value
+        }
+    }
     foreach ($entry in (Get-SyncExportFiles $Working).GetEnumerator() | Sort-Object Key) {
         if (!$baselineFiles.ContainsKey($entry.Key)) { $differences += "added    $($entry.Key)"; continue }
         if ((Get-TextHash $entry.Value) -ne (Get-TextHash $baselineFiles[$entry.Key])) { $differences += "changed  $($entry.Key)" }
@@ -376,6 +396,5 @@ function New-InstanceSettings([string] $Root, [string] $Name) {
                 UnattendedUserPassword = 'Start!' + [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(20)) + 'a9'
             }
         } }
-        Accounts = @{ EnsureMemberGroups = @('Report Users', 'Users'); BackOfficeMemberGroups = @(); SeedCurrentWindowsUserAsAdministrator = $false }
     })
 }

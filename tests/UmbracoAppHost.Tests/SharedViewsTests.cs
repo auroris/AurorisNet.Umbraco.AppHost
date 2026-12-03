@@ -2,12 +2,23 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using UmbracoAppHost.Hosting;
+using UmbracoAppHost.Themes;
+using UmbracoAppHost.WebsiteTheme;
 using Xunit;
 
 namespace UmbracoAppHost.Tests;
 
 public sealed class SharedViewsTests
 {
+    [Fact]
+    public void An_early_site_registration_overrides_the_packaged_plugin_views()
+    {
+        var plugin = new WebsiteThemePlugin();
+        var site = new ThemeLibrary(typeof(IAppHostPlugin).Assembly);
+        var packaged = new ThemeLibrary(plugin.GetType().Assembly);
+        Assert.Equal([packaged, site], SharedViews.Ordered([site, packaged], [new AppHostPluginRegistration(plugin)]));
+    }
+
     [Fact]
     public void Each_view_name_is_written_once_from_the_last_library_that_ships_it()
     {

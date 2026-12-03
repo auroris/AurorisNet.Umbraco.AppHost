@@ -1,0 +1,62 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>UmbracoAppHost.$(MigrationsComponent)</AssemblyName>
+    <RootNamespace>$(AssemblyName)</RootNamespace>
+    <PackageId>AurorisNet.Umbraco.AppHost.$(MigrationsComponent)</PackageId>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <RazorCompileOnBuild>false</RazorCompileOnBuild>
+    <RazorCompileOnPublish>false</RazorCompileOnPublish>
+    <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+  </PropertyGroup>
+  <Import Project="../Migrations/Install.props" />
+  <PropertyGroup>
+    <GenerateEmbeddedFilesManifest Condition="Exists('$(MSBuildProjectDirectory)/Views') Or Exists('$(InstallRoot)$(MigrationsComponent)/uSync') Or Exists('$(InstallRoot)$(MigrationsComponent)/Schema') Or Exists('$(InstallRoot)$(MigrationsComponent)/Relationships')">true</GenerateEmbeddedFilesManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/UmbracoAppHost/UmbracoAppHost.csproj" />
+    <Using Include="Microsoft.AspNetCore.Builder" />
+    <Using Include="Microsoft.AspNetCore.Hosting" />
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.AspNetCore.Routing" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Using Include="Microsoft.Extensions.Logging" />
+    <!-- The two usings Umbraco.Cms.Targets adds to a web project. -->
+    <Using Include="Umbraco.Cms.Core.DependencyInjection" />
+    <Using Include="Umbraco.Extensions" />
+    <InternalsVisibleTo Include="$(AssemblyName).Tests" />
+    <InternalsVisibleTo Include="UmbracoAppHost.Tests" />
+    <InternalsVisibleTo Include="UmbracoAppHost.Reinstall.Tests" />
+    <EmbeddedResource Include="Views\**\*.cshtml" />
+    <Content Remove="defaults.json" />
+    <EmbeddedResource Include="defaults.json" Condition="Exists('$(MSBuildProjectDirectory)/defaults.json')" LogicalName="$(AssemblyName).defaults.json" />
+    <EmbeddedResource Include="$(InstallRoot)$(MigrationsComponent)/Schema/**/*.config" Link="Schema\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(InstallRoot)$(MigrationsComponent)/uSync/**/*.config" Link="uSync\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(InstallRoot)$(MigrationsComponent)/Relationships/ContentTypes/*.config" Link="Relationships\ContentTypes\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="usync-ledger.jsonl" Condition="Exists('usync-ledger.jsonl')" LogicalName="$(AssemblyName).usync-ledger.jsonl" />
+    <Content Remove="wwwroot/dist/**/*" />
+    <Content Update="**/*.cshtml;appsettings-schema*.json;umbraco-package-schema.json" CopyToPublishDirectory="Never" Pack="false" />
+    <_PluginExport Include="$(InstallRoot)$(MigrationsComponent)/uSync/**/*.config">
+      <ExportPath>$([System.String]::Copy('%(RecursiveDir)%(Filename)%(Extension)').Replace('\', '/'))</ExportPath>
+    </_PluginExport>
+  </ItemGroup>
+  <Target Name="IncludePluginExport" BeforeTargets="AssignTargetPaths" Condition="'@(_PluginExport)' != ''">
+    <GetFileHash Files="@(_PluginExport)" Algorithm="SHA256"><Output TaskParameter="Items" ItemName="_HashedExport" /></GetFileHash>
+    <PropertyGroup><_InventoryFile>$(IntermediateOutputPath).apphost-$(AssemblyName).files</_InventoryFile></PropertyGroup>
+    <WriteLinesToFile File="$(_InventoryFile)" Lines="@(_HashedExport->'%(FileHash)&#x9;%(ExportPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <ItemGroup>
+      <_PhysicalExport Include="@(_PluginExport)" />
+      <_PhysicalExport Include="$(_InventoryFile)" ExportPath=".apphost-$(AssemblyName).files" />
+      <Content Include="@(_PhysicalExport)" Link="uSync/%(_PhysicalExport.ExportPath)"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Pack="true" PackageCopyToOutput="true"
+               PackagePath="content/uSync/%(_PhysicalExport.ExportPath);contentFiles/any/$(TargetFramework)/uSync/%(_PhysicalExport.ExportPath)" />
+    </ItemGroup>
+  </Target>
+</Project>

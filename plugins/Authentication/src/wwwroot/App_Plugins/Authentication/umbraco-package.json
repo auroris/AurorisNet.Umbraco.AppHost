@@ -1,0 +1,21 @@
+{
+  "id": "AppHost.Authentication",
+  "name": "AppHost Authentication",
+  "version": "1.0.0",
+  "extensions": [
+    {
+      "type": "blockEditorCustomView",
+      "alias": "UmbracoAppHost.MemberSignIn.Preview",
+      "name": "Member sign-in preview",
+      "element": "/App_Plugins/Authentication/member-sign-in.js",
+      "forContentTypeAlias": "appMemberSignIn",
+      "forBlockEditor": "block-grid"
+    },
+    {
+      "type": "appEntryPoint",
+      "alias": "UmbracoAppHost.MemberSignIn.NestedPreview",
+      "name": "Nested member sign-in preview",
+      "js": "/App_Plugins/Authentication/member-sign-in.js"
+    }
+  ]
+}

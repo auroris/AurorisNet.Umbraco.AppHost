@@ -1,24 +1,85 @@
 param([Parameter(Mandatory)][string] $Package)
 $ErrorActionPreference = 'Stop'
-$export = (Resolve-Path (Join-Path $PSScriptRoot '../*-Current/uSync')).Path
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$snapshot = (Resolve-Path (Join-Path $repo 'Migrations/*-Current')).Path
+$plugins = @(Get-ChildItem (Join-Path $repo 'plugins/*/src/AppHost.*.csproj') | ForEach-Object { $_.Directory.Parent.Name })
+function Test-EmbeddedExport($archive, $framework, $assemblyName, $source) {
+    $entry = $archive.GetEntry("lib/$framework/$assemblyName.dll")
+    if (!$entry) { throw "Missing assembly $assemblyName." }
+    $stream = $entry.Open()
+    $buffer = [IO.MemoryStream]::new()
+    try {
+        $stream.CopyTo($buffer)
+        $assembly = [Reflection.Assembly]::Load($buffer.ToArray())
+    } finally { $stream.Dispose(); $buffer.Dispose() }
+    $manifest = $assembly.GetManifestResourceStream('Microsoft.Extensions.FileProviders.Embedded.Manifest.xml')
+    if (!$manifest) { throw "$assemblyName has no embedded files manifest." }
+    try { $xml = [xml]::new(); $xml.Load($manifest) } finally { $manifest.Dispose() }
+    if (!$source) { return }
+    $folder = Split-Path -Leaf $source
+    $root = $xml.SelectSingleNode("/Manifest/FileSystem/Directory[@Name='$folder']")
+    if (!$root) { throw "$assemblyName has no embedded $folder directory." }
+    $files = @($root.SelectNodes('.//File'))
+    if ($files.Count -ne @(Get-ChildItem -LiteralPath $source -Recurse -File -Filter '*.config').Count) {
+        throw "$assemblyName has a different number of embedded items than $source."
+    }
+    foreach ($file in $files) {
+        $relative = $file.GetAttribute('Name')
+        for ($parent = $file.ParentNode; $parent -ne $root; $parent = $parent.ParentNode) {
+            $relative = $parent.GetAttribute('Name') + '/' + $relative
+        }
+        $stream = $assembly.GetManifestResourceStream($file.ResourcePath)
+        try { $hash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
+        if ($hash -ne (Get-FileHash -LiteralPath (Join-Path $source $relative)).Hash) {
+            throw "$assemblyName embeds different content at $folder/$relative."
+        }
+    }
+}
+
 $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Package).Path)
 try {
     $library = @($archive.Entries | Where-Object FullName -like 'lib/*/UmbracoAppHost.dll')
     if ($library.Count -ne 1) { throw "Expected one UmbracoAppHost library in $Package." }
     $framework = $library[0].FullName.Split('/')[1]
-    if (!$archive.GetEntry("lib/$framework/UmbracoAppHost.Reinstall.dll")) { throw "$Package is missing the reinstall plugin." }
-    $files = @(Get-ChildItem -LiteralPath $export -Recurse -File -Filter '*.config')
-    if (!$files.Count) { throw "No uSync export in $export." }
-    foreach ($file in $files) {
-        $relative = [IO.Path]::GetRelativePath($export, $file.FullName).Replace('\', '/')
-        $expected = (Get-FileHash -LiteralPath $file.FullName).Hash
+    Test-EmbeddedExport $archive $framework 'UmbracoAppHost' (Join-Path $snapshot 'uSync')
+    foreach ($component in 'AppBlocks','AppBlocks.Documents','AppBlocks.InteractiveReports') { Test-EmbeddedExport $archive $framework $component }
+    $expected = @{ 'usync.config' = (Get-FileHash -LiteralPath (Join-Path $snapshot 'uSync/usync.config')).Hash }
+    foreach ($plugin in $plugins) {
+        if (!$archive.GetEntry("lib/$framework/UmbracoAppHost.$plugin.dll")) { throw "$Package is missing $plugin." }
+        $relationships = Join-Path $snapshot "$plugin/Relationships"
+        if (Test-Path -LiteralPath $relationships) { Test-EmbeddedExport $archive $framework "UmbracoAppHost.$plugin" $relationships }
+        $root = Join-Path $snapshot "$plugin/uSync"
+        if (!(Test-Path -LiteralPath $root)) {
+            if ((Test-Path "$snapshot/$plugin/Schema") -or (Test-Path "$repo/plugins/$plugin/src/Views")) {
+                Test-EmbeddedExport $archive $framework "UmbracoAppHost.$plugin"
+            }
+            continue
+        }
+        Test-EmbeddedExport $archive $framework "UmbracoAppHost.$plugin" $root
+        $inventory = @{}
+        foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.config') {
+            $path = [IO.Path]::GetRelativePath($root, $file.FullName).Replace('\', '/')
+            if ($expected.ContainsKey($path)) { throw "Multiple plugins ship $path." }
+            $expected[$path] = $inventory[$path] = (Get-FileHash -LiteralPath $file.FullName).Hash
+        }
         foreach ($prefix in 'content/uSync/', "contentFiles/any/$framework/uSync/") {
-            $entry = $archive.GetEntry($prefix + $relative)
-            if (!$entry) { throw "$Package is missing $prefix$relative." }
-            $stream = $entry.Open()
-            try { $hash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
-            if ($hash -ne $expected) { throw "$prefix$relative differs from the Current installation." }
+            $entry = $archive.GetEntry("${prefix}.apphost-UmbracoAppHost.$plugin.files")
+            if (!$entry) { throw "Missing inventory for $plugin at $prefix." }
+            $reader = [IO.StreamReader]::new($entry.Open())
+            try { $lines = @($reader.ReadToEnd() -split '\r?\n' | Where-Object { $_ }) } finally { $reader.Dispose() }
+            $wanted = @($inventory.Keys | ForEach-Object { $inventory[$_] + [char]9 + $_ })
+            if (Compare-Object ($lines | Sort-Object) ($wanted | Sort-Object)) { throw "Incorrect inventory for $plugin at $prefix." }
         }
     }
-    Write-Output "Verified $($files.Count) uSync files in $Package."
+    foreach ($prefix in 'content/uSync/', "contentFiles/any/$framework/uSync/") {
+        $files = @($archive.Entries | Where-Object { $_.FullName.StartsWith($prefix) -and $_.FullName.EndsWith('.config') })
+        if ($files.Count -ne $expected.Count) { throw "Expected $($expected.Count) uSync files at $prefix, got $($files.Count)." }
+        foreach ($entry in $files) {
+            $path = $entry.FullName.Substring($prefix.Length)
+            $stream = $entry.Open()
+            try { $hash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
+            if ($hash -ne $expected[$path]) { throw "$prefix$path differs from Current." }
+        }
+    }
+    Write-Output "Verified $($plugins.Count) plugins and $($expected.Count) uSync files in $Package."
 } finally { $archive.Dispose() }

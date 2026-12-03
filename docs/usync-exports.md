@@ -8,7 +8,7 @@ how to deliver it to sites that already exist.
 
 | Folder | Purpose |
 |---|---|
-| `Migrations/1.0.0-Current/uSync/` | The saved export, in source control. The library embeds it and copies it to the build output, so every host and build carries it. |
+| `Migrations/1.0.0-Current/<Plugin>/uSync/` | Source items owned and embedded by that plugin. Build and publish collect their files under `uSync/`. The top-level snapshot `uSync/` supplies the marker. |
 | `<instance>/uSync/` | The working folder of one instance: `reference/uSync/` for the reference website, `uSync/` in a site folder. uSync imports from it and exports every backoffice save to it. |
 
 The host sets uSync's root folder to `<InstanceRoot>/uSync` after it has read the settings
@@ -43,7 +43,7 @@ The saved export is an ordinary uSync export: `usync.config` beside `Content/`, 
 needs no editing.
 
 - **Page types and templates.** Web Site, Web Page and their compositions, Report Page, and the
-  template registrations. The Razor files themselves are in the library's `Views/` folder. In the
+  template registrations. Each plugin keeps the corresponding Razor files in its own `Views/` folder. In the
   backoffice, these types and the website grid are in the **Website** folder of Document Types
   and Data Types; Report Page and Paper report are in **Application**.
 - **Languages.** English (`en`, the default) and French (`fr`, falling back to English).
@@ -76,13 +76,12 @@ People picker with the same schema installer. Two rules apply to uSync imports.
   working folder therefore never replaces what AppBlocks installed.
 
 Change those definitions in AppBlocks. A copy of one in the saved export fails
-`DefinitionOwnershipTests`. Two definitions are in both places on purpose, listed in
-`AppBlocksDefinitions.HostOwned`:
+`DefinitionOwnershipTests`. Pages and Reports each register a `SiteOwnedDefinition` for an AppBlocks definition they customise.
 
 | File | What the host's copy adds |
 |---|---|
 | `DataTypes/ApplicationApplicationBlocks.config` | AppBlocks' Forms container grid, with the blocks a page grid offers here: Interactive Report, HTML, CSS and JavaScript. |
-| `ContentTypes/paperreport.config` | The Paper report type with this host's default template and its place in the tree. |
+| `ContentTypes/paperreport.config` | Reports sets the name, folder, root placement and its default TabularPaperReport document template. AppBlocks Documents discovers eligible installed templates through `PaperReportTemplates`. |
 
 When an AppBlocks schema changes either one, the tests fail until the host's copy carries the
 change.
@@ -95,7 +94,13 @@ export's copies stay as uSync imported them, at a start and when an administrato
 
 ## First start
 
-A fresh installation composes the AppHost export, registered theme libraries and application export before uSync runs. An application can change an AppHost item by shipping its changes under the same key. AppHost uses the handler’s uSync tracker to merge those changes. Languages match by ISO code. The combined export is staged in the instance working folder for the first-boot import.
+A fresh managed installation reads the core and registered plugin exports first. The application can override an item by shipping changes under the same key. AppHost uses the handler’s uSync tracker to merge them. Languages match by ISO code. Ordinary theme libraries supply any remaining items. AppHost stages the combined export in the instance working folder for the first-boot import.
+
+An optional plugin adds a child type or template to a public document type through a uSync XML fragment in its own snapshot’s `Relationships/ContentTypes/` directory. Give the fragment the parent’s stable `ContentType` key and include its contributed `Structure/ContentType` or `Info/AllowedTemplates/Template` entries. AppHost adds these entries when both the contributing plugin and the parent’s foundation export are present, before host overrides. Added templates follow the parent’s own templates.
+
+The merged child entries carry the sort positions from their source files. Umbraco stores the ordered children at consecutive indices, so a re-export can contain `0,1,2,3` where the sources specified `2,5,6,20`. When the order matches, plugin capture restores the parent’s original positions and leaves the contributed children and templates in their owners’ fragments. Moving a child across a contributed child requires review.
+
+If a host sets `AppBlocks:Documents:AllowAllTemplates` to `false`, Reports supplies the TabularPaperReport template, which prints the rows and columns from the published data source. A paper report saved with the earlier ReportPage template uses the same table. Hosts can allow additional templates through their own paperReport export.
 
 The host also writes the views the library ships to the project's `Views/` folder before the
 import, so Umbraco finds a Razor file for every template registration. At each later start it
@@ -125,24 +130,23 @@ and include the corresponding Razor view for a template. Applications use their 
 
 The command reads the files uSync has already exported. It can promote existing project files
 and new shared-definition files, including dictionary entries and templates. For release-owned
-pages, Library items, media, or changes to a shared AppHost item, add `-Release <release>` when
-previewing and when selecting exact `-Path` values. The selected identities are appended to
-`usync-ledger.jsonl` beside the project's export folder. Use `-Ledger <path>` to select the
-committed ledger when the project keeps it elsewhere. Embed the ledger in the application or
+pages, Library items, media or a host override of a shared item, pass both `-Release <release>`
+and `-Ledger <path-to-host-ledger>` when previewing and selecting exact `-Path` values. Capture
+appends the selected identities to that ledger. Embed the ledger in the application or
 theme assembly with a resource name ending in `.usync-ledger.jsonl`.
 Items shipped by another assembly, conflicting keys, and deletion or rename markers are listed for
 review. A selected template needs a project view that Git can include. Use `-WhatIf` to preview a
 selection. uSync continues to handle export on save and import into the database.
 
-For a **shared AppHost library definition**:
+To capture a **shared AppHost library definition**, use the reference instance.
 
 1. Make the change in the reference backoffice. uSync writes the item's file to
    `reference/uSync/`.
-2. Copy that file to the same relative path in `Migrations/1.0.0-Current/uSync/`. When you copy the
-   whole folder, leave out the paths that `deployment/appblocks-definitions.txt` lists, which
-   uSync also writes there. Delete a file from the saved export when its item was deleted on
-   purpose, because a copy leaves old files in place.
-3. For new items run `./build/Update-USyncLedger.ps1 -Release <release>` to record their identities. Keep existing entries when an item is retired. Review the change and commit it with the ledger and any related code or view changes.
+2. Preview with `./capture-usync.ps1 -Owner <Plugin>`. Select the exact paths with `-Path` to write the owner’s source files, mirror the first release in Base and register the item identities in the plugin ledger. Use `-Owner Host` for new reference-site items.
+3. Commit the source, ledger and any view together. Preserve item and property keys across moves and keep retired ledger entries. Each plugin owns its custom data types and may use the same display names as another plugin.
+
+When capturing a plugin-owned grid, the running host's grid registrations identify blocks supplied by other features. Capture leaves those additions with their provider while retaining edits to the grid's own blocks.
+
 
 After building AppHost against a changed AppBlocks schema, run `./build/Update-AppBlocksDefinitions.ps1`. It regenerates the deployment list from the three package manifests and leaves the definitions owned by the Current export with AppHost. `DefinitionOwnershipTests` checks the result against the host ownership declarations.
 

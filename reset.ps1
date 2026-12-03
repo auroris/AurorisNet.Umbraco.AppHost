@@ -21,9 +21,11 @@ $journal = Join-Path $InstanceRoot '.apphost/pending-update'
 $interrupted = 'An application update was interrupted. Run update-site.ps1 again to finish it, then reset the site.'
 if (Test-Path -LiteralPath $journal) { throw $interrupted }
 $projectRoot = Join-Path $PSScriptRoot 'src/UmbracoAppHost.Web'
-$baseline = (Resolve-Path -Path (Join-Path $PSScriptRoot 'Migrations/*-Current/uSync')).Path
+$snapshot = (Resolve-Path -Path (Join-Path $PSScriptRoot 'Migrations/*-Current')).Path
+$baseline = Join-Path $snapshot 'uSync'
+$componentExports = @(Get-ChildItem -Path (Join-Path $snapshot '*/uSync') -Directory | ForEach-Object { $_.FullName })
 $downstream = $false
-$hostExport = $null
+$hostExport = Join-Path $projectRoot uSync
 $runtimePath = Join-Path $InstanceRoot '.apphost/runtime.json'
 if (Test-Path -LiteralPath $runtimePath) {
     $runtime = Read-JsonFile $runtimePath
@@ -33,6 +35,7 @@ if (Test-Path -LiteralPath $runtimePath) {
     $checkout = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($PSScriptRoot)) + [IO.Path]::DirectorySeparatorChar
     if (![IO.Path]::GetFullPath($runtime.uSyncRoot).StartsWith($checkout, [StringComparison]::OrdinalIgnoreCase)) {
         $downstream = $true
+        $hostExport = $null
         $baseline = $runtime.uSyncRoot
         # A published site's content root holds the library's export itself, so it has no export of its own.
         if ($runtime.hostExport -and [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($runtime.hostExport)) -ne [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($baseline))) {
@@ -58,9 +61,9 @@ try {
         $action = 'Delete the database, media, sign-in keys, credentials, working uSync folder and temporary caches'
         $keep = "Keep everything. Copy the files you want into the host's export, then run the reset again."
     } else {
-        $unsaved = @(Compare-SyncFolders $working $baseline)
+        $unsaved = @(Compare-SyncFolders $working (@($baseline) + $componentExports) $hostExport)
         $saved = "the saved export ($baseline)"
-        $action = 'Delete the database, media, sign-in keys, credentials, working uSync folder and temporary caches, then copy the saved uSync export'
+        $action = 'Delete the database, media, sign-in keys, credentials, working uSync folder and temporary caches'
         $keep = 'Keep everything. Copy the files you want into the saved export, then run the reset again.'
     }
     if ($unsaved.Count -gt 0) {
@@ -79,11 +82,12 @@ try {
         ForEach-Object { Get-SafePath $InstanceRoot $_ }
     $targets += Get-SafePath $projectRoot 'umbraco/Data/TEMP'
     foreach ($target in $targets) { if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force } }
-    if ($downstream) {
+    if ($downstream -or $componentExports.Count) {
         Write-Host "Reset complete: $working was deleted and nothing was copied into it."
         Write-Host ("Start the host: like a first boot, it copies the library's export into that folder, " +
             "then the host's own export, installs a fresh database and imports them. New administrator credentials will be in $(Join-Path $InstanceRoot instance.json).")
     } else {
+        $null = [IO.Directory]::CreateDirectory($working)
         $copied = @(Copy-SyncDefinitions $baseline $working -IncludeContent)
         Write-Host "Reset complete: $($copied.Count) uSync files copied to $working."
         Write-Host "Press Play to install a fresh database and import them. New administrator credentials will be in $(Join-Path $InstanceRoot instance.json)."

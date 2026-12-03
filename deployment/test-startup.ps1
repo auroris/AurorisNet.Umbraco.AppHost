@@ -74,9 +74,9 @@ Test-RunningHost
 Assert-Startup ((Read-Identity) -eq $originalIdentity) 'An ordinary restart changed the instance identity.'
 Write-Host 'PASS: a second start preserves the existing instance.'
 if ($Reset) {
-    $baselineRoot = (Resolve-Path -Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'Migrations/*-Current/uSync')).Path
+    $baselineRoot = (Resolve-Path -Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'Migrations/*-Current')).Path
     $baselineHashes = @{}
-    foreach ($file in Get-ChildItem -LiteralPath $baselineRoot -Recurse -File -Filter '*.config') {
+    foreach ($file in Get-ChildItem -Path (Join-Path $baselineRoot '*/uSync'),(Join-Path $baselineRoot 'uSync') -Recurse -File -Filter '*.config') {
         $baselineHashes[[IO.Path]::GetRelativePath($baselineRoot, $file.FullName)] = (Get-FileHash -LiteralPath $file.FullName).Hash
     }
     $database = Join-Path $InstanceRoot 'data/Umbraco.sqlite.db'

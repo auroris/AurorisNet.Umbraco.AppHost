@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using AurorisNet.AppBlocks.Setup;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration.Json;
-using Microsoft.Extensions.Configuration.Memory;
 
 namespace UmbracoAppHost.Hosting;
 
@@ -22,10 +22,9 @@ internal static class InstanceConfiguration
         Action<WebApplicationBuilder, AppHostStartupReport>? checkNewInstallation = null)
     {
         report ??= new AppHostStartupReport();
-        using var defaultsStream = typeof(InstanceConfiguration).Assembly.GetManifestResourceStream("UmbracoAppHost.Hosting.defaults.json")!;
-        var defaults = new ConfigurationBuilder().AddJsonStream(defaultsStream).Build();
-        using var defaultsLifetime = defaults as IDisposable;
-        builder.Configuration.Sources.Insert(0, new MemoryConfigurationSource { InitialData = defaults.AsEnumerable().ToArray() });
+        var defaults = new ManagedSiteDefaults();
+        defaults.Add(typeof(InstanceConfiguration).Assembly, "UmbracoAppHost.Hosting.defaults.json", required: true);
+        builder.Configuration.Sources.Insert(0, defaults);
 
         var root = Path.GetFullPath(builder.Configuration["InstanceRoot"] ?? Path.Combine("App_Data", "UmbracoAppHost"),
             builder.Environment.ContentRootPath);
@@ -93,12 +92,6 @@ internal static class InstanceConfiguration
                     ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
                 });
             }
-            File.WriteAllText(Path.Combine(state, "runtime.json"), JsonSerializer.Serialize(new
-            {
-                projectRoot = builder.ProjectRoot(), managedDatabase,
-                uSyncRoot = Path.Combine(AppContext.BaseDirectory, "uSync"),
-                hostExport = USyncFiles.HostExport(builder.Configuration, builder.Environment.ContentRootPath, Path.Combine(root, "uSync")),
-            }));
             var dp = builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keys))
                 .SetApplicationName(builder.Configuration["Umbraco:CMS:Global:Id"]!);
             if (OperatingSystem.IsWindows()) dp.ProtectKeysWithDpapi();
@@ -115,6 +108,30 @@ internal static class InstanceConfiguration
         {
             lease.Dispose();
             throw;
+        }
+    }
+
+    internal static void WriteCaptureState(WebApplicationBuilder builder, AppHostInstance instance)
+    {
+        // The backoffice exports a grid with all currently installed contributions. Capture needs
+        // their identities to keep optional blocks out of the grid owner's standalone definition.
+        var allowances = builder.Services.Where(d => !d.IsKeyedService && d.ServiceType == typeof(BlockGridAllowance))
+            .Select(d => d.ImplementationInstance).OfType<BlockGridAllowance>()
+            .Select(a => new { a.DataType, a.DataTypeKey, a.ElementType }).Distinct();
+        var state = Path.Combine(instance.Root, ".apphost");
+        try
+        {
+            File.WriteAllText(Path.Combine(state, "runtime.json"), JsonSerializer.Serialize(new
+            {
+                projectRoot = builder.ProjectRoot(), managedDatabase = instance.ManagedSqliteFile is not null,
+                uSyncRoot = Path.Combine(AppContext.BaseDirectory, "uSync"),
+                hostExport = USyncFiles.HostExport(builder.Configuration, builder.Environment.ContentRootPath, Path.Combine(instance.Root, "uSync")),
+                gridAllowances = allowances,
+            }));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw StartupFailure.Storage("the instance state folder (.apphost)", state, error);
         }
     }
 
@@ -199,7 +216,6 @@ internal static class InstanceConfiguration
                 JsonSerializer.Serialize(settingsFile, new
                 {
                     UmbracoAppHost = new { RedirectToHttps = false },
-                    Accounts = new { BackOfficeMemberGroups = Array.Empty<string>() },
                     Umbraco = new { CMS = new
                     {
                         Global = new { Id = Guid.NewGuid().ToString() },

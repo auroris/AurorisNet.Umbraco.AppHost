@@ -42,13 +42,12 @@ The library's defaults for the `Attachments` section are:
 
 | `Attachments` setting | This host's default | Effect |
 |---|---|---|
-| `Connection` | `AttachmentsDb` | The connection whose database holds the files. AppBlocks' own default is `AppBlocksDb`. |
+| `Connection` | Sole registered application database, otherwise `AttachmentsDb` | The connection whose database holds the files. AppBlocks' own default is `AppBlocksDb`. |
 | `MaxFileSize` | `26214400` (25 MB) | The largest file any Attachments block accepts, in bytes. |
 | `AllowedExtensions` | empty | Extensions such as `.pdf` that every block is limited to. Empty allows any. |
 | `RetentionDays` | `30` | How long a removed file is kept before a purge deletes it. |
 
-A project with a database of its own can name that connection in `Attachments:Connection`, so
-records and their files share one database and one backup.
+To choose the file store, set `Attachments:Connection` or set `Connection` with `Configure<AttachmentSettings>`.
 
 A removed file leaves the lists at once and stays in the database. To delete removed files,
 send `POST /umbraco/management/api/v1/attachments/purge` with the backoffice token of an
@@ -57,11 +56,13 @@ The answer gives the number of links, files and bytes deleted.
 
 ### Saved report views
 
-The library's defaults set `InteractiveReport:SavedReports:connection` to `ReportsDb`. Neither
-this library nor AppBlocks registers a connection of that name, so define it for the site, as
-`ConnectionStrings:ReportsDb` with `ReportsDb_ProviderName` or as a saved connection in
-**Settings → AppBlocks → Connections**, or set the setting to another connection such as
-`AppBlocksDb`. **Settings → AppBlocks → Database setup** shows whether the store can be used.
+To choose a store, set `InteractiveReport:SavedReports:Connection` or
+`InteractiveReport:SavedReports:DataSource` in configuration, or set the corresponding
+property with `Configure<InteractiveReportOptions>`. When both are empty, Reports uses the
+sole application database registered with AppBlocks. With zero or multiple registered
+application databases it uses `ReportsDb`. To supply that connection, set
+`ConnectionStrings:ReportsDb` with `ReportsDb_ProviderName` or add a saved connection in
+**Settings → AppBlocks → Connections**. **Settings → AppBlocks → Database setup** shows whether the store can be used.
 While it cannot, reports still load, query and export, and saving views is not offered.
 
 ## A database of your own

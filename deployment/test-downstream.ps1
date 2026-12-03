@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 function Assert-True($Condition, [string] $Message) { if (!$Condition) { throw $Message } }
 $repository = Split-Path -Parent $PSScriptRoot
 $library = Join-Path $repository 'src/UmbracoAppHost'
-$currentExport = (Resolve-Path -Path (Join-Path $repository 'Migrations/*-Current/uSync')).Path
+$currentExport = (Resolve-Path -Path (Join-Path $repository 'Migrations/*-Current/Reports/uSync')).Path
 $libraryProject = Join-Path $library 'UmbracoAppHost.csproj'
 $reset = Join-Path $repository reset.ps1
 $OutputRoot = [IO.Path]::GetFullPath($OutputRoot)
@@ -54,6 +54,7 @@ Set-Content -LiteralPath $projectFile -Encoding utf8NoBOM -Value @"
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$libraryProject" />
+    <ProjectReference Include="$repository/plugins/*/src/AppHost.*.csproj" />
   </ItemGroup>
 </Project>
 "@
@@ -99,7 +100,7 @@ Set-Content -LiteralPath (Join-Path $projectRoot 'Views/DownstreamReport.cshtml'
 # demo's pages, so this one links itself only.
 $homePage = [xml]::new()
 $homePage.PreserveWhitespace = $true
-$homePage.Load((Join-Path $currentExport 'Content/theme-website.config'))
+$homePage.Load((Join-Path $repository 'src/UmbracoAppHost.Web/uSync/Content/theme-website.config'))
 $homePage.DocumentElement.SetAttribute('Key', $homeKey)
 $homePage.DocumentElement.SetAttribute('Alias', 'Downstream home')
 $homePage.SelectSingleNode('/Content/Info/Path').InnerText = '/DownstreamHome'
@@ -238,7 +239,7 @@ function Stop-DownstreamHost {
 
 $running = $null
 $view = Join-Path $library 'Views/ReportPage.cshtml'
-$definition = (Resolve-Path -Path (Join-Path $repository 'Migrations/*-Current/uSync/Dictionary/search.config')).Path
+$definition = (Resolve-Path -Path (Join-Path $repository 'Migrations/*-Current/WebsiteTheme/uSync/Dictionary/search.config')).Path
 $originalView = $null
 $originalDefinition = $null
 try {

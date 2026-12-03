@@ -1,0 +1,23 @@
+@inject UmbracoAppHost.Website.ISiteNavigation Navigation
+@using UmbracoAppHost.Website
+@inject Umbraco.Cms.Core.Services.Navigation.IDocumentNavigationQueryService NavigationQueryService
+@inject Umbraco.Cms.Core.Services.Navigation.IPublishedContentStatusFilteringService PublishedStatusFilteringService
+@inherits UmbracoViewPage
+@using Umbraco.Cms.Core.PropertyEditors.ValueConverters
+@{
+    var site = Model.SiteRoot(NavigationQueryService, PublishedStatusFilteringService);
+    // The site's graphic, from the page or its nearest ancestor that has one.
+    var graphic = Model.Value<ImageCropperValue>("badge", fallback: Fallback.ToAncestors);
+    var source = graphic?.Src;
+    // An uploaded cropper URL already includes PathBase. Older saved badges can start at /media.
+    if (source is { Length: > 0 } && source.StartsWith('/') && !source.StartsWith("//")
+        && !new Microsoft.AspNetCore.Http.PathString(source).StartsWithSegments(Context.Request.PathBase))
+        source = "~" + source;
+}
+<a class="site-brand" href="@Navigation.Url(site)">
+    @if (!string.IsNullOrEmpty(source))
+    {
+        <img class="site-brand__logo" src="@Url.Content(source)" alt="" />
+    }
+    <span>@site.NavigationTitle()</span>
+</a>

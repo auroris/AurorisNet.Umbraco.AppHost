@@ -13,7 +13,7 @@ covers report blocks, printing and the saved-view store.
 |---|---|---|
 | `AppBlocks:IncludeBackOfficeReports` | `true` | Adds the three [built-in reports](#built-in-reports). |
 | `InteractiveReport:WhoamiEnabled` | `true` | Turns on the report engine's `whoami` endpoint, which answers who the engine sees as the caller. |
-| `InteractiveReport:SavedReports:connection` | `ReportsDb` | The connection that stores saved views. See [Databases](databases.md#saved-report-views). |
+| `InteractiveReport:SavedReports:Connection` | Sole registered application database, otherwise `ReportsDb` | Connection for saved views when no data source is specified. See [Databases](databases.md#saved-report-views). |
 | `Accounts:ReportAdministratorUserGroups` | `admin`, `interactiveReportAdministrators` | Backoffice groups whose users administer reports. |
 | `Accounts:AllowAnonymousReportBlocks` | `false` | Whether a visitor without an account may read report blocks. |
 
@@ -24,7 +24,7 @@ the backoffice session alone.
 
 ## Who may do what
 
-`Reports/ReportAccessPolicy.cs` replaces the companion's access policy.
+The Reports plugin registers `ReportAccessPolicy` as the companion's access policy. Hosts that constructed it directly can resolve it from the request scope. Its constructor now accepts an optional `IMemberBackOfficeLink` for member-to-backoffice lookup. Authentication supplies the implementation for linked external accounts.
 
 A caller is a **report administrator** when either holds:
 
@@ -33,9 +33,10 @@ A caller is a **report administrator** when either holds:
   `Accounts:ReportAdministratorUserGroups` or `AppBlocks:ReportAdministratorGroups` lists. The
   host creates the group **Interactive Report Administrators**
   (`interactiveReportAdministrators`) at startup, with access to the Content section.
-- They are a member whose sign-in is linked to such a backoffice user. The host follows the
-  member's external login key, the Windows SID, to a backoffice user linked under the same key.
-  Email addresses are never matched without a verified external login link.
+- They are a member whose external login key identifies a single backoffice user with that
+  access. Authentication matches the key across the configured identity server's member and
+  backoffice schemes, including its legacy Windows schemes during migration. Unrelated
+  providers, ambiguous matches and email addresses do not establish this link.
 
 | Action | Allowed for |
 |---|---|
@@ -106,8 +107,8 @@ builder.AddAppBlocksInteractiveReports(reports => reports.UseRowRestrictions(...
 ## Report Page
 
 The **Report Page** document type (`reportPage`) shows one report on a page of its own. Set its
-**Report name** property (`reportName`) to the report's name. The page uses the nearest site's theme. A signed-in
-member or backoffice user sees the report, and anyone else gets the theme's sign-in layout.
+**Report name** property (`reportName`) to the report's name. The page uses the nearest site's theme. Signed-in
+Umbraco members see the report. Visitors without a member session see the theme's sign-in layout.
 Public Access on the page applies before the view runs, as for any page. The sample **Orders**
 page under Sample Application is a Report Page for `orders`.
 

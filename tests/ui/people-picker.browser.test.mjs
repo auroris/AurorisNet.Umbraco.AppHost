@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, before, after } from "node:test";
-import { createRequire } from "node:module";
+import { chromium, expect } from "@playwright/test";
 import { readFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -8,13 +8,12 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const require = createRequire(resolve(process.env.INTERACTIVE_REPORTS_ROOT || resolve(root, "../AurorisNet.InteractiveReports"), "package.json"));
-const { chromium } = require("playwright");
-const { expect } = require("@playwright/test");
-const assets = resolve(root, "src/UmbracoAppHost/wwwroot/App_Plugins/PeoplePicker");
-const shared = resolve(root, "../AurorisNet.Umbraco.AppBlocks/src/AppBlocks/wwwroot/App_Plugins/ApplicationBlocks");
-const view = await readFile(resolve(root, "src/UmbracoAppHost/Views/Partials/PeoplePicker.cshtml"), "utf8");
-const markupTemplate = view.slice(view.indexOf('<div id="@id"'), view.indexOf('<script type="module">')).replaceAll("@id", "people-test");
+const plugin = resolve(root, "plugins/PeoplePicker/src");
+const manifest = JSON.parse(await readFile(resolve(plugin, "bin", process.env.BUILD_CONFIGURATION || "Debug",
+    "net10.0/UmbracoAppHost.PeoplePicker.staticwebassets.runtime.json"), "utf8"));
+const view = await readFile(resolve(plugin, "Views/Partials/PeoplePicker.cshtml"), "utf8");
+const markupTemplate = view.slice(view.indexOf('<div id="@id"')).replaceAll("@id", "people-test")
+    .replace('@Url.Content("~/App_Plugins/PeoplePicker/people-picker.html")', '/portal/App_Plugins/PeoplePicker/people-picker.html');
 const options = {identityField:'employeeSid',nameField:'employeeName',fieldMappings:{employeeNumber:'employeeCode'},fallbackFields:{employeeCode:'employeeDirectoryCode'},compactUpperFields:['employeeCode'],allowManualEntry:true,minTermLength:2,maxResults:20};
 const people = [
     { sid: "sid-1", displayName: "Example A (Finance)", badgeNumber: "e12 345 678 ", email: "example.a@example.invalid" },
@@ -28,7 +27,10 @@ after(async () => browser?.close());
 
 async function mount(t, search = async () => ({ items: people }), apiRoot = "/portal/api", extra = {}) {
     const settings = {...options, ...extra.settings};
-    const markup = markupTemplate.replace("@endpoint", apiRoot+"/people-picker/test-page/test-picker").replace("@options", JSON.stringify(settings).replaceAll('"', "&quot;")).replace("@settings.Label", "Find person");
+    const markup = markupTemplate.replace("@endpoint", apiRoot+"/people-picker/test-page/test-picker").replace("@options", JSON.stringify(settings).replaceAll('"', "&quot;")).replace("@label", "Find person")
+        .replace(/@if \(showCurrentName\) \{ (.*?) \}/, extra.hiddenName ? "$1" : "")
+        .replace('@Text["pickerSelectedAccount", "Selected account"]', "Selected account")
+        .replace(/@\(settings.AllowManualEntry.*?\)/, settings.allowManualEntry ? "Enter manually" : "Clear selection");
     const known = new Map();
     const context = await browser.newContext();
     t.after(() => context.close());
@@ -48,20 +50,21 @@ async function mount(t, search = async () => ({ items: people }), apiRoot = "/po
             for(const person of body.items || []) known.set(person.sid,person);
             return route.fulfill({ status: body.status || 200, contentType: "application/json", body: JSON.stringify(body) });
         }
-        if (url.pathname === "/portal/form") return route.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="en"><head>
+        if (url.pathname === "/portal/form") return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><html lang="${extra.language || "en"}"><head>
+            <script type="application/json" data-appblocks-strings>${JSON.stringify(extra.strings || {})}</script>
             <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="appblocks-api-root" content="${apiRoot}"><link rel="stylesheet" href="/portal/App_Plugins/ApplicationBlocks/runtime.css">
             <link rel="stylesheet" href="/portal/App_Plugins/PeoplePicker/people-picker.css">
             <style>body{font:16px/1.5 system-ui;margin:24px}.app-form{max-width:900px}.app-form-field{margin-bottom:20px}</style></head><body>
             <h1>Assignment Request</h1><form data-app-form class="app-form"><h2>Who the request is for</h2>
             <fieldset class="app-form-body" disabled>
             <div data-content-element-type-alias="appPeoplePicker">${markup}</div>
-            <div class="app-form-field"><label for="employee">Employee</label><input id="employee" data-field="employeeName" required></div>
+            <div class="app-form-field"><label for="employee">Employee</label><input id="employee" type="${extra.hiddenName ? "hidden" : "text"}" data-field="employeeName" required></div>
             <label>Email <input data-field="contactEmail"></label>
             <div class="app-form-field"><label for="number">Employee number</label><input id="number" data-field="employeeCode" required><small id="number-help">From the directory, or entered manually.</small></div>
             <input data-field="employeeSid" type="hidden"><input data-field="employeeDirectoryCode" type="hidden" data-readonly="true"><button type="submit">Submit request</button></fieldset></form>
             <script type="module">
-                import { mountPeoplePicker } from '/portal/App_Plugins/PeoplePicker/people-picker.js';
-                mountPeoplePicker(document.getElementById('people-test'));
+                import { mountAccountPicker } from '/portal/App_Plugins/ApplicationBlocks/account-picker.js';
+                mountAccountPicker(document.getElementById('people-test'));
                 window.submits=0; window.changes=[];
                 const form=document.querySelector('form');
                 form.addEventListener('submit', e=>{e.preventDefault(); window.submits++;});
@@ -69,9 +72,12 @@ async function mount(t, search = async () => ({ items: people }), apiRoot = "/po
                 form.querySelector('fieldset').disabled=false;
                 form.dispatchEvent(new CustomEvent('app-form:loaded'));
             </script></body></html>` });
-        const local = url.pathname.startsWith("/portal/App_Plugins/PeoplePicker/") ? assets
-            : url.pathname.startsWith("/portal/App_Plugins/ApplicationBlocks/") ? shared : null;
-        if (local) return route.fulfill({ contentType: url.pathname.endsWith(".html") ? "text/html" : url.pathname.endsWith(".css") ? "text/css" : "text/javascript", body: await readFile(join(local, url.pathname.split("/").at(-1)), "utf8") });
+        const asset = url.pathname.slice("/portal/".length).split("/").reduce((node, segment) => node?.Children?.[segment], manifest.Root)?.Asset;
+        if (asset) return route.fulfill({
+            contentType: url.pathname.endsWith(".html") ? "text/html" : url.pathname.endsWith(".css") ? "text/css" : "text/javascript",
+            headers: { "Content-Security-Policy": "script-src 'self'" },
+            body: await readFile(join(manifest.ContentRoots[asset.ContentRootIndex], asset.SubPath), "utf8")
+        });
         return route.abort();
     });
     await page.goto("http://picker.test/portal/form");
@@ -80,13 +86,50 @@ async function mount(t, search = async () => ({ items: people }), apiRoot = "/po
         const pending = page.waitForEvent("popup");
         await page.getByRole("button", { name: "Find person" }).click();
         const popup = await pending;
-        await expect(popup.getByLabel("Name", { exact: true })).toBeFocused();
+        await expect(popup.getByRole("searchbox")).toBeFocused();
         await expect.poll(() => popup.locator('body').evaluate(body => getComputedStyle(body).fontFamily)).toContain("system-ui");
         return popup;
     }
     t.after(() => assert.deepEqual(errors, []));
     return { page, context, open, searches };
 }
+
+test("a hidden name binding displays the saved account and receives manual edits", async t => {
+    const { page } = await mount(t, undefined, undefined, { hiddenName: true });
+    await page.evaluate(() => {
+        const form = document.querySelector("form");
+        form.querySelector('[data-field="employeeName"]').value = "Saved person";
+        form.querySelector('[data-field="employeeSid"]').value = "saved-sid";
+        form.dispatchEvent(new CustomEvent("app-form:loaded"));
+    });
+    const currentName = page.getByRole("textbox", {name: "Selected account"});
+    await expect(currentName).toBeVisible();
+    await expect(currentName).toHaveValue("Saved person");
+    await expect(currentName).not.toBeEditable();
+    await page.getByRole("button", {name: "Enter manually"}).click();
+    await currentName.fill("Typed person");
+    await expect(page.locator('[data-field="employeeName"]')).toHaveValue("Typed person");
+    await expect(page.locator('[data-field="employeeSid"]')).toHaveValue("");
+});
+
+test("the popup uses the opener's French dictionary under a self-only script policy", async t => {
+    const strings = {
+        pickerFind: "Annuaire du personnel", pickerQuery: "Nom ou nom d’utilisateur", pickerSearch: "Rechercher",
+        pickerResults: "Comptes correspondants", cancel: "Annuler", pickerEmpty: "Aucun compte correspondant.",
+        pickerMinLength: "Saisissez au moins {count} caractères."
+    };
+    const { open } = await mount(t, async () => ({items: []}), undefined, { language: "fr-CA", strings });
+    const popup = await open();
+    await expect(popup.locator("html")).toHaveAttribute("lang", "fr-CA");
+    await expect(popup).toHaveTitle(strings.pickerFind);
+    await expect(popup.getByRole("heading", { name: strings.pickerFind })).toBeVisible();
+    await expect(popup.getByRole("button", { name: strings.pickerSearch })).toBeVisible();
+    await expect(popup.locator("[data-results]")).toHaveAccessibleName(strings.pickerResults);
+    await expect(popup.getByRole("button", { name: strings.cancel })).toBeVisible();
+    await expect(popup.locator("#search-help")).toHaveText("Saisissez au moins 2 caractères.");
+    await popup.getByRole("searchbox", { name: strings.pickerQuery }).fill("personne");
+    await expect(popup.getByRole("status")).toHaveText(strings.pickerEmpty);
+});
 
 test("LOV beside the name opens a window, searches under the IIS path, and commits one identity", async t => {
     const { page, open, searches } = await mount(t, undefined, undefined, {settings: {prefillMappings: {mail: 'contactEmail'}}});
@@ -95,18 +138,18 @@ test("LOV beside the name opens a window, searches under the IIS path, and commi
     await page.getByLabel("Employee", { exact: true }).fill("Manual person");
     await page.getByLabel("Employee number").fill("E11111111");
     const popup = await open();
-    await popup.getByLabel("Name", { exact: true }).fill("E");
+    await popup.getByRole("searchbox").fill("E");
     await popup.getByRole("button", { name: "Search", exact: true }).click();
     assert.deepEqual(searches, []);
-    await popup.getByLabel("Name", { exact: true }).fill("Example");
-    await popup.getByLabel("Name", { exact: true }).press("Enter");
+    await popup.getByRole("searchbox").fill("Example");
+    await popup.getByRole("searchbox").press("Enter");
     await expect(popup.locator('[data-results] button')).toHaveCount(2);
     assert.deepEqual(searches, ["Example"]);
     await expect(page.getByLabel("Employee", { exact: true })).toHaveValue("Manual person");
     // A different window (including the form itself) cannot forge a picker selection.
     await page.evaluate(() => window.postMessage({ type: "appblocks:account-picked", key: "forged" }, location.origin));
     await expect(page.locator('[data-field="employeeSid"]')).toHaveValue("");
-    await popup.getByLabel("Name", { exact: true }).press("ArrowDown");
+    await popup.getByRole("searchbox").press("ArrowDown");
     await popup.keyboard.press("ArrowDown");
     await expect(popup.locator('[data-results] button').nth(1)).toBeFocused();
     await popup.keyboard.press("ArrowUp");
@@ -140,9 +183,9 @@ test("Cancel, Escape, empty results and failed searches preserve an existing sel
         document.querySelector('form').dispatchEvent(new CustomEvent('app-form:loaded'));
     });
     let popup = await open();
-    await popup.getByLabel("Name", { exact: true }).fill("nobody");
-    await expect(popup.getByRole("status")).toContainText("No matching people");
-    await popup.getByLabel("Name", { exact: true }).fill("failure");
+    await popup.getByRole("searchbox").fill("nobody");
+    await expect(popup.getByRole("status")).toContainText("No matching accounts");
+    await popup.getByRole("searchbox").fill("failure");
     await expect(popup.getByRole("status")).toContainText("could not be completed");
     let closed = popup.waitForEvent("close");
     await popup.getByRole("button", { name: "Cancel" }).click(); await closed;
@@ -158,7 +201,7 @@ test("a selected person without a directory number keeps their SID while the num
         undefined, {settings: {prefillMappings: {mail: 'contactEmail'}}});
     await page.getByLabel("Email").fill("previous@example.invalid");
     const popup = await open();
-    await popup.getByLabel("Name", { exact: true }).fill("Ordinary");
+    await popup.getByRole("searchbox").fill("Ordinary");
     const result = popup.getByRole("button", { name: "Ordinary Person", exact: true });
     await expect(result).toBeVisible();
     const closed = popup.waitForEvent("close");
@@ -192,14 +235,14 @@ test("new searches replace older results and names are rendered as text", async 
         return { items: [{ ...people[1], displayName: '<em>New person</em>' }] };
     }, "/portal/custom-api");
     const popup = await open();
-    await popup.getByLabel("Name", { exact: true }).fill("old");
+    await popup.getByRole("searchbox").fill("old");
     await expect.poll(() => searches).toContain("old");
-    await popup.getByLabel("Name", { exact: true }).fill("new");
+    await popup.getByRole("searchbox").fill("new");
     await expect(popup.locator('[data-results] button')).toHaveCount(1);
     releaseOld();
     await expect(popup.locator('[data-results] button')).toContainText('<em>New person</em>');
     assert.equal(await popup.locator('[data-results] em').count(), 0);
-    await popup.getByLabel("Name", { exact: true }).fill("");
+    await popup.getByRole("searchbox").fill("");
     await expect(popup.locator('[data-results] button')).toHaveCount(0);
 });
 
@@ -223,7 +266,7 @@ test("a blocked popup explains recovery and both layouts fit a narrow viewport",
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const popup = await open();
     await popup.setViewportSize({ width: 360, height: 640 });
-    await popup.getByLabel("Name", { exact: true }).fill("Example");
+    await popup.getByRole("searchbox").fill("Example");
     await expect(popup.locator('[data-results] button')).toHaveCount(2);
     assert.equal(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     if (process.env.APPHOST_PICKER_SCREENSHOTS) {
@@ -244,7 +287,7 @@ test("a failed live selection preserves the existing fields and leaves the popup
     await page.getByLabel("Employee", { exact: true }).fill("Existing person");
     await page.getByLabel("Employee number").fill("E11111111");
     const popup = await open();
-    await popup.getByLabel("Name", { exact: true }).fill("Example");
+    await popup.getByRole("searchbox").fill("Example");
     await popup.locator('[data-results] button').first().click();
     await expect(page.locator('[data-status]')).toContainText("could not be validated");
     await expect(page.getByLabel("Employee", { exact: true })).toHaveValue("Existing person");
@@ -260,7 +303,7 @@ test("a late validation response cannot change a form that has reloaded", async 
         started = true; await wait; return { person: { ...person, attributes: { employeeNumber: person.badgeNumber } } };
     } });
     const popup = await open();
-    await popup.getByLabel("Name", { exact: true }).fill("Example");
+    await popup.getByRole("searchbox").fill("Example");
     await popup.locator('[data-results] button').first().click();
     await expect.poll(() => started).toBe(true);
     await page.evaluate(() => {
@@ -290,7 +333,7 @@ test("two pickers in one form retain independent fields and popup ownership", as
     const first = await open(), pending = page.waitForEvent('popup');
     await page.getByRole('button', { name: 'Find second person', exact: true }).click();
     const second = await pending;
-    await second.getByLabel('Name', { exact: true }).fill('Example');
+    await second.getByRole('searchbox').fill('Example');
     await expect(second.locator('[data-results] button')).toHaveCount(2);
     const closed = second.waitForEvent('close');
     await second.locator('[data-results] button').first().click(); await closed;

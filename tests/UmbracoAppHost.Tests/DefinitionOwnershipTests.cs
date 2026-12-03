@@ -16,6 +16,12 @@ namespace UmbracoAppHost.Tests;
 /// </summary>
 public sealed class DefinitionOwnershipTests
 {
+    private static readonly IReadOnlyDictionary<Guid, string> Overlaps = new Dictionary<Guid, string>
+    {
+        [Guid.Parse("97b36051-4abe-e750-6667-9cb7ee6a9a99")] = "DataTypes/ApplicationApplicationBlocks.config",
+        [Guid.Parse("d37dd9c4-23b9-4299-ae83-5bf6a943a842")] = "ContentTypes/paperreport.config",
+    };
+
     private static readonly string Export = Path.Combine(AppContext.BaseDirectory, "uSync");
 
     private static readonly PackageDefinitions[] Schemas =
@@ -38,9 +44,12 @@ public sealed class DefinitionOwnershipTests
     [Fact]
     public void AppHost_schema_keys_are_in_its_ledger()
     {
-        var keys = USyncExportLedger.AppHost.Select(entry => entry.Key).ToHashSet();
-        var schema = new PackageDefinitions(typeof(USyncFiles).Assembly);
-        foreach (var item in Kinds.SelectMany(schema.Definitions)) Assert.Contains(Key(item), keys);
+        foreach (var assembly in ReferenceFoundation.Assemblies.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema")))
+        {
+            var keys = USyncExportLedger.Read(assembly).Select(entry => entry.Key).ToHashSet();
+            var schema = new PackageDefinitions(assembly);
+            foreach (var item in Kinds.SelectMany(schema.Definitions)) Assert.Contains(Key(item), keys);
+        }
     }
 
     [Fact]
@@ -64,7 +73,7 @@ public sealed class DefinitionOwnershipTests
     {
         var registered = new Dictionary<Guid, string>();
         var languages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in USyncExportLedger.AppHost)
+        foreach (var item in ReferenceFoundation.Assemblies.Append(typeof(USyncFiles).Assembly).SelectMany(USyncExportLedger.Read))
         {
             Assert.False(string.IsNullOrWhiteSpace(item.Kind) || string.IsNullOrWhiteSpace(item.Alias) || string.IsNullOrWhiteSpace(item.FirstRelease), item.ToString());
             Assert.NotEqual(Guid.Empty, item.Key);
@@ -75,7 +84,7 @@ public sealed class DefinitionOwnershipTests
         var root = Directory.CreateTempSubdirectory("apphost-shipped-export-");
         try
         {
-            USyncFiles.EnsureWorkingCopy(root.FullName, null, NullLogger.Instance);
+            USyncFiles.EnsureWorkingCopy(ReferenceFoundation.Assemblies, root.FullName, null, NullLogger.Instance);
             var files = Directory.GetDirectories(root.FullName).SelectMany(folder => Directory.EnumerateFiles(folder, "*.config", SearchOption.AllDirectories)).ToArray();
             Assert.NotEmpty(files);
             foreach (var file in files)
@@ -99,7 +108,7 @@ public sealed class DefinitionOwnershipTests
             var shipped = SchemaDefinitions(kind).ToArray();
             foreach (var (path, definition) in ExportDefinitions(kind))
             {
-                if (AppBlocksDefinitions.HostOwned.ContainsKey(Key(definition))) continue;
+                if (Overlaps.ContainsKey(Key(definition))) continue;
                 if (shipped.Any(schema => Key(schema) == Key(definition) || string.Equals(Alias(schema), Alias(definition), StringComparison.OrdinalIgnoreCase)))
                     copies.Add(path);
             }
@@ -110,7 +119,7 @@ public sealed class DefinitionOwnershipTests
     [Fact]
     public void Every_definition_the_host_keeps_is_still_a_real_overlap_at_the_path_it_names()
     {
-        foreach (var (key, path) in AppBlocksDefinitions.HostOwned)
+        foreach (var (key, path) in Overlaps)
         {
             Assert.Equal(key, Key(XElement.Load(Path.Combine(Export, path))));
             Assert.Contains(key, SchemaDefinitions(path.Split('/')[0]).Select(Key));
@@ -194,7 +203,7 @@ public sealed class DefinitionOwnershipTests
         while (!File.Exists(Path.Combine(repository!.FullName, "UmbracoAppHost.slnx"))) repository = repository.Parent;
         var listed = File.ReadAllLines(Path.Combine(repository.FullName, "deployment", "appblocks-definitions.txt")).Where(line => line.Length > 0).ToArray();
 
-        var expected = Schemas.SelectMany(schema => schema.Files()).Except(AppBlocksDefinitions.HostOwned.Values, StringComparer.OrdinalIgnoreCase);
+        var expected = Schemas.SelectMany(schema => schema.Files()).Except(Overlaps.Values, StringComparer.OrdinalIgnoreCase);
 
         Assert.Equal(expected.Order(StringComparer.OrdinalIgnoreCase), listed.Order(StringComparer.OrdinalIgnoreCase));
         Assert.All(listed, path => Assert.False(File.Exists(Path.Combine(Export, path)), $"{path} is on the list the scripts remove, and the export ships it."));
@@ -210,13 +219,13 @@ public sealed class DefinitionOwnershipTests
         public Installed()
         {
             // The export comes second, as its import does: what the host keeps replaces the schema's.
-            var appHost = new PackageDefinitions(typeof(UmbracoAppHost.PeoplePicker.PeoplePickerBlock).Assembly);
-            foreach (var type in SchemaDefinitions("ContentTypes").Concat(appHost.Definitions("ContentTypes")).Concat(ExportDefinitions("ContentTypes").Select(item => item.Definition)))
+            var appHost = ReferenceFoundation.Assemblies.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema")).Select(a => new PackageDefinitions(a)).ToArray();
+            foreach (var type in SchemaDefinitions("ContentTypes").Concat(appHost.SelectMany(schema => schema.Definitions("ContentTypes"))).Concat(ExportDefinitions("ContentTypes").Select(item => item.Definition)))
             {
                 Types[Alias(type)] = type;
                 TypesByKey[Key(type)] = type;
             }
-            foreach (var dataType in SchemaDefinitions("DataTypes").Concat(appHost.Definitions("DataTypes")).Concat(ExportDefinitions("DataTypes").Select(item => item.Definition)))
+            foreach (var dataType in SchemaDefinitions("DataTypes").Concat(appHost.SelectMany(schema => schema.Definitions("DataTypes"))).Concat(ExportDefinitions("DataTypes").Select(item => item.Definition)))
                 DataTypes[Key(dataType)] = dataType;
         }
 
@@ -304,7 +313,8 @@ public sealed class DefinitionOwnershipTests
         var offered = (JsonNode.Parse(Text(dataType, "Config"))?["blocks"]?.AsArray() ?? []).Select(block => block!["contentElementTypeKey"]!.GetValue<string>()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (Alias(dataType) is "Website: Page blocks" or "Application: Application blocks")
         {
-            foreach (var alias in new[] { UmbracoAppHost.Authentication.MemberSignInBlock.BlockAlias, UmbracoAppHost.Application.ChildPageLinksBlock.BlockAlias })
+            foreach (var alias in new[] { UmbracoAppHost.Authentication.MemberSignInBlock.BlockAlias, UmbracoAppHost.Application.ChildPageLinksBlock.BlockAlias,
+                AurorisNet.AppBlocks.InteractiveReports.Blocks.ReportBlocks.Alias })
                 if (installed.Types.TryGetValue(alias, out var allowedType)) offered.Add(Key(allowedType).ToString());
         }
         foreach (var section in new[] { "contentData", "settingsData" })

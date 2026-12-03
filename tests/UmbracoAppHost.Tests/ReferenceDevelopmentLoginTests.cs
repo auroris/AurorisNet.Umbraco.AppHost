@@ -175,6 +175,7 @@ public sealed class ReferenceDevelopmentLoginTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["InstanceRoot"] = Path.Combine(root, "instance"),
+            [TestSite.RunnerAssemblyExclusionSetting] = "xunit.",
             ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(root, "umbraco.db")};Pooling=False",
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
             ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = InstalledPassword,

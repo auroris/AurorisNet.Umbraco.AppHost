@@ -19,13 +19,17 @@ $stopPoints = [ordered]@{
 
 function Assert-True([bool] $Condition, [string] $Message) { if (!$Condition) { throw $Message } }
 
-function New-TestBuild([string] $Id) {
+function New-TestBuild([string] $Id, [switch] $PluginInventory) {
     $build = Get-SafePath $root "build-$Id"
     $app = Get-SafePath $build app
     [IO.Directory]::CreateDirectory((Get-SafePath $app 'uSync/Dictionary')) | Out-Null
     Write-JsonFile (Get-SafePath $app 'appsettings.json') @{}
     foreach ($relative in @('Test.dll', 'uSync/usync.config', 'uSync/Dictionary/shared.config')) {
         [IO.File]::WriteAllText((Get-SafePath $app $relative), $Id)
+    }
+    if ($PluginInventory) {
+        $item = Get-SafePath $app 'uSync/Dictionary/shared.config'
+        [IO.File]::WriteAllText((Get-SafePath $app 'uSync/.apphost-example.files'), "$(Get-BinaryHash $item)`tDictionary/shared.config")
     }
     $files = @{}
     foreach ($file in Get-ChildItem -LiteralPath $app -File -Recurse) {
@@ -51,7 +55,7 @@ function Get-Scripts([string] $Point) {
         [IO.File]::Copy((Join-Path $scripts $file), (Get-SafePath $copy $file))
     }
     Copy-Tree $PSScriptRoot (Get-SafePath $copy deployment)
-    # reset.ps1 resolves the saved export of the checkout it runs from; the instances below use their own.
+    # The core keeps the root marker; registered plugins have their own component export folders.
     $export = Get-SafePath $copy 'Migrations/1.0.0-Current/uSync'
     [IO.Directory]::CreateDirectory($export) | Out-Null
     [IO.File]::WriteAllText((Get-SafePath $export usync.config), '<uSync />')
@@ -123,6 +127,11 @@ try {
 
     $first = New-TestBuild first
     $script:second = New-TestBuild second
+    $plugins = New-TestBuild plugins -PluginInventory
+    $unseeded = Get-SafePath $root pending-composition
+    & (Get-SafePath (Get-Scripts '') new-site.ps1) -Name Trial -Build $plugins -Destination $unseeded 6>$null | Out-Null
+    Assert-True (!(Test-Path (Get-SafePath $unseeded 'uSync/usync.config'))) 'The script marked a plugin build as seeded before its composers ran.'
+    Assert-True (!(Test-Path (Get-SafePath $unseeded 'uSync/Dictionary/shared.config'))) 'The script promoted a packaged plugin item to a site-owned working file.'
     $templates = @{}
     foreach ($hadSync in @($true, $false)) {
         $template = Get-SafePath $root "template-$hadSync"

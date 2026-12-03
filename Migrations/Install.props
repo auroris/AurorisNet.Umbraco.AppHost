@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <MigrationsDirectory Condition="'$(MigrationsDirectory)' == ''">$(MSBuildThisFileDirectory)</MigrationsDirectory>
-    <MigrationsComponent>.</MigrationsComponent>
+    <MigrationsComponent Condition="'$(MigrationsComponent)' == ''">.</MigrationsComponent>
     <EmbedMigrationSql>false</EmbedMigrationSql>
     <InstallSnapshot Condition="'$(InstallSnapshot)' == ''">$(AppHostInstallSnapshot)</InstallSnapshot>
   </PropertyGroup>

@@ -1,0 +1,33 @@
+@using UmbracoAppHost.Website
+@using AurorisNet.AppBlocks.Blocks
+@inject Umbraco.Cms.Core.Services.Navigation.IDocumentNavigationQueryService NavigationQueryService
+@inject Umbraco.Cms.Core.Services.Navigation.IPublishedContentStatusFilteringService PublishedStatusFilteringService
+@inject AurorisNet.AppBlocks.Blocks.AppPageAssets PageAssets
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
+@{
+    Layout = null;
+    PageAssets.RegisterPage(Model, NavigationQueryService, PublishedStatusFilteringService, Context);
+    IgnoreBody();
+    var application = Model.SiteRoot(NavigationQueryService, PublishedStatusFilteringService);
+    // Authored sign-in blocks can contribute stylesheets to the head.
+    var signIn = await UmbracoAppHost.Themes.SignInComponent.RenderAsync(Component, Context, Model);
+}
+<!doctype html>
+<html lang="@Model.GetCultureFromDomains()">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@application.NavigationTitle()</title>
+    <link rel="stylesheet" href="~/dist/css/app.css" asp-append-version="true" nonce="@AppPageAssets.Nonce(Context)" />
+</head>
+<body class="app app-signin-page">
+    <partial name="App/Header" />
+    <main class="app-main app-main-centered" id="main">
+        <section class="app-account-panel">
+            <h1 class="app-account-title">@application.NavigationTitle()</h1>
+            @signIn
+        </section>
+    </main>
+    <partial name="App/Footer" />
+</body>
+</html>

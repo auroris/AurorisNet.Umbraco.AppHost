@@ -1,0 +1,16 @@
+@inject UmbracoAppHost.Themes.IPageVisitor PageVisitor
+@using UmbracoAppHost.Website
+@inject Umbraco.Cms.Core.Services.Navigation.IDocumentNavigationQueryService NavigationQueryService
+@inject Umbraco.Cms.Core.Services.Navigation.IPublishedContentStatusFilteringService PublishedStatusFilteringService
+@inherits UmbracoViewPage
+@{
+    var application = Model.SiteRoot(NavigationQueryService, PublishedStatusFilteringService);
+    var visitor = await PageVisitor.GetAsync();
+}
+<footer class="app-footer">
+    <span>@application.NavigationTitle()</span>
+    @if (visitor.IsSignedIn)
+    {
+        <span class="app-footer-user">Signed in as @visitor.Name</span>
+    }
+</footer>

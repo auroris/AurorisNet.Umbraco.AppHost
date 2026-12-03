@@ -1,0 +1,44 @@
+{"Kind":"ContentType","Key":"68338d00-a938-536a-5471-68e3bca3fe8b","Alias":"appHostWebsite","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"c96e842c-1e71-61ce-bf3a-422ad2c7ad16","Alias":"navigationMenu","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"b51cf9d1-435b-ddb1-7f79-56b6a2bda6b2","Alias":"pageNavigation","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"1791c5d8-9a2b-67ab-b89a-84fa6c0fc211","Alias":"sitePresentation","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"da40d5c2-20a6-818d-ede6-4f163902239d","Alias":"webPage","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"10ab8cb7-79c8-83c5-825e-e9637be6bf1f","Alias":"webPageCode","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"85eb6e9f-effe-d813-54c3-0a3f94cd4118","Alias":"webPageContent","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"a3328640-6d05-abe6-e98e-cb3fbf401fc6","Alias":"webPageSidebar","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"97b36051-4abe-e750-6667-9cb7ee6a9a99","Alias":"Application: Application blocks","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"fd1e0da5-5606-4862-b679-5d0cf3a52a59","Alias":"Content Picker","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"1df9f033-e6d4-451f-b8d2-e0cbc50a836f","Alias":"Image Cropper","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"ba5bdbe6-ab3e-46a8-82b3-2c45f10bc47f","Alias":"Label (bytes)","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"5eb57825-e15e-4fc7-8e37-fca65cdafbde","Alias":"Label (pixels)","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"f0bc4bfb-b499-40d6-ba86-058885a5178c","Alias":"Label (string)","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"c0808dd3-8133-4e4b-8ce8-e2bea84a96a4","Alias":"List View - Content","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"3a0156c4-3b8c-4803-bdc1-6871faa83fff","Alias":"List View - Media","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"ca90c950-0aff-4e72-b976-a30b1ac57dad","Alias":"Richtext editor","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"92897bc6-a5f3-4ffe-ae27-f2e7e33dda49","Alias":"True/false","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"bc1e266c-dac4-4164-bf08-8a1ec6a7143d","Alias":"Upload Article","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"8f430dd6-4e96-447e-9dc0-cb552c8cd1f3","Alias":"Upload Audio","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"84c6b441-31df-4ffe-b67e-67d5bc3ae65a","Alias":"Upload File","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"215cb418-2153-4429-9aef-8c0f0041191b","Alias":"Upload Vector Graphics","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"70575fe7-9812-4396-bbe1-c81a76db71b5","Alias":"Upload Video","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"4e58ea14-d11c-9f3c-424c-0791b0935703","Alias":"Website: Page blocks","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"f2086ae7-3ef2-3a47-0261-d90618ff1658","Alias":"Website: Navigation menu","FirstRelease":"1.0.0-Current"}
+{"Kind":"Language","Key":"ad4fa7d7-0000-0000-0000-000000000000","Alias":"en","FirstRelease":"1.0.0-Current"}
+{"Kind":"Language","Key":"0d763096-0000-0000-0000-000000000000","Alias":"fr","FirstRelease":"1.0.0-Current"}
+{"Kind":"MediaType","Key":"4c52d8ab-54e6-40cd-999c-7a5f24903e4d","Alias":"File","FirstRelease":"1.0.0-Current"}
+{"Kind":"MediaType","Key":"f38bd2d7-65d0-48e6-95dc-87ce06ec2d3d","Alias":"Folder","FirstRelease":"1.0.0-Current"}
+{"Kind":"MediaType","Key":"cc07b313-0843-4aa8-bbda-871c8da728c8","Alias":"Image","FirstRelease":"1.0.0-Current"}
+{"Kind":"MediaType","Key":"a43e3414-9599-4230-a7d3-943a21b20122","Alias":"umbracoMediaArticle","FirstRelease":"1.0.0-Current"}
+{"Kind":"MediaType","Key":"a5ddeee0-8fd8-4cee-a658-6f1fcdb00de3","Alias":"umbracoMediaAudio","FirstRelease":"1.0.0-Current"}
+{"Kind":"MediaType","Key":"c4b1efcf-a9d5-41c4-9621-e9d273b52a9c","Alias":"umbracoMediaVectorGraphics","FirstRelease":"1.0.0-Current"}
+{"Kind":"MediaType","Key":"f6c515bb-653c-4bdc-821c-987729ebe327","Alias":"umbracoMediaVideo","FirstRelease":"1.0.0-Current"}
+{"Kind":"RelationType","Key":"962cb9c2-84b5-3ee1-9968-f1d81f6f89fd","Alias":"relateParentElementContainerOnContainerDelete","FirstRelease":"1.0.0-Current"}
+{"Kind":"RelationType","Key":"28c4ae8b-c764-3486-baa2-23e83e8fe9e2","Alias":"relateParentElementContainerOnElementDelete","FirstRelease":"1.0.0-Current"}
+{"Kind":"RelationType","Key":"9eaf0f14-a7bc-3883-9300-88a7ae23cf75","Alias":"umbElement","FirstRelease":"1.0.0-Current"}
+{"Kind":"Template","Key":"25ad3af5-c8cc-4e68-a036-42957f0d32a9","Alias":"AppBlocks","FirstRelease":"1.0.0-Current"}
+{"Kind":"Template","Key":"6a789551-2c8b-706e-ef88-10eca2665cad","Alias":"ApplicationSite","FirstRelease":"1.0.0-Current"}
+{"Kind":"Template","Key":"b4e8d21a-7c35-49f0-a612-8e3d9f0c4b21","Alias":"AppMemberPage","FirstRelease":"1.0.0-Current"}
+{"Kind":"Template","Key":"c4505426-6f13-bf37-1da0-2ac7cc5b5ca2","Alias":"WebPage","FirstRelease":"1.0.0-Current"}
+{"Kind":"Template","Key":"f2276f89-f6fd-4ed2-8428-e89591719743","Alias":"WebsiteHome","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"7a4e2c91-6f3b-4d8a-9c52-1b8f0d4e3a76","Alias":"appChildPageLinks","FirstRelease":"1.0.0-Current"}
+{"Kind":"DataType","Key":"f10a6149-4e8d-47f0-a5fb-9cc5d4875701","Alias":"Pages Text","FirstRelease":"1.0.0-Current"}

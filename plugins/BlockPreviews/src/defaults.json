@@ -1,0 +1,8 @@
+{
+  "BlockPreview": {
+    "BlockGrid": { "Enabled": true },
+    "BlockList": { "Enabled": true },
+    "RichText": { "Enabled": true },
+    "SingleBlock": { "Enabled": true }
+  }
+}

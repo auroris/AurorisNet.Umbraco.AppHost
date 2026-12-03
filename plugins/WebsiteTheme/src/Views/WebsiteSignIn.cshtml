@@ -1,0 +1,7 @@
+@inherits UmbracoViewPage
+@{
+    Layout = "WebsiteLayout.cshtml";
+    ViewData["WebsiteTheme.SignIn"] = true;
+    IgnoreBody();
+}
+@await UmbracoAppHost.Themes.SignInComponent.RenderAsync(Component, Context, Model)
