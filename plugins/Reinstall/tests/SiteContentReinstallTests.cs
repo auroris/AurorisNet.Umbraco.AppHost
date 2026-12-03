@@ -12,7 +12,7 @@ using uSync.BackOffice;
 using uSync.BackOffice.SyncHandlers.Models;
 using File = System.IO.File;
 
-namespace UmbracoAppHost.Tests;
+namespace UmbracoAppHost.Reinstall.Tests;
 
 [Collection("Umbraco hosts")]
 [OwnInstall]
@@ -26,7 +26,7 @@ public sealed class SiteContentReinstallTests
         {
             var project = Path.Combine(temp.FullName, "project");
             Directory.CreateDirectory(Path.Combine(project, "Content"));
-            var host = ReinstallFiles.Compose(null, Path.Combine(temp.FullName, "unused"), []);
+            var host = ReinstallFiles.Compose(typeof(UmbracoAppHostExtensions).Assembly, null, Path.Combine(temp.FullName, "unused"), []);
             var bad = RootPage(host.Files.Single(f => f.Path == "Content/data-sources.config").Xml,
                 Guid.NewGuid(), "Item with missing type", "unavailableDocType");
             bad.Save(Path.Combine(project, "Content", "bad-item.config"));
@@ -84,7 +84,7 @@ public sealed class SiteContentReinstallTests
             var export = Path.Combine(temp.FullName, "project-export");
             var current = Path.Combine(temp.FullName, "upgraded");
             var fresh = Path.Combine(temp.FullName, "fresh");
-            var host = ReinstallFiles.Compose(null, Path.Combine(temp.FullName, "unused"), []);
+            var host = ReinstallFiles.Compose(typeof(UmbracoAppHostExtensions).Assembly, null, Path.Combine(temp.FullName, "unused"), []);
             var typeTemplate = host.Files.Single(f => f.Path == "ContentTypes/reportpage.config").Xml;
             var stableType = WriteType(export, typeTemplate, "retainedPage");
             var oldType = WriteType(export, typeTemplate, "retiredPage");

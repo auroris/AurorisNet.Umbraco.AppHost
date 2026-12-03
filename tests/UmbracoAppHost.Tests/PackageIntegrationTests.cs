@@ -1,7 +1,10 @@
 using AurorisNet.Umbraco.DisableTelemetry;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Api.Management.Services.NewsDashboard;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Services;
+using UmbracoAppHost.Hosting;
 using Umbraco.Cms.Infrastructure.BackgroundJobs;
 using Umbraco.Cms.Infrastructure.BackgroundJobs.Jobs;
 
@@ -21,6 +24,9 @@ public sealed class PackageIntegrationTests
             Application = typeof(Program).Assembly,
             VirtualPath = prefix,
         }, TestContext.Current.CancellationToken);
+
+        var startupHandlers = site.Services.GetServices<INotificationAsyncHandler<UmbracoApplicationStartingNotification>>();
+        Assert.Single(startupHandlers.OfType<SiteDefinitions>());
 
         var jobs = site.Services.GetServices<IRecurringBackgroundJob>().ToArray();
         Assert.DoesNotContain(jobs, job => job is ReportSiteJob);

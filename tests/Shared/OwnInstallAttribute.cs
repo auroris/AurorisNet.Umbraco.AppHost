@@ -1,6 +1,6 @@
 using Xunit.v3;
 
-namespace UmbracoAppHost.Tests;
+namespace UmbracoAppHost.Testing;
 
 /// <summary>
 /// A test that installs a site of its own, which takes fifteen seconds or more, where the others start from a copy of an

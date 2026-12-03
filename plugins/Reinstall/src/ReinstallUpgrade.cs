@@ -6,7 +6,6 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Services;
-using UmbracoAppHost.Themes;
 
 namespace UmbracoAppHost.Hosting;
 
@@ -19,7 +18,7 @@ internal sealed class ReinstallTestHook(Func<string, Task> reached)
 }
 
 internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfiguration configuration, IWebHostEnvironment web,
-    ILogger<ReinstallUpgrade> logger)
+    ILogger<ReinstallUpgrade> logger, ReinstallBaseline baseline)
 {
     private string? working;
     private ReinstallFiles.Release? release;
@@ -32,15 +31,16 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
     internal bool Closed => closed;
     internal bool InstalledUmbraco { get; private set; }
 
-    internal async Task PrepareAsync(AppHostInstance instance, CancellationToken ct)
+    internal async Task PrepareAsync(string instanceRoot, bool managedSqlite, string? hostExport, IEnumerable<Assembly> themes,
+        Action<string> checkWorkingFolder, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var state = Path.Combine(instance.Root, ".apphost");
-        working = Path.Combine(instance.Root, "uSync");
+        var state = Path.Combine(instanceRoot, ".apphost");
+        working = Path.Combine(instanceRoot, "uSync");
         var dryRun = configuration.GetValue<bool>("UmbracoAppHost:Upgrade:ReportOnly");
-        release = ReinstallFiles.Compose(USyncFiles.HostExport(configuration, web.ContentRootPath, working), working,
-            services.GetServices<ThemeLibrary>(), folder => ReinstallFiles.Tracker(services, folder),
+        release = ReinstallFiles.Compose(baseline.Assembly, hostExport, working,
+            themes, folder => ReinstallFiles.Tracker(services, folder),
             services.GetService<ReleaseApplication>()?.Assembly, services.GetServices<PackageDefinitions>());
         var database = services.GetRequiredService<ReinstallDatabase>();
         await using var db = await database.OpenAsync(ct);
@@ -60,7 +60,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
                 Write(inspection, new { Release = release.Fingerprint, Problems = new[] { error.Message } });
                 throw error;
             }
-            CheckWorkingFolder(working);
+            checkWorkingFolder(working);
             ReinstallFiles.SeedWorkingCopy(release, working);
             InstalledUmbraco = true;
             verifyFirstImport = configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true);
@@ -69,7 +69,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         }
         if (accounts is null && row?.Release == release.Fingerprint && !dryRun)
         {
-            CheckWorkingFolder(working);
+            checkWorkingFolder(working);
             return;
         }
         if (accounts is not null && dryRun)
@@ -77,8 +77,8 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
                 "Turn off UmbracoAppHost:Upgrade:ReportOnly and restart the site to finish it.");
 
         var problems = new List<string>();
-        try { CheckWorkingFolder(working); }
-        catch (StartupFailure error) { problems.Add(error.Message); }
+        try { checkWorkingFolder(working); }
+        catch (InvalidOperationException error) { problems.Add(error.Message); }
         if (!configuration.GetValue("Umbraco:CMS:Unattended:InstallUnattended", false))
             problems.Add("Umbraco:CMS:Unattended:InstallUnattended must be true.");
         if (!configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true))
@@ -97,8 +97,8 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             if (plan is not null) problems.AddRange(plan.Problems);
             Write(inspection, new { Release = release.Fingerprint, Problems = problems, Files = plan });
             if (!dryRun && problems.Count != 0)
-                throw new StartupFailure(new($"Reinstall inspection found {problems.Count} problems.",
-                    "Read .apphost/upgrade/inspection.json. For missing page or media exports, use the previous build to run a full export in Settings → uSync, then retry."),
+                throw new ReinstallFailure($"Reinstall inspection found {problems.Count} problems.",
+                    "Read .apphost/upgrade/inspection.json. For missing page or media exports, use the previous build to run a full export in Settings → uSync, then retry.",
                     string.Join(Environment.NewLine, problems));
         }
 
@@ -129,7 +129,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         {
             accounts = await ReinstallAccounts.CaptureAsync(db!, protection, ct);
             ReinstallAccounts.Read(accounts, protection);
-            if (instance.ManagedSqliteFile is not null)
+            if (managedSqlite)
                 ReinstallDatabase.Backup(db!, Path.Combine(state, "database-backups", $"Umbraco-{DateTime.UtcNow:yyyyMMdd-HHmmss}.sqlite.db"));
             ReinstallFiles.Stage(working, release, plan!);
             await ReinstallDatabase.DropAsync(db!, new(null, release.Manifest, accounts, null), hook, ct);
@@ -143,7 +143,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             catch (Exception error)
             {
                 const string description = "The account export in appHostInstallation cannot be read.";
-                throw new StartupFailure(new(description, "Restore the pre-upgrade database backup and the matching data/keys folder, then restart the site."), description, error);
+                throw new ReinstallFailure(description, "Restore the pre-upgrade database backup and the matching data/keys folder, then restart the site.", description, error);
             }
         }
         var temp = Path.Combine(web.ContentRootPath, "umbraco", "Data", "TEMP");
@@ -226,14 +226,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         }
     }
 
-    private static void CheckWorkingFolder(string working)
-    {
-        var report = new AppHostStartupReport();
-        InstanceConfiguration.CheckWritableDirectory(working, "the uSync folder", report);
-        report.ThrowIfBlocked();
-    }
-
-    private static StartupFailure InspectionUnavailable(string reason, string remedy) => new(new(reason, remedy), $"{reason} {remedy}");
+    private static ReinstallFailure InspectionUnavailable(string reason, string remedy) => new(reason, remedy, $"{reason} {remedy}");
 
     private static void Write<T>(string file, T value)
     {

@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Xml.Linq;
 using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.FileProviders;
-using UmbracoAppHost.Themes;
 using uSync.BackOffice;
 using uSync.BackOffice.SyncHandlers.Models;
 using uSync.Core.Tracking;
@@ -14,6 +13,7 @@ namespace UmbracoAppHost.Hosting;
 
 internal static partial class ReinstallFiles
 {
+    internal sealed record LedgerEntry(string Kind, Guid Key, string Alias, string FirstRelease, bool Rc1TemplateAlias = false);
     internal sealed record Item(string Kind, Guid Key, string Alias, string Hash);
     internal sealed record Manifest(string Fingerprint, Item[] Items, Guid[] RegisteredKeys, string[] RegisteredLanguages);
     internal sealed record Export(string Path, XElement Xml, Item Item);
@@ -27,7 +27,7 @@ internal static partial class ReinstallFiles
         => services.GetRequiredService<ISyncHandlerFactory>().GetAll()
             .FirstOrDefault(handler => folder.Equals(handler.DefaultFolder, StringComparison.OrdinalIgnoreCase))?.GetBaseTracker();
 
-    internal static Release Compose(string? hostExport, string workingFolder, IEnumerable<ThemeLibrary> libraries,
+    internal static Release Compose(Assembly foundation, string? hostExport, string workingFolder, IEnumerable<Assembly> libraries,
         Func<string, ISyncTrackerBase?>? tracker = null, Assembly? application = null, IEnumerable<PackageDefinitions>? schemas = null)
     {
         var files = new Dictionary<string, Export>(StringComparer.OrdinalIgnoreCase);
@@ -36,7 +36,7 @@ internal static partial class ReinstallFiles
         var rc1 = new Dictionary<Guid, Item>();
         var rc1Templates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var participants = new HashSet<Assembly>();
-        var library = new ManifestEmbeddedFileProvider(typeof(USyncFiles).Assembly, "uSync");
+        var library = new ManifestEmbeddedFileProvider(foundation, "uSync");
         using var markerStream = library.GetFileInfo("usync.config").CreateReadStream();
         using var markerBytes = new MemoryStream();
         markerStream.CopyTo(markerBytes);
@@ -86,12 +86,12 @@ internal static partial class ReinstallFiles
                 using var reader = new StreamReader(stream);
                 while (reader.ReadLine() is { } line)
                 {
-                    var entry = JsonSerializer.Deserialize<USyncExportLedger.Entry>(line) ?? throw new InvalidDataException($"Invalid ledger entry in {name}.");
+                    var entry = JsonSerializer.Deserialize<LedgerEntry>(line) ?? throw new InvalidDataException($"Invalid ledger entry in {name}.");
                     Register(entry.Kind, entry.Key, entry.Alias);
                     if (entry.Rc1TemplateAlias) rc1Templates.Add(entry.Alias);
                 }
             }
-            if (!ThemeLibrary.HasEmbeddedDirectory(assembly, "uSyncBaselines")) return;
+            if (!HasEmbeddedDirectory(assembly, "uSyncBaselines")) return;
             foreach (var (_, xml) in Embedded(new ManifestEmbeddedFileProvider(assembly), "uSyncBaselines/rc1"))
             {
                 var item = Describe(xml);
@@ -101,14 +101,14 @@ internal static partial class ReinstallFiles
             }
         }
 
-        var themes = libraries.DistinctBy(t => t.Assembly).ToArray();
+        var themes = libraries.Distinct().ToArray();
         AddSource(Embedded(library, "/"));
-        if (application is not null && ThemeLibrary.HasEmbeddedDirectory(application, "uSync"))
+        if (application is not null && HasEmbeddedDirectory(application, "uSync"))
             AddSource(Embedded(new ManifestEmbeddedFileProvider(application), "uSync"));
         if (hostExport is not null)
             AddSource(PhysicalExport(hostExport, workingFolder));
-        foreach (var theme in themes.Where(t => t.Assembly != application)) AddSource(Embedded(theme.Files, "uSync"), fillMissing: true);
-        foreach (var assembly in themes.Select(t => t.Assembly).Append(typeof(USyncFiles).Assembly).Concat(application is null ? [] : [application]).Distinct())
+        foreach (var theme in themes.Where(t => t != application)) AddSource(Embedded(new ManifestEmbeddedFileProvider(theme), "uSync"), fillMissing: true);
+        foreach (var assembly in themes.Append(foundation).Concat(application is null ? [] : [application]).Distinct())
             ReadParticipant(assembly);
 
         var schemaItems = new List<Item>();
@@ -213,7 +213,7 @@ internal static partial class ReinstallFiles
             WriteXml(workingFolder, path, file.Xml);
             staged.Add(path);
         }
-        if (!File.Exists(marker)) USyncFiles.CopyMissing(marker, () => new MemoryStream(release.Marker, writable: false));
+        if (!File.Exists(marker)) CopyMissing(marker, () => new MemoryStream(release.Marker, writable: false));
     }
 
     private static string Available(string path, Guid key, HashSet<string> used)
@@ -224,6 +224,37 @@ internal static partial class ReinstallFiles
         var candidate = stem + extension;
         for (var n = 2; used.Contains(candidate); n++) candidate = stem + "_" + n + extension;
         return candidate;
+    }
+
+    internal static bool HasEmbeddedDirectory(Assembly assembly, string directory)
+    {
+        try
+        {
+            var provider = new ManifestEmbeddedFileProvider(assembly);
+            return provider.GetDirectoryContents(directory).Exists;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    // Startup can resolve uSync settings concurrently. Publish complete files and keep the first writer's copy.
+    private static bool CopyMissing(string target, Func<Stream> openSource)
+    {
+        var directory = Path.GetDirectoryName(target)!;
+        Directory.CreateDirectory(directory);
+        using var source = openSource();
+        var temporary = Path.Combine(directory, Path.GetRandomFileName());
+        var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write);
+        try
+        {
+            using (output) source.CopyTo(output);
+            try { File.Move(temporary, target); }
+            catch (IOException) when (File.Exists(target)) { return false; }
+            return true;
+        }
+        finally { File.Delete(temporary); }
     }
 
     private static void WriteXml(string root, string relative, XElement xml)

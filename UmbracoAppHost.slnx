@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/plugins/Reinstall/">
+    <Project Path="plugins/Reinstall/src/AppHost.Reinstall.csproj" />
+    <Project Path="plugins/Reinstall/tests/UmbracoAppHost.Reinstall.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj" />
     <Project Path="src/UmbracoAppHost/UmbracoAppHost.csproj" />

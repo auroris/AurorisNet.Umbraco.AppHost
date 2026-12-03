@@ -13,7 +13,7 @@ function Invoke-DotNet {
 Push-Location -LiteralPath $scratch
 try {
     $null = New-Item -ItemType Directory -Path blocked
-    # NuGet gives the most specific pattern precedence. No feed can supply an AppBlocks package.
+    # Force the consumer to use the bundled libraries even if a package exists on NuGet.
     @"
 <configuration>
   <packageSources><clear />
@@ -24,7 +24,7 @@ try {
   <fallbackPackageFolders><clear /></fallbackPackageFolders>
   <packageSourceMapping><clear />
     <packageSource key="bundles"><package pattern="AurorisNet.Umbraco.AppHost" /><package pattern="AurorisNet.Umbraco.AppHost.Testing" /></packageSource>
-    <packageSource key="blocked"><package pattern="AurorisNet.Umbraco.AppBlocks*" /></packageSource>
+    <packageSource key="blocked"><package pattern="AurorisNet.Umbraco.AppBlocks*" /><package pattern="AurorisNet.Umbraco.AppHost.Reinstall" /></packageSource>
     <packageSource key="nuget.org"><package pattern="*" /></packageSource>
   </packageSourceMapping>
 </configuration>
@@ -54,15 +54,15 @@ try {
         # Reused MSBuild nodes can keep Umbraco task DLLs in this temporary cache locked on Windows.
         Invoke-DotNet restore $project --disable-build-servers --packages "$scratch/packages" --configfile NuGet.Config
         $assets = Get-Content -Raw "$name/obj/project.assets.json" | ConvertFrom-Json -AsHashtable
-        if ($assets.libraries.Keys -like 'AurorisNet.Umbraco.AppBlocks*' -or $assets.libraries.Values.type -contains 'project') {
-            throw "Unexpected AppBlocks package or project reference in $name."
+        if ($assets.libraries.Keys -like 'AurorisNet.Umbraco.AppBlocks*' -or $assets.libraries.Keys -like 'AurorisNet.Umbraco.AppHost.Reinstall/*' -or $assets.libraries.Values.type -contains 'project') {
+            throw "The $name consumer restored a bundled component or a project reference."
         }
         $output = "$scratch/out-$name"
         Invoke-DotNet publish $project -c Release --no-restore --disable-build-servers -o $output
         Push-Location -LiteralPath $output
         try { Invoke-DotNet "$name.dll" } finally { Pop-Location }
     }
-    Write-Host 'Both package consumers passed. Zero AppBlocks NuGet packages restored.'
+    Write-Host 'Both consumers restored AppHost with its bundled AppBlocks and reinstall libraries.'
 } finally {
     Pop-Location
     if ((Split-Path $scratch -Parent) -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath())) {

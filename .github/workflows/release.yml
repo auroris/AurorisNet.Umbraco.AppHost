@@ -62,6 +62,7 @@ jobs:
       UseBreakGlassSource: 'false'
       UseIdentityServerSsoSource: 'false'
       UseIdentityServerDirectorySource: 'false'
+      UseApplicationVirtualPathFixSource: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,6 +99,8 @@ jobs:
         run: |
           dotnet test --project tests/UmbracoAppHost.Tests/UmbracoAppHost.Tests.csproj
           if ($LASTEXITCODE -ne 0) { throw 'The tests failed.' }
+          dotnet test --project plugins/Reinstall/tests/UmbracoAppHost.Reinstall.Tests.csproj
+          if ($LASTEXITCODE -ne 0) { throw 'The reinstall tests failed.' }
 
       # The two packages carry one version, because the testing package applies the host's registrations by reflection.
       # ContinuousIntegrationBuild makes the packed build deterministic. It is set here and not for the tests, which find

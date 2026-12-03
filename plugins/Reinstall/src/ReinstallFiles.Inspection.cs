@@ -139,6 +139,6 @@ internal static partial class ReinstallFiles
         foreach (var file in release.Files)
             if (plan.Install.TryGetValue(Identity(file.Item), out var path)) WriteXml(workingFolder, path, file.Xml);
         var marker = Path.Combine(workingFolder, "usync.config");
-        if (!File.Exists(marker)) USyncFiles.CopyMissing(marker, () => new MemoryStream(release.Marker, writable: false));
+        if (!File.Exists(marker)) CopyMissing(marker, () => new MemoryStream(release.Marker, writable: false));
     }
 }

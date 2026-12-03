@@ -16,7 +16,7 @@ using UmbracoAppHost.Hosting;
 using UmbracoAppHost.Testing;
 using UmbracoAppHost.Themes;
 
-namespace UmbracoAppHost.Tests;
+namespace UmbracoAppHost.Reinstall.Tests;
 
 /// <summary>A site across builds: each start brings it the definitions of the build it runs, once, before the application installs its content.</summary>
 [Collection("Umbraco hosts")]

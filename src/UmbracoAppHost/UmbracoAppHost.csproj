@@ -53,6 +53,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <InternalsVisibleTo Include="UmbracoAppHost.Tests" />
+    <InternalsVisibleTo Include="UmbracoAppHost.Reinstall.Tests" />
   </ItemGroup>
 
   <ItemGroup>
@@ -74,6 +75,7 @@
     <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.InteractiveReports/AppBlocks.InteractiveReports.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Documents/AppBlocks.Documents.csproj" />
+    <BundledProject Include="../../plugins/Reinstall/src/AppHost.Reinstall.csproj" />
     <ProjectReference Include="@(BundledProject)" />
   </ItemGroup>
 
@@ -104,7 +106,6 @@
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" PackageCopyToOutput="true"
              PackagePath="content/uSync/%(RecursiveDir)%(Filename)%(Extension);contentFiles/any/$(TargetFramework)/uSync/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../Migrations/Runtime/**/*.cs" />
-    <EmbeddedResource Include="../../Migrations/Runtime/Hosting/SqlServer/drop-umbraco-tables.sql" LogicalName="UmbracoAppHost.Hosting.SqlServer.drop-umbraco-tables.sql" />
     <EmbeddedResource Include="Hosting\defaults.json" LogicalName="UmbracoAppHost.Hosting.defaults.json" />
     <EmbeddedResource Include="Views\**\*.cshtml" />
     <EmbeddedResource Include="$(InstallRoot)Schema/ContentTypes/*.config" Link="Schema\ContentTypes\%(Filename)%(Extension)" />

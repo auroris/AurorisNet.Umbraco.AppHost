@@ -27,10 +27,10 @@ public sealed class USyncExportHealthCheck(IServiceScopeFactory scopes) : Health
                 if (Guid.TryParse(record.AsSpan(OwnedNodeInstaller.KeyPrefix.Length), out var key)) owned.Add(key);
 
         var results = new List<HealthCheckStatus>();
-        var instance = services.GetService<AppHostInstance>();
-        await using var db = instance is null ? null : await services.GetRequiredService<ReinstallDatabase>().OpenAsync(default);
+        var database = services.GetService<ReinstallDatabase>();
+        await using var db = database is null ? null : await database.OpenAsync(default);
         var installation = db is null ? null : await ReinstallDatabase.ReadAsync(db, await ReinstallDatabase.TableNamesAsync(db, default), default);
-        var shipped = installation?.Manifest?.RegisteredKeys.ToHashSet() ?? USyncExportLedger.AppHost.Select(entry => entry.Key).ToHashSet();
+        var shipped = installation?.Manifest?.RegisteredKeys.ToHashSet() ?? services.GetRequiredService<ReinstallBaseline>().Keys;
         if (installation?.Report is { } report)
             foreach (var (name, entries) in report.Lists().Where(list => list.Entries.Length > 0))
                 results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"Last reinstall — {name}: {string.Join(", ", entries)}")) { ResultType = StatusResultType.Warning });
