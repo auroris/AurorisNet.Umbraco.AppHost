@@ -10,7 +10,7 @@ using uSync.BackOffice;
 using uSync.Core;
 using File = System.IO.File;
 
-namespace UmbracoAppHost.Tests;
+namespace UmbracoAppHost.Reinstall.Tests;
 
 [Collection("Umbraco hosts")]
 public sealed class ReinstallFilesTests
@@ -28,7 +28,7 @@ public sealed class ReinstallFilesTests
         {
             var project = Path.Combine(root.FullName, "project");
             var working = Path.Combine(root.FullName, "working");
-            var host = ReinstallFiles.Compose(null, working, []);
+            var host = ReinstallFiles.Compose(typeof(UmbracoAppHostExtensions).Assembly, null, working, []);
             var item = host.Files.Single(f => f.Path.Equals("ContentTypes/webpagecontent.config", StringComparison.OrdinalIgnoreCase));
             var generic = item.Xml.Element("GenericProperties")!;
             var old = new XElement(item.Xml);
@@ -44,7 +44,7 @@ public sealed class ReinstallFilesTests
             Assert.NotNull(delta);
             Directory.CreateDirectory(Path.Combine(project, "ContentTypes"));
             delta.Save(Path.Combine(project, item.Path));
-            var merged = ReinstallFiles.Compose(project, working, [], _ => tracker);
+            var merged = ReinstallFiles.Compose(typeof(UmbracoAppHostExtensions).Assembly, project, working, [], _ => tracker);
             ReinstallFiles.SeedWorkingCopy(host, working);
             ReinstallFiles.SeedWorkingCopy(merged, working);
             var combined = XElement.Load(Path.Combine(working, item.Path)).Element("GenericProperties")!.Elements()
@@ -53,7 +53,7 @@ public sealed class ReinstallFilesTests
             Assert.Contains(introduced.Element("Alias")!.Value, combined);
             // capture-usync also accepts a full ordinary uSync export as the project contribution.
             local.Save(Path.Combine(project, item.Path));
-            var full = ReinstallFiles.Compose(project, working, [], _ => tracker).Files.Single(f => f.Item.Key == item.Item.Key);
+            var full = ReinstallFiles.Compose(typeof(UmbracoAppHostExtensions).Assembly, project, working, [], _ => tracker).Files.Single(f => f.Item.Key == item.Item.Key);
             var fullAliases = full.Xml.Element("GenericProperties")!.Elements().Select(p => p.Element("Alias")?.Value);
             Assert.Contains("applicationProperty", fullAliases);
             Assert.Contains(introduced.Element("Alias")!.Value, fullAliases);
@@ -77,7 +77,7 @@ public sealed class ReinstallFilesTests
         var child = contents.Create("Child", parent.Id, type.Alias);
         Assert.True(contents.Save(child).Success);
         var missing = Guid.NewGuid();
-        var shipped = ReinstallFiles.Compose(null, site.USyncFolder, []).Manifest;
+        var shipped = ReinstallFiles.Compose(typeof(UmbracoAppHostExtensions).Assembly, null, site.USyncFolder, []).Manifest;
         var monitor = services.GetRequiredService<ReinstallImportMonitor>();
         monitor.Begin();
         Assert.Throws<InvalidOperationException>(() => monitor.Verify(shipped));
@@ -128,7 +128,7 @@ public sealed class ReinstallFilesTests
             foreach (var key in new[] { retained, changed, deleted, added })
                 Put(app, $"Element/{key}.config", "Element", key, "Shared links", "shipped");
             Put(app, "Content/clash.config", "Content", Guid.NewGuid(), "New app page");
-            var release = ReinstallFiles.Compose(app, working, []);
+            var release = ReinstallFiles.Compose(typeof(UmbracoAppHostExtensions).Assembly, app, working, []);
             var historicalPage = Guid.NewGuid();
             var historicalElement = Guid.NewGuid();
             var previousLedgerKey = Guid.NewGuid();

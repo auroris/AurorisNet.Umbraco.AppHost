@@ -89,7 +89,7 @@ internal static partial class ReinstallFiles
 }
 
 /// <summary>uSync logs first-boot failures and can complete the migration even when the import failed.</summary>
-internal sealed class ReinstallImportMonitor(ILogger<ReinstallImportMonitor> logger) : INotificationAsyncHandler<uSyncImportCompletedNotification>
+internal sealed class ReinstallImportMonitor(ILogger<ReinstallImportMonitor> logger, string skippedImportMessage) : INotificationAsyncHandler<uSyncImportCompletedNotification>
 {
     private bool active;
     private bool completed;
@@ -108,7 +108,7 @@ internal sealed class ReinstallImportMonitor(ILogger<ReinstallImportMonitor> log
         {
             completed = true;
             failures.AddRange(notification.Actions.Where(a => (!a.Success || a.Change is ChangeType.Fail or ChangeType.ImportFail or ChangeType.ParentMissing)
-                && a.Message != AppBlocksDefinitionImport.Skipped));
+                && a.Message != skippedImportMessage));
         }
         return Task.CompletedTask;
     }

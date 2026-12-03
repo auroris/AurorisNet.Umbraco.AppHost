@@ -24,8 +24,9 @@ if ($HostProps -and (Test-Path -LiteralPath $HostProps)) {
 $group = $spec.package.metadata.dependencies.group
 $imports = [xml]'<Project />'
 $dependencies = @{}
+$bundledIds = @($Components.Split(',') | ForEach-Object { "AurorisNet.Umbraco.$_" })
 foreach ($dependency in @($group.dependency)) {
-    if ($dependency.id -like 'AurorisNet.Umbraco.AppBlocks*') {
+    if ($dependency.id -in $bundledIds -or $dependency.id -like 'AurorisNet.Umbraco.AppBlocks*') {
         $null = $group.RemoveChild($dependency)
     } else {
         $dependencies[$dependency.id] = $dependency.version
@@ -38,7 +39,7 @@ foreach ($component in $Components.Split(',')) {
     $componentGroup = $componentSpec.package.metadata.dependencies.group
     if ($group.targetFramework -ne $componentGroup.targetFramework) { throw "Framework mismatch for $id." }
     foreach ($dependency in $componentGroup.dependency) {
-        if ($dependency.id -like 'AurorisNet.Umbraco.AppBlocks*') { continue }
+        if ($dependency.id -in $bundledIds -or $dependency.id -like 'AurorisNet.Umbraco.AppBlocks*') { continue }
         if ($dependencies.ContainsKey($dependency.id)) {
             if ($dependencies[$dependency.id] -ne $dependency.version) { throw "Conflicting versions of $($dependency.id) in $HostId and $id." }
         } else {

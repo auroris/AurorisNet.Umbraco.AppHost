@@ -6,6 +6,7 @@ try {
     $library = @($archive.Entries | Where-Object FullName -like 'lib/*/UmbracoAppHost.dll')
     if ($library.Count -ne 1) { throw "Expected one UmbracoAppHost library in $Package." }
     $framework = $library[0].FullName.Split('/')[1]
+    if (!$archive.GetEntry("lib/$framework/UmbracoAppHost.Reinstall.dll")) { throw "$Package is missing the reinstall plugin." }
     $files = @(Get-ChildItem -LiteralPath $export -Recurse -File -Filter '*.config')
     if (!$files.Count) { throw "No uSync export in $export." }
     foreach ($file in $files) {

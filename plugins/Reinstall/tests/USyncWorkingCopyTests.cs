@@ -1,7 +1,8 @@
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoAppHost.Hosting;
 
-namespace UmbracoAppHost.Tests;
+namespace UmbracoAppHost.Reinstall.Tests;
 
 public sealed class USyncWorkingCopyTests
 {
@@ -14,7 +15,8 @@ public sealed class USyncWorkingCopyTests
             var working = Path.Combine(root.FullName, "working");
             var export = Path.Combine(root.FullName, "export");
             var marker = Path.Combine(working, "usync.config");
-            void Copy() => USyncFiles.EnsureWorkingCopy(working, export, NullLogger.Instance);
+            var baseline = new ManifestEmbeddedFileProvider(typeof(UmbracoAppHostExtensions).Assembly, "uSync");
+            void Copy() => ReinstallFiles.EnsureWorkingCopy(baseline, working, export, NullLogger.Instance, []);
 
             // The host export is unavailable on the first attempt, after the packaged files were copied.
             Assert.Throws<DirectoryNotFoundException>(Copy);

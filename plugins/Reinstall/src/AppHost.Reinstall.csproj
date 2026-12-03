@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>UmbracoAppHost.Reinstall</AssemblyName>
+    <PackageId>AurorisNet.Umbraco.AppHost.Reinstall</PackageId>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj" />
+    <PackageReference Include="uSync" />
+    <PackageReference Include="Umbraco.Cms" />
+    <Using Include="Microsoft.AspNetCore.Builder" />
+    <Using Include="Microsoft.AspNetCore.Hosting" />
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.Logging" />
+    <Using Include="Umbraco.Cms.Core.DependencyInjection" />
+    <Using Include="Umbraco.Extensions" />
+    <InternalsVisibleTo Include="UmbracoAppHost" />
+    <InternalsVisibleTo Include="UmbracoAppHost.Reinstall.Tests" />
+    <EmbeddedResource Include="SqlServer/drop-umbraco-tables.sql" LogicalName="UmbracoAppHost.Hosting.SqlServer.drop-umbraco-tables.sql" />
+  </ItemGroup>
+</Project>

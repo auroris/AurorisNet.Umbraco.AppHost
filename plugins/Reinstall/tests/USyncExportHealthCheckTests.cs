@@ -10,7 +10,7 @@ using UmbracoAppHost.Hosting;
 using uSync.BackOffice;
 using uSync.BackOffice.SyncHandlers.Models;
 
-namespace UmbracoAppHost.Tests;
+namespace UmbracoAppHost.Reinstall.Tests;
 
 [Collection("Umbraco hosts")]
 public sealed class USyncExportHealthCheckTests

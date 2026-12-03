@@ -40,14 +40,12 @@
   "UmbracoAppHost.Tests.SampleContentTests": 1,
   "UmbracoAppHost.Tests.ScheduleBlockTests": 1,
   "UmbracoAppHost.Tests.ScheduleHttpTests": 12,
-  "UmbracoAppHost.Tests.SiteDefinitionsTests": 44,
   "UmbracoAppHost.Tests.SiteThemeTests": 1,
   "UmbracoAppHost.Tests.TabularBlockTests": 1,
   "UmbracoAppHost.Tests.TabularHttpTests": 36,
   "UmbracoAppHost.Tests.TestingPackageTests": 1,
   "UmbracoAppHost.Tests.TestSiteSnapshotTests": 36,
   "UmbracoAppHost.Tests.UsernameLoginTests": 30,
-  "UmbracoAppHost.Tests.USyncWorkingCopyTests": 1,
   "UmbracoAppHost.Tests.WebPagesHttpTests": 16,
   "UmbracoAppHost.Tests.WelcomeReportTests": 17
 }

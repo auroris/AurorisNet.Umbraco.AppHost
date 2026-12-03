@@ -22,7 +22,7 @@ using uSync.BackOffice;
 using uSync.BackOffice.SyncHandlers.Models;
 using File = System.IO.File;
 
-namespace UmbracoAppHost.Tests;
+namespace UmbracoAppHost.Reinstall.Tests;
 
 [Collection("Umbraco hosts")]
 [OwnInstall]
@@ -324,7 +324,7 @@ public sealed class ReinstallAccountTests
             Assert.Equal(DBNull.Value, Sql("SELECT accounts FROM appHostInstallation WHERE id=1"));
             using var restoredScope = after.CreateScope();
             var restored = restoredScope.ServiceProvider;
-            var shipped = ReinstallFiles.Compose(export.Parent!.FullName, after.USyncFolder, restored.GetServices<ThemeLibrary>(),
+            var shipped = ReinstallFiles.Compose(typeof(UmbracoAppHostExtensions).Assembly, export.Parent!.FullName, after.USyncFolder, restored.GetServices<ThemeLibrary>().Select(theme => theme.Assembly),
                 folder => ReinstallFiles.Tracker(restored, folder), restored.GetService<ReleaseApplication>()?.Assembly, restored.GetServices<PackageDefinitions>());
             Assert.Equal(shipped.Fingerprint, recorded);
             if (corrected)

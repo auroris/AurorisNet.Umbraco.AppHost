@@ -1,6 +1,7 @@
+using UmbracoAppHost.Hosting;
 using Microsoft.Data.SqlClient;
 
-namespace UmbracoAppHost.Tests;
+namespace UmbracoAppHost.Reinstall.Tests;
 
 [Collection("Umbraco hosts")]
 public sealed class DropUmbracoTablesTests
@@ -9,7 +10,7 @@ public sealed class DropUmbracoTablesTests
     [OwnInstall]
     public async Task Drop_removes_a_fresh_install_in_one_schema_and_can_be_retried()
     {
-        using var source = typeof(UmbracoAppHostExtensions).Assembly.GetManifestResourceStream(
+        using var source = typeof(ReinstallDatabase).Assembly.GetManifestResourceStream(
             "UmbracoAppHost.Hosting.SqlServer.drop-umbraco-tables.sql");
         Assert.NotNull(source);
         using var sqlReader = new StreamReader(source);

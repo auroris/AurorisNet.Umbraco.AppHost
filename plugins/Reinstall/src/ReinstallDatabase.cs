@@ -214,7 +214,7 @@ internal sealed class ReinstallDatabase(IOptionsMonitor<ConnectionStrings> setti
             var remedy = db is SqlConnection
                 ? "Give the site's database account permission to drop and create tables in the CMS database, for example db_ddladmin, then restart the site."
                 : "Make the database file and its folder writable by the site's account, close other programs that have it open, then restart the site.";
-            throw new StartupFailure(new(description, remedy), description, error);
+            throw new ReinstallFailure(description, remedy, description, error);
         }
         if (hook is not null) await hook.ReachedAsync("AfterDrop");
     }

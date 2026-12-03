@@ -9,6 +9,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Shared/*.cs" />
     <Compile Include="../../Migrations/Tests/*.cs" />
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="../../src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj" />

@@ -24,16 +24,22 @@ env:
 
 jobs:
   test:
-    name: Test
+    name: Test ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [host, reinstall]
     runs-on: windows-latest
     # In three processes on a developer's machine, all the tests take about six minutes and a Dependabot update's
     # about two and a half.
     timeout-minutes: 60
     env:
+      DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
       # Build AppBlocks from its sibling checkout and restore the other libraries from NuGet.
       UseBreakGlassSource: 'false'
       UseIdentityServerSsoSource: 'false'
       UseIdentityServerDirectorySource: 'false'
+      UseApplicationVirtualPathFixSource: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,14 +64,20 @@ jobs:
       # A Dependabot update changes package versions only, so its run leaves out the tests that each install a site of
       # their own. The installs the other tests share still take the new versions through an install and a first-boot
       # import. Every other run takes all the tests, as each release does.
-      - name: Test
-        env:
-          DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+      - name: Test AppHost
+        if: matrix.suite == 'host'
         run: |
           $exclude = if ($env:DEPENDABOT -eq 'true') { 'Category=OwnInstall' } else { @() }
           ./tests/test-parallel.ps1 -Shards 3 -ExcludeTrait $exclude
 
+      - name: Test reinstall plugin
+        if: matrix.suite == 'reinstall'
+        run: |
+          $exclude = if ($env:DEPENDABOT -eq 'true') { '--filter-not-trait', 'Category=OwnInstall' } else { @() }
+          dotnet test --project plugins/Reinstall/tests/UmbracoAppHost.Reinstall.Tests.csproj --no-progress @exclude
+
       - name: Pack
+        if: matrix.suite == 'host'
         run: |
           foreach ($project in 'src/UmbracoAppHost', 'tests/UmbracoAppHost.Testing') {
             dotnet pack $project -c Release -o artifacts/packages

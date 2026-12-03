@@ -118,16 +118,8 @@ public static class UmbracoAppHostExtensions
     {
         SiteHosting.ApplyVirtualPath(configuration);
         builder.Services.AddAppHostStartupCheck<UmbracoStartupCheck>();
-        builder.Services.TryAddSingleton<ReinstallUpgrade>();
         var managed = builder.Services.Any(s => s.ServiceType == typeof(AppHostInstance));
-        if (managed) builder.Services.TryAddScoped<ReinstallDatabase>();
-        builder.Services.TryAddSingleton<ReinstallImportMonitor>();
-        builder.AddNotificationAsyncHandler<UnattendedInstallNotification, ReinstallNotifications>();
-        // Application registrations can precede AppHost. Restore groups with their original
-        // keys before any application handler can create a group of the same name.
-        builder.Services.Insert(0, ServiceDescriptor.Transient<
-            Umbraco.Cms.Core.Events.INotificationAsyncHandler<uSyncImportStartingNotification>, ReinstallNotifications>());
-        builder.AddNotificationAsyncHandler<uSyncImportCompletedNotification, ReinstallNotifications>();
+        ReinstallPlugin.Register(builder, managed, new(typeof(USyncFiles).Assembly, USyncExportLedger.AppHost.Select(item => item.Key).ToHashSet()), AppBlocksDefinitionImport.Skipped);
         SharedViews.Configure(builder.Services);
         BlockPreviews.Configure(builder.Services);
         builder.AddNotificationHandler<UmbracoApplicationStartedNotification, BlockPreviews.BlockPreviewPluginAliases>();
@@ -379,21 +371,22 @@ public static class UmbracoAppHostExtensions
             // uSync's native merge trackers construct Umbraco serializers. BootUmbracoAsync
             // normally sets this provider after our pre-boot inspection has already run.
             Umbraco.Cms.Core.DependencyInjection.StaticServiceProvider.Instance = app.Services;
-            var upgrade = app.Services.GetRequiredService<ReinstallUpgrade>();
-            await upgrade.PrepareAsync(instance, app.Lifetime.ApplicationStopping);
-            app.Use(async (context, next) =>
+            var working = Path.Combine(instance.Root, "uSync");
+            var hostExport = USyncFiles.HostExport(app.Configuration, app.Environment.ContentRootPath, working);
+            var themes = app.Services.GetServices<ThemeLibrary>().Select(theme => theme.Assembly);
+            try
             {
-                if (!upgrade.Closed) { await next(context); return; }
-                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                context.Response.Headers.CacheControl = "no-store";
-                if (context.RequestServices.GetRequiredService<Umbraco.Cms.Core.Services.IRuntimeState>().Level == Umbraco.Cms.Core.RuntimeLevel.BootFailed)
+                await ReinstallPlugin.PrepareAsync(app, instance.Root, instance.ManagedSqliteFile is not null, hostExport, themes, folder =>
                 {
-                    await context.Response.WriteAsync("This site's upgrade failed. The site log has the details.");
-                    return;
-                }
-                context.Response.Headers.RetryAfter = "60";
-                await context.Response.WriteAsync("This site is being upgraded. Please try again shortly.");
-            });
+                    var check = new AppHostStartupReport();
+                    InstanceConfiguration.CheckWritableDirectory(folder, "the uSync folder", check);
+                    check.ThrowIfBlocked();
+                });
+            }
+            catch (ReinstallFailure error)
+            {
+                throw new StartupFailure(new(error.Description, error.Remedy), error.Message, error.InnerException ?? error);
+            }
         }
         await app.BootUmbracoAsync();
 
