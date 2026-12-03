@@ -76,9 +76,26 @@ internal sealed class UmbracoStartupCheck(CmsEnvironment cms, IWebHostEnvironmen
         catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogError(error, "Umbraco database startup check failed");
-            report.AddProblem("Umbraco could not open its CMS database.",
-                "Check umbracoDbDSN and umbracoDbDSN_ProviderName in the ConnectionStrings section of instance.json. For SQL Server, verify the database name, TLS trust and the site account’s access. For SQLite, verify the file and folder permissions.");
+            report.AddProblem("Umbraco could not open its CMS database.", ClassifyDatabaseFailure(error));
         }
+    }
+
+    internal static string ClassifyDatabaseFailure(Exception error)
+    {
+        if (error is Microsoft.Data.SqlClient.SqlException sql)
+        {
+            var msg = sql.Message;
+            if (sql.Number == -2146893019 || msg.Contains("certificate", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("SSL", StringComparison.OrdinalIgnoreCase) || msg.Contains("TLS", StringComparison.OrdinalIgnoreCase))
+                return "SQL Server TLS validation failed. Install the SQL Server certificate authority on this server (recommended), or check Encrypt / TrustServerCertificate in ConnectionStrings:umbracoDbDSN in instance.json.";
+            if (sql.Number == 18456)
+                return "SQL Server rejected the site account login. Grant the IIS application pool identity (or domain computer account DOMAIN\\SERVER$) login and database access on SQL Server, or verify the credentials in ConnectionStrings:umbracoDbDSN in instance.json.";
+            if (sql.Number == 4060)
+                return "SQL Server could not open the requested database. Verify the Database / Initial Catalog name in ConnectionStrings:umbracoDbDSN in instance.json and that the site account has access to it.";
+            if (sql.Number is -1 or -2 or 53 or 258 or 10060 or 10061)
+                return "The SQL Server could not be reached. Verify the server and instance name in ConnectionStrings:umbracoDbDSN in instance.json, ensure SQL Server is running, and check firewall access (typically TCP 1433).";
+        }
+        return "Check umbracoDbDSN and umbracoDbDSN_ProviderName in the ConnectionStrings section of instance.json. For SQL Server, verify the database name, TLS trust and the site account’s access. For SQLite, verify the file and folder permissions.";
     }
 
     // Probe existing files without SQLite's create-on-open behavior. A fresh install needs only its writable directory.

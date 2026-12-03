@@ -2,6 +2,7 @@ using System.Text.Json;
 using AurorisNet.AppBlocks;
 using AurorisNet.AppBlocks.Connections;
 using AurorisNet.AppBlocks.InteractiveReports.Blocks;
+using AurorisNet.AppBlocks.InteractiveReports.DataSources;
 using AurorisNet.AppBlocks.InteractiveReports.Reports;
 using InteractiveReport.AspNetCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -11,12 +12,15 @@ using Umbraco.Cms.Core.Notifications;
 using UmbracoAppHost.Hosting;
 using UmbracoAppHost.Themes;
 
+[assembly: DisableComposer(typeof(InteractiveReportsComposer))]
+
 namespace UmbracoAppHost.Reports;
 
 /// <summary>Installs report definitions, access rules and the backoffice report administrator group.</summary>
 // Authentication configures SSO after the AppBlocks composer. The group must exist before SSO seeds its users.
 [ComposeBefore(typeof(AppBlocksComposer))]
 [AppHostPackageManifest("BackOfficeExperience")]
+[AppHostCompanion(typeof(InteractiveReportsComposer), "AppBlocks.InteractiveReports", RegisteredService = typeof(PublishedReportCatalog))]
 public sealed class ReportsPlugin : IComposer, IAppHostPlugin
 {
     public void Compose(IUmbracoBuilder builder)

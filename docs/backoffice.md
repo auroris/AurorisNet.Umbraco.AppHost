@@ -22,6 +22,14 @@ access to the Content section and lists only pages within the user's start nodes
 may browse. It is one of the [built-in reports](interactive-reports.md#built-in-reports), which
 `AppBlocks:IncludeBackOfficeReports` turns on.
 
+The welcome dashboard also displays a concise administrator-only warning banner when high-priority operational posture issues are active (such as a lingering `BreakGlass` password/debug sign-in, `Upgrade:ReportOnly`, unencrypted pre-upgrade SQLite backups, or unexpected DLLs in `app/`).
+
+## Site Status & Operational Posture
+
+The core package registers a **Site Status** dashboard under **Settings** (administrators only) showing runtime/hosting details, IIS mount info, deployed build ID and source repository commits (flagging builds with uncommitted changes), active plugins and themes, backup usage, and last reinstall notes.
+
+Under **Settings → Health Check → AppHost**, the **Operational posture** check complements **uSync export coverage** by checking for left-on BreakGlass recovery settings, `Upgrade:ReportOnly`, `UnattendedUserPassword` still stored in `instance.json` (with a one-click removal action), unencrypted `.apphost/database-backups/*.sqlite.db` files, IIS/URL mismatches, unexpected DLLs in `app/`, and reachability of registered AppBlocks databases, external IdentityServer, and Pressroom servers.
+
 ## Brand the login screen
 
 A site without branding shows Umbraco's own login screen. A site or a

@@ -5,6 +5,8 @@ using Umbraco.Cms.Core.Services;
 using UmbracoAppHost.Testing;
 using UmbracoAppHost.Themes;
 
+[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]
+
 namespace UmbracoAppHost.Authentication.Tests;
 
 public sealed class AuthenticationTestSite : IAsyncLifetime

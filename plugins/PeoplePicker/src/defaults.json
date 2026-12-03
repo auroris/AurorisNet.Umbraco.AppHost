@@ -1,0 +1,10 @@
+{
+  "Directory": {
+    "UserRoot": "",
+    "UserRootGlobal": "",
+    "GlobalSearchMinLength": 2,
+    "GlobalSearchSizeLimitBuffer": 20,
+    "DefaultTake": 20,
+    "MaxTake": 50
+  }
+}

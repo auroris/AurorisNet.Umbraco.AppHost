@@ -2,5 +2,11 @@
   "name": "apphost-block-previews",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test test/*.mjs" }
+  "scripts": {
+    "test": "node --test test/*.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1"
+  }
 }

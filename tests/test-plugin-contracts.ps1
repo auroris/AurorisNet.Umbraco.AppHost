@@ -13,9 +13,24 @@ function Register-Asset([string] $url, [string] $owner) {
     if ($assets.ContainsKey($url)) { throw "$owner and $($assets[$url]) both publish $url." }
     $assets[$url] = $owner
 }
+function Register-WebRootAssets([string] $webRoot, $content, [string] $owner) {
+    foreach ($file in $content) {
+        $path = [IO.Path]::GetRelativePath($webRoot, $file.FullPath).Replace('\','/')
+        if ($path.StartsWith('../') -or [IO.Path]::IsPathRooted($path)) { continue }
+        Register-Asset ('/' + $path) $owner
+        if ($file.Extension -in '.js','.mjs','.css','.html','.json') {
+            [pscustomobject]@{ Owner=$owner; File=$file.FullPath }
+        }
+    }
+}
+$core = Get-Item -LiteralPath (Join-Path $repo 'src/UmbracoAppHost/UmbracoAppHost.csproj')
+$coreItems = dotnet msbuild $core.FullName -nologo -getItem:Content
+if ($LASTEXITCODE) { throw "Could not evaluate $($core.FullName)." }
+$coreContent = ($coreItems -join [Environment]::NewLine | ConvertFrom-Json).Items.Content
+$assetSources += @(Register-WebRootAssets (Join-Path $core.DirectoryName 'wwwroot') $coreContent $core.BaseName)
 foreach ($project in $projects) {
     $owner = $project.Directory.Parent.Name
-    $items = dotnet msbuild $project.FullName -nologo -getItem:ProjectReference,FrontendSource,FrontendOutput,Compile
+    $items = dotnet msbuild $project.FullName -nologo -getItem:ProjectReference,FrontendSource,FrontendOutput,Compile,Content
     if ($LASTEXITCODE) { throw "Could not evaluate $($project.FullName)." }
     $evaluated = ($items -join [Environment]::NewLine | ConvertFrom-Json).Items
     $frontend = Join-Path $project.Directory.Parent.FullName 'Frontend'
@@ -26,17 +41,7 @@ foreach ($project in $projects) {
         $url = '/' + [IO.Path]::GetRelativePath($frontend, $file.FullPath).Replace('\','/')
         Register-Asset $url $owner
     }
-    $webRoot = Join-Path $project.DirectoryName 'wwwroot'
-    $pluginAssets = Join-Path $webRoot 'App_Plugins'
-    if (Test-Path -LiteralPath $pluginAssets) {
-        foreach ($file in Get-ChildItem -LiteralPath $pluginAssets -File -Recurse) {
-            $url = '/' + [IO.Path]::GetRelativePath($webRoot, $file.FullName).Replace('\','/')
-            Register-Asset $url $owner
-            if ($file.Extension -in '.js','.mjs','.css','.html','.json') {
-                $assetSources += [pscustomobject]@{ Owner=$owner; File=$file.FullName }
-            }
-        }
-    }
+    $assetSources += @(Register-WebRootAssets (Join-Path $project.DirectoryName 'wwwroot') $evaluated.Content $owner)
     foreach ($inputFile in $evaluated.FrontendSource) {
         $path = [IO.Path]::GetRelativePath($frontend, $inputFile.FullPath).Replace('\','/')
         if ($path.StartsWith('src/') -and $inputFile.Extension -in '.js','.mjs','.ts','.css','.scss') {

@@ -25,12 +25,20 @@ public sealed class DefinitionOwnershipTests
     private static readonly string Export = Path.Combine(AppContext.BaseDirectory, "uSync");
 
     private static readonly PackageDefinitions[] Schemas =
-        [new(typeof(AppBlocksExtensions).Assembly), new(typeof(InteractiveReportsExtensions).Assembly), new(typeof(AppBlocksDocumentsExtensions).Assembly)];
+        [
+            new(typeof(AppBlocksExtensions).Assembly),
+            new(typeof(AurorisNet.AppBlocks.AccountPickers.AccountPickersComposer).Assembly),
+            new(typeof(AurorisNet.AppBlocks.AntiSpam.AntiSpamComposer).Assembly),
+            new(typeof(AurorisNet.AppBlocks.Attachments.AttachmentsComposer).Assembly),
+            new(typeof(AurorisNet.AppBlocks.Schedules.SchedulesComposer).Assembly),
+            new(typeof(InteractiveReportsExtensions).Assembly),
+            new(typeof(AppBlocksDocumentsExtensions).Assembly),
+        ];
 
     /// <summary>The kinds a schema can ship; the file name in the export is what a stale copy in a working folder would have.</summary>
     private static readonly string[] Kinds = ["ContentTypes", "DataTypes"];
 
-    private static IEnumerable<XElement> SchemaDefinitions(string kind) => Schemas.SelectMany(schema => schema.Definitions(kind));
+    internal static IEnumerable<XElement> SchemaDefinitions(string kind) => Schemas.SelectMany(schema => schema.Definitions(kind));
 
     private static IEnumerable<(string Path, XElement Definition)> ExportDefinitions(string kind) => Directory.EnumerateFiles(Path.Combine(Export, kind), "*.config")
         .Select(file => ($"{kind}/{Path.GetFileName(file)}", XElement.Load(file)));

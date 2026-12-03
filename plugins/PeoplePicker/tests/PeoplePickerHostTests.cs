@@ -43,6 +43,7 @@ public sealed class PeoplePickerHostTests
         var libraries = services.GetServices<ThemeLibrary>().Select(library => library.Assembly)
             .Where(assembly => assembly.GetTypes().Any(type => typeof(IAppHostPlugin).IsAssignableFrom(type) && !type.IsAbstract));
         Assert.Equal([typeof(PeoplePickerPlugin).Assembly], libraries);
+        Assert.Equal("50", site.App.Configuration["Directory:MaxTake"]);
         var controllers = services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items.OfType<ControllerActionDescriptor>();
         Assert.Contains(controllers, action => action.ControllerTypeInfo.AsType() == typeof(PeoplePickerController));
         Assert.DoesNotContain(controllers, action => action.ControllerTypeInfo.Assembly.GetName().Name == "DirectoryAccounts");

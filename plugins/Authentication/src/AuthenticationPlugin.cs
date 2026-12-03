@@ -19,12 +19,15 @@ using UmbracoAppHost.Hosting;
 using UmbracoAppHost.Themes;
 using uSync.BackOffice;
 
+[assembly: DisableComposer(typeof(DirectoryAccountsComposer))]
+[assembly: DisableComposer(typeof(BreakGlass.BreakGlassComposer))]
+
 namespace UmbracoAppHost.Authentication;
 
 /// <summary>Registers the site's account lifecycle, admission policy and member sign-in feature.</summary>
 [ComposeAfter(typeof(AppBlocksComposer))]
-[ComposeAfter(typeof(BreakGlass.BreakGlassComposer))]
-[ComposeBefore(typeof(DirectoryAccountsComposer))]
+[AppHostCompanion(typeof(DirectoryAccountsComposer), "DirectoryAccounts", "Directory Accounts", RegisteredService = typeof(DirectoryAccountService))]
+[AppHostCompanion(typeof(BreakGlass.BreakGlassComposer), RegisteredService = typeof(BreakGlass.ConfiguredAdminPassword))]
 [AppHostPackageManifest("AppHost.Authentication")]
 [AppHostCompanion(typeof(SsoProviderCatalog), RegisteredService = typeof(SsoProviderCatalog))]
 public sealed class AuthenticationPlugin : IComposer, IAppHostPlugin
@@ -32,6 +35,8 @@ public sealed class AuthenticationPlugin : IComposer, IAppHostPlugin
     public void Compose(IUmbracoBuilder builder)
     {
         builder.AddAppHostPlugin(this);
+        if (!builder.Services.Any(service => service.ServiceType == typeof(BreakGlass.ConfiguredAdminPassword)))
+            new BreakGlass.BreakGlassComposer().Compose(builder);
         // The installed administrator establishes its configured member groups before SSO seeds other users.
         builder.AddNotificationHandler<UnattendedInstallNotification, InstalledAdministratorMember>();
         builder.AddNotificationHandler<DatabaseSchemaAndDataCreatedNotification, InstalledAdministratorMember>();
@@ -82,6 +87,7 @@ public sealed class AuthenticationPlugin : IComposer, IAppHostPlugin
         services.Configure<SecuritySettings>(security =>
             security.UsernameIsEmail = configuration.GetValue("Umbraco:CMS:Security:UsernameIsEmail", false));
         builder.AddBreakGlassCompatibility(configuration);
+        services.AddAppHostPostureCheck<AuthenticationPostureCheck>();
     }
 
     internal static void AddDirectoryAccountSettings(IServiceCollection services)

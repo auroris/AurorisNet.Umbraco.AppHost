@@ -15,6 +15,20 @@ namespace UmbracoAppHost.Tests;
 public sealed class InstanceConfigurationTests
 {
     [Fact]
+    public void Plugin_defaults_share_parent_sections_without_setting_the_parent_value()
+    {
+        var defaults = new ManagedSiteDefaults();
+        foreach (var plugin in new[] { typeof(AuthenticationPlugin), typeof(Reports.ReportsPlugin) })
+            defaults.Add(plugin.Assembly, plugin.Assembly.GetName().Name + ".defaults.json", required: true);
+
+        Assert.False(defaults.TryGet("Accounts", out _));
+        Assert.True(defaults.TryGet("Accounts:MemberTypeAlias", out var memberType));
+        Assert.Equal("Member", memberType);
+        Assert.True(defaults.TryGet("Accounts:AllowAnonymousReportBlocks", out var allow));
+        Assert.False(bool.Parse(allow!));
+    }
+
+    [Fact]
     public void New_instance_settings_include_the_initial_administrator_and_disable_HTTPS_redirection()
     {
         var root = Directory.CreateTempSubdirectory("instance-config-").FullName;

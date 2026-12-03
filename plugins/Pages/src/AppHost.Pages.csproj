@@ -2,6 +2,10 @@
   <PropertyGroup><MigrationsComponent>Pages</MigrationsComponent></PropertyGroup>
   <Import Project="../../../build/AppHostPlugin.props" />
   <ItemGroup>
+    <!-- Both published page grids include element types from these AppBlocks plugins. -->
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/AccountPickers/src/AppBlocks.AccountPickers.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/AntiSpam/src/AppBlocks.AntiSpam.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/Schedules/src/AppBlocks.Schedules.csproj" />
     <EmbeddedResource Include="GridDefaults\Views\**\*.cshtml" />
     <PackageReference Include="Umbraco.Community.UmbNav" />
   </ItemGroup>

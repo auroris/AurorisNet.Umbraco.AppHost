@@ -108,7 +108,11 @@ internal static class SiteHosting
         if (iisPath is not null && !string.Equals(iisPath.TrimEnd('/'), path.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
         {
             logger.LogWarning("IIS mounts this application at {IisPath}, but Umbraco uses {VirtualPath}. For direct IIS hosting set {Setting} to the full public address including the IIS path and check any explicit virtual-path override. Incorrect paths can give 404s and a blank backoffice.", iisPath, path, ApplicationUrl);
-            if (address is not null || routing.ApplicationUrlDetection != ApplicationUrlDetection.None)
+            var normalizedIis = "/" + iisPath.Trim().Trim('/');
+            if (report is not null && normalizedIis.Length > 1 && string.IsNullOrWhiteSpace(virtualPath))
+                report.AddProblem("IIS mounts this application under a sub-path that Umbraco is not configured for.",
+                    $"Set {ApplicationUrl} in instance.json to the full public address ending in {normalizedIis}/ (for example, https://your-server{normalizedIis}/), or set {VirtualPathHosting.SettingKey} to {normalizedIis}.");
+            else if (address is not null || routing.ApplicationUrlDetection != ApplicationUrlDetection.None)
                 report?.AddAdvice("IIS and Umbraco use different application paths.", $"If IIS serves the site directly, set {ApplicationUrl} to its full address, including the application path. Check Umbraco:CMS:Hosting:ApplicationVirtualPath for an override.");
         }
         foreach (var binding in (bindings ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

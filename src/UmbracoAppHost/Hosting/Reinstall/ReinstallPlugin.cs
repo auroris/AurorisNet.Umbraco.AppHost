@@ -36,6 +36,29 @@ internal static class ReinstallPlugin
         builder.AddNotificationAsyncHandler<uSyncImportCompletedNotification, ReinstallNotifications>();
     }
 
+    internal const string UpgradingHtml = """
+        <!doctype html>
+        <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta http-equiv="refresh" content="15">
+        <title>Site upgrade in progress / Mise à jour en cours</title>
+        <style>body{font:1rem/1.55 system-ui,sans-serif;max-width:40rem;margin:10vh auto;padding:0 1.5rem;color:#202631}h1{font-size:1.75rem;margin-bottom:.5rem}p{color:#415064}.fr{margin-top:2rem;padding-top:1.5rem;border-top:1px solid #d7dde6}</style>
+        </head><body><main>
+        <section lang="en"><h1>Site upgrade in progress</h1><p>This site is being upgraded. This page will refresh automatically, or you can try again shortly.</p></section>
+        <section class="fr" lang="fr"><h1>Mise à jour du site en cours</h1><p>Ce site est en cours de mise à jour. Cette page se rafraîchira automatiquement, ou vous pouvez réessayer dans un instant.</p></section>
+        </main></body></html>
+        """;
+
+    internal const string UpgradeFailedHtml = """
+        <!doctype html>
+        <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>Site upgrade stopped / Échec de la mise à jour</title>
+        <style>body{font:1rem/1.55 system-ui,sans-serif;max-width:40rem;margin:10vh auto;padding:0 1.5rem;color:#202631}h1{font-size:1.75rem;margin-bottom:.5rem}p{color:#415064}.fr{margin-top:2rem;padding-top:1.5rem;border-top:1px solid #d7dde6}</style>
+        </head><body><main>
+        <section lang="en"><h1>Site upgrade failed</h1><p>This site's upgrade could not complete. Check the site log for details, resolve the problem, and restart the site.</p></section>
+        <section class="fr" lang="fr"><h1>Échec de la mise à jour du site</h1><p>La mise à jour de ce site n’a pas pu se terminer. Consultez le journal du site pour plus de détails, corrigez le problème, puis redémarrez le site.</p></section>
+        </main></body></html>
+        """;
+
     internal static async Task PrepareAsync(WebApplication app, string root, bool managedSqlite, string? hostExport,
         IEnumerable<Assembly> themes, Action<string> checkWorkingFolder)
     {
@@ -46,13 +69,16 @@ internal static class ReinstallPlugin
             if (!upgrade.Closed) { await next(context); return; }
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             context.Response.Headers.CacheControl = "no-store";
+            context.Response.ContentType = "text/html; charset=utf-8";
             if (context.RequestServices.GetRequiredService<Umbraco.Cms.Core.Services.IRuntimeState>().Level == Umbraco.Cms.Core.RuntimeLevel.BootFailed)
             {
-                await context.Response.WriteAsync("This site's upgrade failed. The site log has the details.");
+                if (!HttpMethods.IsHead(context.Request.Method))
+                    await context.Response.WriteAsync(UpgradeFailedHtml);
                 return;
             }
-            context.Response.Headers.RetryAfter = "60";
-            await context.Response.WriteAsync("This site is being upgraded. Please try again shortly.");
+            context.Response.Headers.RetryAfter = "15";
+            if (!HttpMethods.IsHead(context.Request.Method))
+                await context.Response.WriteAsync(UpgradingHtml);
         });
     }
 }

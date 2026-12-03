@@ -1,0 +1,26 @@
+{
+  "$schema": "../../umbraco-package-schema.json",
+  "id": "UmbracoAppHost.SiteStatus",
+  "name": "AppHost Site Status",
+  "alias": "UmbracoAppHost.SiteStatus",
+  "version": "1.0.0",
+  "extensions": [
+    {
+      "type": "dashboard",
+      "alias": "UmbracoAppHost.Dashboard.SiteStatus",
+      "name": "Site Status",
+      "element": "/App_Plugins/UmbracoAppHost/site-status-dashboard.js",
+      "weight": 20,
+      "meta": {
+        "label": "Site Status",
+        "pathname": "site-status"
+      },
+      "conditions": [
+        {
+          "alias": "Umb.Condition.SectionAlias",
+          "match": "Umb.Section.Settings"
+        }
+      ]
+    }
+  ]
+}

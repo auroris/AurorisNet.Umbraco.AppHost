@@ -11,6 +11,10 @@ using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Services;
 using UmbracoAppHost;
 
+#if WITHOUT_PAGES_AND_REPORTS
+[assembly: Umbraco.Cms.Core.Composing.DisableComposer(typeof(UmbracoAppHost.Pages.PagesPlugin))]
+[assembly: Umbraco.Cms.Core.Composing.DisableComposer(typeof(UmbracoAppHost.Reports.ReportsPlugin))]
+#endif
 #if WITHOUT_SELECTED_PLUGINS
 [assembly: Umbraco.Cms.Core.Composing.DisableComposer(typeof(UmbracoAppHost.WebsiteTheme.WebsiteThemePlugin))]
 [assembly: Umbraco.Cms.Core.Composing.DisableComposer(typeof(UmbracoAppHost.PeoplePicker.PeoplePickerPlugin))]
@@ -19,7 +23,7 @@ using UmbracoAppHost;
 [assembly: Umbraco.Cms.Core.Composing.DisableComposer(typeof(UmbracoAppHost.Authentication.AuthenticationPlugin))]
 #endif
 #if WITHOUT_PREVIEW_PLUGIN
-[assembly: Umbraco.Cms.Core.Composing.DisableComposer(typeof(UmbracoAppHost.Hosting.BlockPreviewsPlugin))]
+[assembly: Umbraco.Cms.Core.Composing.DisableComposer(typeof(UmbracoAppHost.BlockPreviews.BlockPreviewsPlugin))]
 #endif
 
 var builder = WebApplication.CreateBuilder(args);
@@ -46,6 +50,32 @@ try
 
     using var scope = app.Services.CreateScope();
     var types = scope.ServiceProvider.GetRequiredService<IContentTypeService>();
+    var actions = scope.ServiceProvider.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
+    var manifests = await scope.ServiceProvider.GetRequiredService<IPackageManifestService>().GetAllPackageManifestsAsync();
+    var controllers = actions.OfType<ControllerActionDescriptor>().Select(action => action.ControllerTypeInfo.AsType()).ToHashSet();
+    var directory = typeof(DirectoryAccounts.DirectoryAccountsController);
+    var hasDirectoryActions = controllers.Contains(directory);
+    var hasDirectoryManifest = manifests.SelectMany(manifest => manifest.Extensions).Any(extension =>
+        JsonSerializer.SerializeToElement(extension).TryGetProperty("alias", out var alias)
+        && alias.GetString() == "DirectoryAccounts.CollectionAction.User");
+    var hasDirectoryService = scope.ServiceProvider.GetService<DirectoryAccounts.DirectoryAccountService>() is not null;
+    var hasBreakGlass = scope.ServiceProvider.GetService<BreakGlass.ConfiguredAdminPassword>() is not null;
+#if WITHOUT_SELECTED_PLUGINS || WITHOUT_PREVIEW_PLUGIN
+    if (hasDirectoryActions || hasDirectoryManifest || hasDirectoryService || hasBreakGlass)
+        throw new InvalidOperationException("Disabled Authentication still contributes Directory Accounts or BreakGlass.");
+#else
+    if (!hasDirectoryActions || !hasDirectoryManifest || !hasDirectoryService || !hasBreakGlass)
+        throw new InvalidOperationException("Authentication is missing Directory Accounts or BreakGlass.");
+#endif
+#if WITHOUT_PAGES_AND_REPORTS
+    if (types.Get("webPage") is not null || types.Get("reportPage") is not null || types.Get("appReport") is not null
+        || scope.ServiceProvider.GetService<UmbracoAppHost.Reports.ReportAccessPolicy>() is not null
+        || scope.ServiceProvider.GetService<AurorisNet.AppBlocks.InteractiveReports.DataSources.PublishedReportCatalog>() is not null
+        || controllers.Any(type => type.Assembly == typeof(AurorisNet.AppBlocks.InteractiveReportsComposer).Assembly)
+        || manifests.Any(manifest => manifest.Id is "BackOfficeExperience" or "AppBlocks.InteractiveReports" or "AppHost.Pages"))
+        throw new InvalidOperationException("Disabled Pages or Reports still contributes schema, services, controllers or manifests.");
+    if (types.Get("appForm") is null) throw new InvalidOperationException("Missing the enabled AppBlocks forms.");
+#else
     _ = scope.ServiceProvider.GetRequiredService<UmbracoAppHost.Reports.ReportAccessPolicy>();
     var webPage = types.Get("webPage") ?? throw new InvalidOperationException("Missing webPage.");
     var signInAllowed = webPage.AllowedTemplates!.Any(template => template.Alias == "SiteSignIn");
@@ -76,9 +106,6 @@ try
     foreach (var alias in new[] { "appForm", "appReport", "paperReport", "webPage" })
         if (types.Get(alias) is null) throw new InvalidOperationException($"Missing installed content type {alias}.");
 
-    var actions = scope.ServiceProvider.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
-    var manifests = await scope.ServiceProvider.GetRequiredService<IPackageManifestService>().GetAllPackageManifestsAsync();
-    var controllers = actions.OfType<ControllerActionDescriptor>().Select(action => action.ControllerTypeInfo.AsType()).ToHashSet();
     var pickerAction = controllers.Contains(typeof(UmbracoAppHost.PeoplePicker.PeoplePickerController));
     var hasSsoActions = controllers.Contains(typeof(MemberLoginController));
     var hasSsoCatalog = scope.ServiceProvider.GetService<SsoProviderCatalog>() is not null;
@@ -174,7 +201,8 @@ try
         var manifest = await client.GetFromJsonAsync<JsonElement>($"/App_Plugins/{plugin}/umbraco-package.json", timeout.Token);
         if (manifest.GetProperty("extensions").GetArrayLength() == 0) throw new InvalidOperationException($"Empty {plugin} manifest.");
     }
-    Console.WriteLine("Installed the AppHost and AppBlocks content types and served all three AppBlocks plugin manifests.");
+#endif
+    Console.WriteLine("Verified the installed AppHost plugin selection.");
 }
 finally
 {

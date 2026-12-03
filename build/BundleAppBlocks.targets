@@ -11,9 +11,12 @@
     <MSBuild Projects="@(AppHostPluginProject)" Targets="Restore" Properties="ExcludeRestorePackageImports=true" Condition="'@(AppHostPluginProject)' != ''" />
     <MSBuild Projects="@(AppHostPluginProject)" Targets="Build" Properties="AppHostBundleBuild=true" Condition="'@(AppHostPluginProject)' != ''" />
     <ItemGroup>
+      <!-- Component versions may have changed since the previous pack into this host version's directory. -->
+      <_PreviousComponentSpec Include="$(_BundleDirectory)*.nuspec" />
       <_BundleComponent Include="@(BundledProject);@(AppHostPluginProject)" />
-      <_PublishedSibling Include="@(PackageVersion)" Condition="$([System.String]::Copy('%(PackageVersion.Identity)').StartsWith('AurorisNet.Umbraco.'))" />
+      <_PublishedSibling Include="@(PackageVersion)" Condition="$([System.String]::Copy('%(PackageVersion.Identity)').StartsWith('AurorisNet.'))" />
     </ItemGroup>
+    <Delete Files="@(_PreviousComponentSpec)" />
     <MSBuild Projects="$(MSBuildProjectFullPath);@(_BundleComponent)" Targets="_GetRestoreProjectStyle;GenerateNuspec"
              RemoveProperties="Version;PackageVersion"
              Properties="GenerateComponentSpec=true;AppHostBundleVersion=$(PackageVersion);NoBuild=true;ContinuePackingAfterGeneratingNuspec=false;NuspecOutputPath=$(_BundleDirectory)" />

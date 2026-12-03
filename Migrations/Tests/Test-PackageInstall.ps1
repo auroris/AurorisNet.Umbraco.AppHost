@@ -47,13 +47,14 @@ try {
 </configuration>
 "@ | Set-Content NuGet.Config
 
-    foreach ($name in 'Site', 'WithoutSelectedPlugins', 'WithoutPreviewPlugin', 'Helpers') {
+    foreach ($name in 'Site', 'WithoutSelectedPlugins', 'WithoutPreviewPlugin', 'WithoutPagesAndReports', 'Helpers') {
         $null = New-Item -ItemType Directory -Path $name
         $id = if ($name -ne 'Helpers') { 'AurorisNet.Umbraco.AppHost' } else { 'AurorisNet.Umbraco.AppHost.Testing' }
         $project = "$name/$name.csproj"
         $define = switch ($name) {
             'WithoutSelectedPlugins' { 'WITHOUT_SELECTED_PLUGINS' }
             'WithoutPreviewPlugin' { 'WITHOUT_PREVIEW_PLUGIN' }
+            'WithoutPagesAndReports' { 'WITHOUT_PAGES_AND_REPORTS' }
         }
         @"
 <Project Sdk="Microsoft.NET.Sdk.Web">
@@ -84,7 +85,7 @@ try {
         Push-Location -LiteralPath $output
         try { Invoke-DotNet "$name.dll" } finally { Pop-Location }
     }
-    Write-Host 'Verified the full package, both reduced plugin combinations and the testing package.'
+    Write-Host 'Verified the full package, the reduced plugin combinations and the testing package.'
 } finally {
     Pop-Location
     if ((Split-Path $scratch -Parent) -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath())) {
