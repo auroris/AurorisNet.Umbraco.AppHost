@@ -2,14 +2,35 @@
 @model PaperReportModel
 @{
     Layout = null;
+    var isFrench = string.Equals(Model.Culture.TwoLetterISOLanguageName, "fr", StringComparison.OrdinalIgnoreCase);
 }
 <!doctype html>
 <html lang="@Model.Culture.Name">
 <head>
     <meta charset="utf-8" />
     <title>@Model.Page.Name</title>
+    <style>
+        .paper-report-notice {
+            margin: 0 0 1rem;
+            padding: 0.65rem 0.9rem;
+            border: 1px solid #c7d2e0;
+            border-left: 4px solid #1d4ed8;
+            border-radius: 4px;
+            background: #f4f7fb;
+            color: #1f2937;
+            font: 0.9rem/1.45 system-ui, -apple-system, sans-serif;
+        }
+        @@media print {
+            .paper-report-notice { display: none !important; }
+        }
+    </style>
 </head>
 <body class="paper-report">
+    <aside class="paper-report-notice" role="note">
+        @(isFrench
+            ? "Aperçu imprimable — utilisez la commande Imprimer de votre navigateur (Ctrl+P) pour imprimer ou enregistrer en PDF."
+            : "Printable view — use your browser’s Print command (Ctrl+P) to print or save as PDF.")
+    </aside>
     <h1>@Model.Page.Name</h1>
     <table>
         <thead>

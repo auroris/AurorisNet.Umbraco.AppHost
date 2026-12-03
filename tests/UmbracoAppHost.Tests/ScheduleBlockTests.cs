@@ -4,7 +4,7 @@ using AurorisNet.AppBlocks.Blocks;
 
 namespace UmbracoAppHost.Tests;
 
-/// <summary>The Schedule block in the host's saved export. AppBlocks tests the block itself; <see cref="ScheduleHttpTests"/> renders the sample.</summary>
+/// <summary>The Schedule block in the host's saved export. AppBlocks tests the block itself.</summary>
 public sealed class ScheduleBlockTests
 {
     [Fact]

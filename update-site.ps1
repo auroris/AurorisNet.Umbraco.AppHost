@@ -6,7 +6,8 @@ param(
     [string] $Build,
     [string] $Project,
     [string] $Assembly,
-    [string[]] $MsBuildProperties = @()
+    [string[]] $MsBuildProperties = @(),
+    [ValidateRange(0, 100)] [int] $KeepBackups = 5
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'deployment/SiteTools.ps1')
@@ -50,9 +51,11 @@ if ($WhatIfPreference) {
 if (!$PSCmdlet.ShouldProcess($siteRoot, 'Install the new application files')) { return }
 
 $lockPath = Get-SafePath $siteRoot '.apphost/run.lock'
+$ownerPath = Get-SafePath $siteRoot '.apphost/run.owner.json'
 try { $running = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
 catch { throw 'Stop the site before updating it.' }
 try {
+    try { Write-JsonFile $ownerPath ([ordered]@{ pid = $PID; process = 'update-site.ps1'; machine = [Environment]::MachineName; startedUtc = [DateTimeOffset]::UtcNow.ToString('O') }) } catch { }
     Resolve-PendingUpdate $siteRoot
     $state = Get-InstalledState $siteRoot
     $app = Get-SafePath $siteRoot app
@@ -119,5 +122,30 @@ try {
     }
     Write-Host "Installed build $($incoming.id). The previous application is in $backup"
     Write-UncommittedWarning $incoming
+    foreach ($helper in @('setup-iis.ps1', 'site-status.ps1', 'default.htm', 'README-INSTALL.txt')) {
+        $helperSource = Join-Path $PSScriptRoot ('deployment/' + $helper)
+        if (Test-Path -LiteralPath $helperSource -PathType Leaf) { Copy-Item -LiteralPath $helperSource -Destination $siteRoot -Force }
+    }
+    if ($KeepBackups -gt 0) {
+        $backupsRoot = Get-SafePath $siteRoot '.apphost/backups'
+        if ([IO.Directory]::Exists($backupsRoot)) {
+            $oldBackups = @(Get-ChildItem -LiteralPath $backupsRoot -Directory | Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip $KeepBackups)
+            foreach ($old in $oldBackups) {
+                if ($old.FullName -eq $backup) { continue }
+                try { Remove-Item -LiteralPath $old.FullName -Recurse -Force }
+                catch { Write-Warning "Could not remove old backup $($old.FullName): $($_.Exception.Message)" }
+            }
+        }
+    }
+    $dbBackupsDir = Get-SafePath $siteRoot '.apphost/database-backups'
+    if ([IO.Directory]::Exists($dbBackupsDir)) {
+        $dbBackups = @(Get-ChildItem -LiteralPath $dbBackupsDir -File -Filter '*.sqlite.db' -ErrorAction SilentlyContinue)
+        if ($dbBackups.Count -gt 0) {
+            Write-Warning "$($dbBackups.Count) unencrypted pre-upgrade SQLite backup(s) exist in $dbBackupsDir. Delete or archive them under your backup policy once verified."
+        }
+    }
     Write-Host 'Start the site to inspect the working uSync export and run any required reinstall. Keep the previous application and matching file and database backups until the site opens.'
-} finally { $running.Dispose() }
+} finally {
+    try { if ([IO.File]::Exists($ownerPath)) { [IO.File]::Delete($ownerPath) } } catch { }
+    $running.Dispose()
+}

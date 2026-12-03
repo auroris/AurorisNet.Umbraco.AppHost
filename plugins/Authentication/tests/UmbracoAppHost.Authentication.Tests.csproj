@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
@@ -12,6 +12,9 @@
     <ProjectReference Include="../src/AppHost.Authentication.csproj" />
     <ProjectReference Include="../../../tests/UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj" />
     <PackageReference Include="xunit.v3" />
+    <Compile Include="../../../tests/Shared/OwnInstallAttribute.cs" />
     <Using Include="Xunit" />
+    <Using Include="UmbracoAppHost.Testing" />
+    <Using Include="AurorisNet.AppBlocks.Testing" />
   </ItemGroup>
 </Project>

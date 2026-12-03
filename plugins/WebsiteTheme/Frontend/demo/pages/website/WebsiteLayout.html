@@ -1,0 +1,45 @@
+
+<!doctype html>
+<html dir="ltr" lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#252f7c" />
+    <meta name="dcterms.creator" content="Local Development" />
+    <meta name="dcterms.modified" content="2026-10-31T09:00:00" />
+    <title>Welcome to the demo</title>
+    <link rel="stylesheet" href="../../../dist/css/site.css" />
+</head>
+<body class="site">
+    <a class="site-skip" href="#content">Skip to main content</a>
+    <header class="site-header" id="site-header">
+        <div class="site-container site-header__inner">
+            <a class="site-brand" href="#">Demo site</a>
+            <button type="button" class="site-nav-toggle" aria-expanded="false" aria-controls="site-nav">
+                <span class="site-nav-toggle__bars" aria-hidden="true"></span>
+                <span>Menu</span>
+            </button>
+            <nav class="site-nav" id="site-nav" aria-label="Site navigation">
+                <ul class="site-menu"><li><a href="#" aria-current="page">Home</a></li><li><a href="#">About</a></li><li class="has-submenu"><a>Examples</a><button type="button" class="site-submenu-toggle" aria-expanded="false"><span class="visually-hidden">Examples</span></button><ul><li><a href="#">Layouts</a></li><li><a href="#">Content blocks</a></li></ul></li></ul>
+            </nav>
+        </div>
+    </header>
+    <section class="site-hero"><div class="site-container"><p class="site-hero__kicker">Demo site</p><h1 class="site-hero__title">Welcome to the demo</h1></div></section>
+    <main id="content" class="site-main" tabindex="-1">
+        <div class="site-container site-content">
+            <article class="site-article">
+                <div class="ah-rich-text"><p>A short introduction to the site, shown beneath the hero.</p></div>
+            </article>
+
+        </div>
+    </main>
+    <footer class="site-footer">
+        <div class="site-container site-footer__inner">
+            <span class="site-footer__name">Demo site</span>
+            <span>Date modified: 2026-10-31</span>
+            <a href="http://localhost:5080/umbraco/">Edit this page</a>
+        </div>
+    </footer>
+    <script src="../../../dist/scripts/site.js"></script>
+</body>
+</html>

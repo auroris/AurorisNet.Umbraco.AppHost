@@ -74,16 +74,17 @@
     <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Blocks/AppBlocks.Blocks.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Forms/AppBlocks.Forms.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Api/AppBlocks.Api.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/plugins/Schedules/src/AppBlocks.Schedules.csproj" />
+    <AppBlocksPackProject Include="$(AppBlocksRoot)/plugins/Schedules/src/AppBlocks.Schedules.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/plugins/Attachments/src/AppBlocks.Attachments.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/plugins/AntiSpam/src/AppBlocks.AntiSpam.csproj" />
+    <AppBlocksPackProject Include="$(AppBlocksRoot)/plugins/AntiSpam/src/AppBlocks.AntiSpam.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/plugins/AccountPickers/src/AppBlocks.AccountPickers.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/plugins/Code/src/AppBlocks.Code.csproj" />
+    <AppBlocksPackProject Include="$(AppBlocksRoot)/plugins/Code/src/AppBlocks.Code.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/plugins/InteractiveReports/src/AppBlocks.InteractiveReports.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/plugins/Documents/src/AppBlocks.Documents.csproj" />
     <ProjectReference Include="$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj" />
     <ProjectReference Include="$(AppBlocksRoot)/plugins/Documents/src/AppBlocks.Documents.csproj" />
     <ProjectReference Include="$(AppBlocksRoot)/plugins/Attachments/src/AppBlocks.Attachments.csproj" />
+    <BundledProject Include="@(AppBlocksPackProject)" />
     <AppHostPluginProject Include="../../plugins/*/src/AppHost.*.csproj" />
   </ItemGroup>
 
@@ -148,6 +149,12 @@
            Text="Microsoft.Data.Sqlite is $(_AppHostSqliteVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksSqliteVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
     <Error Condition="'$(_AppBlocksEmbeddedVersions)' != '$(_AppHostEmbeddedVersion)'"
            Text="Microsoft.Extensions.FileProviders.Embedded is $(_AppHostEmbeddedVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksEmbeddedVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
+  </Target>
+
+  <!-- These plugins ship in the package even when the referencing site does not select them. -->
+  <Target Name="BuildAppBlocksPackProjects" BeforeTargets="PrepareBundledAppHostPackage" Condition="'$(GenerateComponentSpec)' != 'true'">
+    <MSBuild Projects="@(AppBlocksPackProject)" Targets="Restore" Properties="ExcludeRestorePackageImports=true" />
+    <MSBuild Projects="@(AppBlocksPackProject)" Targets="Build" />
   </Target>
 
   <Import Project="../../build/BundleAppBlocks.targets" />

@@ -16,6 +16,7 @@ internal sealed class ManagedSiteDefaults : ConfigurationProvider, IConfiguratio
             return;
         }
         using var json = (ConfigurationRoot)new ConfigurationBuilder().AddJsonStream(stream).Build();
-        foreach (var setting in json.AsEnumerable()) Set(setting.Key, setting.Value);
+        foreach (var setting in json.AsEnumerable())
+            if (setting.Value is not null) Set(setting.Key, setting.Value);
     }
 }

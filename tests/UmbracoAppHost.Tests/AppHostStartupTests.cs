@@ -59,6 +59,7 @@ public sealed class AppHostStartupTests
                     Assert.True(response.Headers.CacheControl?.NoStore);
                     var page = await response.Content.ReadAsStringAsync(timeout.Token);
                     Assert.Contains(remedy, page);
+                    Assert.Contains("Reference:", page);
                     Assert.DoesNotContain(root, page);
                     Assert.DoesNotContain("private-diagnostic-detail", page);
                     if (fault != "cms-database") Assert.DoesNotContain("Umbraco could not open its CMS database", page);
@@ -72,6 +73,9 @@ public sealed class AppHostStartupTests
                 if (fault == "host-check")
                 {
                     Assert.True(File.Exists(Path.Combine(root, "check-ran")));
+                    var localReport = Path.Combine(state, "last-startup-failure.txt");
+                    Assert.True(File.Exists(localReport));
+                    Assert.Contains(root, File.ReadAllText(localReport));
                     using var released = File.Open(Path.Combine(state, "run.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
                 }
             }

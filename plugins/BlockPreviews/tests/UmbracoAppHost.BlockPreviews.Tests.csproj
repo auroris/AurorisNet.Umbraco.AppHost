@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../src/AppHost.BlockPreviews.csproj" />
+    <ProjectReference Include="../../../tests/UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj" />
+    <PackageReference Include="xunit.v3" />
+    <EmbeddedResource Include="Schema/ContentTypes/*.config" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
+    <Using Include="Xunit" />
+    <Using Include="UmbracoAppHost.Testing" />
+    <Using Include="AurorisNet.AppBlocks.Testing" />
+  </ItemGroup>
+</Project>

@@ -157,12 +157,9 @@ public static class UmbracoAppHostExtensions
     }
 
     /// <summary>
-    /// Boots Umbraco and builds the pipeline: the virtual path base, the workarounds in
-    /// <c>Overrides/</c>, the backoffice and website middleware with report authentication, and the
-    /// report endpoints under <c>/api/reports</c> and <c>/api/download</c>, and the form, paper report and
-    /// attachment endpoints. Call it after
-    /// <c>Build()</c> and before <c>RunAsync()</c>. The two callbacks add a site's own middleware
-    /// and endpoints inside Umbraco's pipeline.
+    /// Runs startup checks, prepares a managed installation and boots Umbraco. Registers the backoffice
+    /// and website middleware and endpoints, followed by contributions from enabled plugins and the site's
+    /// callbacks. Call after <c>Build()</c> and before <c>RunAsync()</c>.
     /// </summary>
     public static async Task<WebApplication> UseUmbracoAppHostAsync(
         this WebApplication app,
@@ -170,9 +167,6 @@ public static class UmbracoAppHostExtensions
         Action<IUmbracoEndpointBuilderContext>? configureEndpoints = null)
     {
         var instance = app.Services.GetService<AppHostInstance>();
-        if (instance is not null)
-            app.Logger.LogInformation("Site data: {DataRoot}. Initial administrator credentials: {SettingsPath}",
-                instance.Root, instance.SettingsPath);
         var report = app.Services.GetService<AppHostStartupReport>() ?? new AppHostStartupReport();
         SiteHosting.Check(app, report);
         await using (var scope = app.Services.CreateAsyncScope())
@@ -214,8 +208,30 @@ public static class UmbracoAppHostExtensions
             {
                 throw new StartupFailure(new(error.Description, error.Remedy), error.Message, error.InnerException ?? error);
             }
+            var upgrade = app.Services.GetService<ReinstallUpgrade>();
+            var mode = upgrade is null ? "Normal start"
+                : upgrade.Closed ? "Upgrade by reinstall"
+                : upgrade.InstalledUmbraco ? "Fresh install"
+                : "Normal start";
+            if (mode == "Fresh install")
+            {
+                var adminEmail = app.Configuration["Umbraco:CMS:Unattended:UnattendedUserEmail"];
+                app.Logger.LogInformation("AppHost starting ({Mode}). Site data: {DataRoot}. Initial administrator: {AdminEmail} (password in {SettingsPath}).",
+                    mode, instance.Root, adminEmail, instance.SettingsPath);
+            }
+            else
+            {
+                app.Logger.LogInformation("AppHost starting ({Mode}). Site data: {DataRoot}. Settings: {SettingsPath}",
+                    mode, instance.Root, instance.SettingsPath);
+            }
         }
         await app.BootUmbracoAsync();
+        if (instance is not null)
+        {
+            try { File.Delete(Path.Combine(instance.Root, ".apphost", "last-startup-failure.txt")); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
 
         if (app.Configuration.GetValue<bool>("UmbracoAppHost:RedirectToHttps"))
             app.UseHttpsRedirection();

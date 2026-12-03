@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>IIS Physical Path Setup Required / Configuration IIS requise</title>
+  <style>
+    body { font: 1rem/1.55 system-ui, -apple-system, sans-serif; max-width: 44rem; margin: 8vh auto; padding: 0 1.5rem; color: #202631; }
+    h1 { font-size: 1.75rem; margin-bottom: 0.5rem; }
+    code { background: #eef2f7; padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.95em; }
+    .fr { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #d7dde6; }
+  </style>
+</head>
+<body>
+  <main>
+    <section lang="en">
+      <h1>Point IIS at the <code>app</code> subfolder</h1>
+      <p>IIS is currently serving the top-level site folder instead of the application folder.</p>
+      <ol>
+        <li>Open <strong>IIS Manager</strong> and select this site or application.</li>
+        <li>Open <strong>Basic Settings</strong> and change <strong>Physical path</strong> to end with <code>\app</code>.</li>
+        <li>Or run <code>powershell -ExecutionPolicy Bypass -File .\setup-iis.ps1</code> from an elevated prompt inside this folder.</li>
+      </ol>
+    </section>
+    <section class="fr" lang="fr">
+      <h1>Pointez IIS vers le sous-dossier <code>app</code></h1>
+      <p>IIS sert actuellement le dossier racine du site au lieu du dossier de l’application.</p>
+      <ol>
+        <li>Ouvrez le <strong>Gestionnaire des services Internet (IIS)</strong> et sélectionnez ce site ou cette application.</li>
+        <li>Ouvrez <strong>Paramètres de base</strong> et modifiez le <strong>Chemin d’accès physique</strong> pour qu’il se termine par <code>\app</code>.</li>
+        <li>Ou exécutez <code>powershell -ExecutionPolicy Bypass -File .\setup-iis.ps1</code> en tant qu’administrateur dans ce dossier.</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

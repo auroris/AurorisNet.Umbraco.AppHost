@@ -42,12 +42,15 @@ try {
         sources = @(Get-BuildSources $published.Manifest)
         appFiles = $published.Manifest.appFiles
     })
-    Copy-Item (Join-Path $PSScriptRoot 'deployment/start-site.ps1') $stage
+    foreach ($helper in @('start-site.ps1', 'setup-iis.ps1', 'site-status.ps1', 'default.htm', 'README-INSTALL.txt')) {
+        $helperSource = Join-Path $PSScriptRoot ('deployment/' + $helper)
+        if (Test-Path -LiteralPath $helperSource -PathType Leaf) { Copy-Item -LiteralPath $helperSource -Destination $stage }
+    }
     [IO.Directory]::Move($stage, $siteRoot)
 } finally {
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 }
 Write-UncommittedWarning $published.Manifest
 Write-Host "Created $siteRoot from build $($published.Manifest.id)."
-Write-Host "Start it with: pwsh '$siteRoot/start-site.ps1'. The first start installs Umbraco and imports the uSync folder."
+Write-Host "Start locally with: pwsh '$siteRoot/start-site.ps1', or configure IIS with: powershell -ExecutionPolicy Bypass -File '$siteRoot/setup-iis.ps1'."
 Write-Host "Administrator credentials: $siteRoot/instance.json"

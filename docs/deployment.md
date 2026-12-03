@@ -96,7 +96,10 @@ export into the working folder before startup.
 | `media/` | Uploaded media. |
 | `uSync/` | The site's uSync folder: the saved export at creation, then the site's own exports and refreshed definitions. |
 | `start-site.ps1` | Starts the site with Kestrel. IIS does not use it. |
-| `.apphost/` | The installed build's file list, the run lock and update backups. |
+| `setup-iis.ps1` | Windows PowerShell 5.1 script to verify prerequisites, configure IIS (app pool, physical path, Windows SSO and `/umbraco` auth), apply NTFS permissions, and set `UmbracoApplicationUrl`. |
+| `site-status.ps1` | Read-only Windows PowerShell 5.1 diagnostic script showing lock state, version/commits, stale DLLs, backups, startup failures, and active recovery flags. |
+| `default.htm` & `README-INSTALL.txt` | Root quick-start guide and a safeguard page if IIS is accidentally pointed at the site folder instead of `app/`. |
+| `.apphost/` | The installed build's file list, the run lock (`run.lock` / `run.owner.json`), local startup failure report (`last-startup-failure.txt`), and update backups. |
 
 SQLite paths are resolved from the site folder at run time, so a stopped site can be moved as a
 whole. Put connection strings for other databases, identity server settings and secrets in
@@ -135,28 +138,15 @@ headers from the trusted proxy so AppHost sees the original request scheme.
 ## Host a site in IIS
 
 1. Install the .NET 10 Hosting Bundle on the server.
-2. Create the IIS site or application with `app/` as its physical path. The application finds
-   its data through `InstanceRoot`, which already names the site folder.
-3. To sign people in with their Windows accounts through the embedded identity server, enable
-   **Anonymous Authentication** and **Windows Authentication** on the application. Then run the
-   single sign-on package's helper from an elevated PowerShell on the server, with the IIS
-   site's name and the application's path (`/` for a site's root application):
+2. From an elevated Windows PowerShell 5.1 prompt inside the site folder, run the bundled setup script (use `-CheckOnly` to verify prerequisites first, or `-WhatIf` to preview changes):
 
    ```powershell
-   .\tools\configure-iis-authentication.ps1 -Site 'Default Web Site' -ApplicationPath '/portal'
+   powershell -ExecutionPolicy Bypass -File .\setup-iis.ps1 -IisSite 'Default Web Site' -ApplicationPath '/portal' -PublicUrl 'https://intranet.example.org/portal/'
    ```
 
-   The helper is in the `tools` folder of the
-   [`AurorisNet.Umbraco.IdentityServer.SSO`](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.SSO)
-   repository. It keeps Windows authentication for sign-in and turns IIS's Windows challenge off
-   under the application's `umbraco` path, where Umbraco authenticates. It supports `-WhatIf`.
-   The settings are stored in IIS configuration and stay through application updates. The
-   package's [IIS reference](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.SSO/blob/main/docs/EMBEDDED-SERVER.md#iis-windows-authentication)
-   explains each change.
-4. Set `Umbraco:CMS:WebRouting:UmbracoApplicationUrl` in the site's `instance.json` to its
-   full public address, for example `https://intranet.example.org/portal/`. On startup AppHost
-   uses its path for Umbraco routing, assets and sign-in callbacks. An existing explicit
-   `Umbraco:CMS:Hosting:ApplicationVirtualPath` takes precedence. IIS supplies the listener binding.
+   This unblocks extracted files, creates/configures the application pool (`No Managed Code`, `Load User Profile = True`, `Overlapped Recycling = False`), points the IIS application at `app/`, grants least-privilege NTFS permissions to `IIS AppPool\<PoolName>`, enables Anonymous and Windows Authentication while turning off IIS Windows challenges under `/umbraco` (retaining the `aspNetCore` handler), and sets `Umbraco:CMS:WebRouting:UmbracoApplicationUrl` in `instance.json`. Pass `-SkipWindowsAuth` if the site does not use Windows SSO.
+
+   To configure IIS manually instead: create the IIS site or application with `app/` as its physical path, set the application pool to `No Managed Code` with `Load User Profile = True` and `Overlapped Recycling = False`, enable **Anonymous Authentication** and **Windows Authentication**, turn IIS Windows challenges off under `<app>/umbraco` (keeping the `aspNetCore` handler), and set `Umbraco:CMS:WebRouting:UmbracoApplicationUrl` in `instance.json` to the full public address including any sub-path. If IIS is accidentally pointed at the site root instead of `app/`, `default.htm` displays a reminder to change the physical path to `app/`.
 
 ### If the browser shows “Site startup stopped”
 

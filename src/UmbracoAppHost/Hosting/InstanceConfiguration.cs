@@ -13,11 +13,19 @@ public sealed class AppHostInstance(string root, string settingsPath, FileStream
     public string Root { get; } = root;
     public string SettingsPath { get; } = settingsPath;
     internal string? ManagedSqliteFile { get; set; }
-    public void Dispose() => lease.Dispose();
+    public void Dispose()
+    {
+        try { File.Delete(Path.Combine(Root, ".apphost", "run.owner.json")); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        lease.Dispose();
+    }
 }
 
 internal static class InstanceConfiguration
 {
+    private const int DefaultLockTimeoutSeconds = 3;
+
     public static AppHostInstance Apply(WebApplicationBuilder builder, AppHostStartupReport? report = null,
         Action<WebApplicationBuilder, AppHostStartupReport>? checkNewInstallation = null)
     {
@@ -26,14 +34,14 @@ internal static class InstanceConfiguration
         defaults.Add(typeof(InstanceConfiguration).Assembly, "UmbracoAppHost.Hosting.defaults.json", required: true);
         builder.Configuration.Sources.Insert(0, defaults);
 
-        var root = Path.GetFullPath(builder.Configuration["InstanceRoot"] ?? Path.Combine("App_Data", "UmbracoAppHost"),
-            builder.Environment.ContentRootPath);
+        var root = ResolveInstanceRoot(builder.Configuration["InstanceRoot"], builder.Environment.ContentRootPath);
         var state = Path.Combine(root, ".apphost");
         var settingsPath = Path.Combine(root, "instance.json");
         // new-site.ps1 ships empty data and media directories. App_Data is created on the worker's first run.
         var newInstallation = checkNewInstallation is not null && IsMissing(Path.Combine(root, "data", "App_Data"));
+        var lockTimeoutSeconds = Math.Clamp(builder.Configuration.GetValue("UmbracoAppHost:InstanceLockTimeoutSeconds", DefaultLockTimeoutSeconds), 0, 60);
         FileStream lease;
-        try { lease = AcquireLease(state); }
+        try { lease = AcquireLease(state, TimeSpan.FromSeconds(lockTimeoutSeconds)); }
         catch (StartupFailure failure) when (newInstallation)
         {
             // A freshly unpacked site may have fully readable configuration and no write access.
@@ -135,6 +143,19 @@ internal static class InstanceConfiguration
         }
     }
 
+    internal static string ResolveInstanceRoot(string? configured, string contentRoot)
+    {
+        if (!string.IsNullOrWhiteSpace(configured))
+            return Path.GetFullPath(configured, contentRoot);
+        var normalized = Path.GetFullPath(contentRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        // Protect manual ZIP/copy-over-app upgrades where appsettings.json lost its explicit InstanceRoot.
+        if (string.Equals(Path.GetFileName(normalized), "app", StringComparison.OrdinalIgnoreCase)
+            && Path.GetDirectoryName(normalized) is { Length: > 0 } parent
+            && (!IsMissing(Path.Combine(parent, "instance.json")) || !IsMissing(Path.Combine(parent, ".apphost", "instance.json"))))
+            return parent;
+        return Path.GetFullPath(Path.Combine("App_Data", "UmbracoAppHost"), contentRoot);
+    }
+
     // File.Exists also returns false for access denied. An unreadable instance may have valid settings.
     private static bool IsMissing(string path)
     {
@@ -144,24 +165,77 @@ internal static class InstanceConfiguration
         catch (UnauthorizedAccessException) { return false; }
     }
 
-    private static FileStream AcquireLease(string state)
+    internal static FileStream AcquireLease(string state, TimeSpan timeout)
+    {
+        var lockPath = Path.Combine(state, "run.lock");
+        var deadline = DateTime.UtcNow + timeout;
+        while (true)
+        {
+            try
+            {
+                Directory.CreateDirectory(state);
+                var stream = File.Open(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                WriteLeaseOwner(state);
+                return stream;
+            }
+            catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33
+                || (!OperatingSystem.IsWindows() && (error.HResult & 0xffff) is 11 or 35))
+            {
+                if (DateTime.UtcNow < deadline)
+                {
+                    Thread.Sleep(150);
+                    continue;
+                }
+                var holder = DescribeLeaseOwner(state);
+                var problem = new AppHostStartupProblem("Another process holds the site’s instance lock.",
+                    "Let the running site, reset or update finish before starting this instance again. In IIS, disable Overlapped Recycling on the application pool so recycles wait for the previous worker to release the lock.");
+                var detail = string.IsNullOrEmpty(holder)
+                    ? $"{problem.Description} Instance state: '{state}'."
+                    : $"{problem.Description} {holder} Instance state: '{state}'.";
+                throw new StartupFailure(problem, detail, error);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                throw StartupFailure.Storage("the instance state folder (.apphost)", state, error);
+            }
+        }
+    }
+
+    private static void WriteLeaseOwner(string state)
     {
         try
         {
-            Directory.CreateDirectory(state);
-            return File.Open(Path.Combine(state, "run.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            using var current = System.Diagnostics.Process.GetCurrentProcess();
+            var owner = JsonSerializer.Serialize(new
+            {
+                pid = current.Id,
+                process = current.ProcessName,
+                machine = Environment.MachineName,
+                startedUtc = DateTimeOffset.UtcNow.ToString("O"),
+            });
+            File.WriteAllText(Path.Combine(state, "run.owner.json"), owner);
         }
-        catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33
-            || (!OperatingSystem.IsWindows() && (error.HResult & 0xffff) is 11 or 35))
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    internal static string? DescribeLeaseOwner(string state)
+    {
+        try
         {
-            var problem = new AppHostStartupProblem("Another process holds the site’s instance lock.",
-                "Let the running site, reset or update finish before starting this instance again.");
-            throw new StartupFailure(problem, $"{problem.Description} Instance state: '{state}'.", error);
+            var path = Path.Combine(state, "run.owner.json");
+            if (!File.Exists(path)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            var root = doc.RootElement;
+            var process = root.TryGetProperty("process", out var p) ? p.GetString() : null;
+            var pid = root.TryGetProperty("pid", out var id) ? id.ToString() : null;
+            var started = root.TryGetProperty("startedUtc", out var s) ? s.GetString() : null;
+            if (string.IsNullOrWhiteSpace(process) && string.IsNullOrWhiteSpace(pid)) return null;
+            return $"Last recorded lock owner: {process ?? "unknown"} (PID {pid ?? "?"}){(started is not null ? $" since {started}" : "")}.";
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            throw StartupFailure.Storage("the instance state folder (.apphost)", state, error);
-        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+        catch (JsonException) { return null; }
     }
 
     internal static void CheckWritableDirectory(string path, string area, AppHostStartupReport report)
@@ -196,8 +270,10 @@ internal static class InstanceConfiguration
         }
         catch (InvalidDataException error)
         {
+            var line = FindJsonLine(error);
+            var location = line is > 0 ? $" near line {line}" : "";
             throw new StartupFailure(new("The instance settings could not be loaded.",
-                "Check instance.json for invalid JSON or duplicate settings, then restart the site."), settingsPath, error);
+                $"Check instance.json{location} for invalid JSON (for example, an unescaped backslash in a connection string) or duplicate settings, then restart the site."), settingsPath, error);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -232,5 +308,12 @@ internal static class InstanceConfiguration
             File.Move(tempSettings, settingsPath);
         }
         finally { File.Delete(tempSettings); }
+    }
+
+    internal static long? FindJsonLine(Exception? error)
+    {
+        for (var current = error; current is not null; current = current.InnerException)
+            if (current is JsonException json && json.LineNumber is { } line) return line + 1;
+        return null;
     }
 }

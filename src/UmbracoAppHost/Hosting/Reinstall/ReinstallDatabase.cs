@@ -115,6 +115,33 @@ internal sealed class ReinstallDatabase(IOptionsMonitor<ConnectionStrings> setti
             row.IsDBNull(3) ? null : JsonSerializer.Deserialize<ReinstallReport>(row.GetString(3)));
     }
 
+    internal static void CheckBackupDiskSpace(DbConnection db, string backupPath)
+    {
+        if (db is not SqliteConnection sqlite) return;
+        var source = sqlite.DataSource;
+        if (string.IsNullOrWhiteSpace(source) || !File.Exists(source)) return;
+        var size = new FileInfo(source).Length;
+        if (File.Exists(source + "-wal")) size += new FileInfo(source + "-wal").Length;
+        var required = Math.Max(size * 3, 20L * 1024 * 1024);
+        var root = Path.GetPathRoot(Path.GetFullPath(backupPath));
+        if (string.IsNullOrWhiteSpace(root)) return;
+        try
+        {
+            var available = new DriveInfo(root).AvailableFreeSpace;
+            if (available < required)
+            {
+                var needMb = Math.Ceiling(required / (1024d * 1024d));
+                var freeMb = Math.Floor(available / (1024d * 1024d));
+                const string description = "Not enough free disk space to back up the database before upgrading.";
+                var remedy = $"Free at least {needMb:0} MB on the instance drive (currently {freeMb:0} MB available), for example by removing old verified backups from .apphost/backups or .apphost/database-backups, then restart the site.";
+                throw new ReinstallFailure(description, remedy, $"{description} Required: {needMb:0} MB, available: {freeMb:0} MB.");
+            }
+        }
+        catch (ReinstallFailure) { throw; }
+        catch (IOException) { }
+        catch (ArgumentException) { }
+    }
+
     internal static void Backup(DbConnection db, string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

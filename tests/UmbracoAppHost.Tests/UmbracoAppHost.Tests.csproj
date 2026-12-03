@@ -7,7 +7,6 @@
     <IsTestProject>true</IsTestProject>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
     <IsPackable>false</IsPackable>
-    <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(AppBlocksRoot)/plugins/Schedules/src/AppBlocks.Schedules.csproj" />
@@ -16,7 +15,6 @@
     <ProjectReference Include="../../plugins/PeoplePicker/testing/AppHost.PeoplePicker.Testing.csproj" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
-    <EmbeddedResource Include="Schema\ContentTypes\testpreviewtwocolumnlayoutblock.config" />
     <ProjectReference Include="../../src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj" />
     <ProjectReference Include="../UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj" />
     <Using Include="Xunit" />

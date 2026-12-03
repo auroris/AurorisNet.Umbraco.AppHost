@@ -2,6 +2,7 @@
   <Folder Name="/plugins/">
     <Project Path="plugins/Authentication/tests/UmbracoAppHost.Authentication.Tests.csproj" />
     <Project Path="plugins/Authentication/src/AppHost.Authentication.csproj" />
+    <Project Path="plugins/BlockPreviews/tests/UmbracoAppHost.BlockPreviews.Tests.csproj" />
     <Project Path="plugins/BlockPreviews/src/AppHost.BlockPreviews.csproj" />
     <Project Path="plugins/Pages/tests/UmbracoAppHost.Pages.Tests.csproj" />
     <Project Path="plugins/Pages/src/AppHost.Pages.csproj" />

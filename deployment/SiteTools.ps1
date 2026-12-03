@@ -127,10 +127,12 @@ function Resolve-Build([string] $ScriptRoot, [string] $Build, [string] $Project,
 function Initialize-ViewImports([string] $RepositoryRoot, [string] $ProjectRoot) {
     # Razor's editor needs a physical imports file before the host runs. Keep any host customizations.
     $target = Get-SafePath $ProjectRoot 'Views/_ViewImports.cshtml'
-    if (Test-Path -LiteralPath $target) { return }
+    $exists = Test-Path -LiteralPath $target
+    # SharedViews upgrades the exact generated pre-plugin imports. Hash the same normalized Razor text.
+    if ($exists -and (Get-TextHash $target) -ne '296d4fa636267ed1a13cc2b51cdb947d851a9a02c903dc3e7c1f0c25ce193e0b') { return }
     $source = Join-Path $RepositoryRoot 'src/UmbracoAppHost/Hosting/_ViewImports.cshtml'
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
-    [IO.File]::Copy($source, $target, $false)
+    [IO.File]::Copy($source, $target, $exists)
 }
 
 function Find-Git {
@@ -227,15 +229,16 @@ function Publish-Reference([string] $RepositoryRoot, [string] $Project, [string]
     # Every start rewrites the views the library ships when the content root's copies differ, and an update refuses
     # a shipped file that changed, so the build carries the library's views whatever the project folder held.
     $published = Join-Path $root app
-    $views = @(Get-Item -LiteralPath (Join-Path $RepositoryRoot 'src/UmbracoAppHost/Hosting/_ViewImports.cshtml'))
+    Initialize-ViewImports $RepositoryRoot $published
+    $views = @()
     foreach ($plugin in Get-ChildItem (Join-Path $RepositoryRoot 'plugins') -Directory) {
         if (!(Test-Path -LiteralPath (Join-Path $published "UmbracoAppHost.$($plugin.Name).dll"))) { continue }
         $views += @(Get-ChildItem -LiteralPath (Join-Path $plugin.FullName 'src/Views') -File -Filter '*.cshtml' -ErrorAction SilentlyContinue)
     }
     foreach ($view in $views) {
         $target = Get-SafePath (Join-Path $root app) "Views/$($view.Name)"
-        # As at startup, a host may add its own usings to the imports.
-        if ((Test-Path -LiteralPath $target) -and ($view.Name -eq '_ViewImports.cshtml' -or (Get-TextHash $target) -eq (Get-TextHash $view.FullName))) { continue }
+        if ($view.Name -eq '_ViewImports.cshtml') { continue }
+        if ((Test-Path -LiteralPath $target) -and (Get-TextHash $target) -eq (Get-TextHash $view.FullName)) { continue }
         [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
         Copy-Item -LiteralPath $view.FullName -Destination $target -Force
     }

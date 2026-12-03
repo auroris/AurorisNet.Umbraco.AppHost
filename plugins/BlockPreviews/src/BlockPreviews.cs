@@ -16,7 +16,7 @@ using Umbraco.Community.BlockPreview;
 using Umbraco.Community.BlockPreview.Controllers;
 using UmbracoAppHost.Themes;
 
-namespace UmbracoAppHost.Hosting;
+namespace UmbracoAppHost.BlockPreviews;
 
 /// <summary>Razor previews for conventional blocks, alongside AppBlocks' own authoring views.</summary>
 internal static class BlockPreviews
@@ -30,7 +30,7 @@ internal static class BlockPreviews
                 // ordinary elements with Razor previews; only their registered AppBlocks take this path.
                 // DI-created plugins are merged after boot (and on settings requests) to avoid cycles
                 // while Umbraco constructs PropertyValueConverterCollection during unattended install.
-                var aliases = schemas.Where(schema => schema.Assembly == typeof(BlockDefinitionKeys).Assembly)
+                var aliases = schemas.Where(schema => schema.Assembly == typeof(AurorisNet.AppBlocks.AppBlocksExtensions).Assembly)
                     .DistinctBy(schema => schema.Assembly)
                     .SelectMany(schema => schema.Definitions("ContentTypes"))
                     .Where(definition => (bool?)definition.Element("Info")?.Element("IsElement") == true)

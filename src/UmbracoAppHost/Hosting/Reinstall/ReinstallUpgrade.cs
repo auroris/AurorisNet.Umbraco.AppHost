@@ -127,10 +127,13 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         }
         if (accounts is null)
         {
+            var backupPath = managedSqlite
+                ? Path.Combine(state, "database-backups", $"Umbraco-{DateTime.UtcNow:yyyyMMdd-HHmmss}.sqlite.db")
+                : null;
+            if (backupPath is not null) ReinstallDatabase.CheckBackupDiskSpace(db!, backupPath);
             accounts = await ReinstallAccounts.CaptureAsync(db!, protection, ct);
             ReinstallAccounts.Read(accounts, protection);
-            if (managedSqlite)
-                ReinstallDatabase.Backup(db!, Path.Combine(state, "database-backups", $"Umbraco-{DateTime.UtcNow:yyyyMMdd-HHmmss}.sqlite.db"));
+            if (backupPath is not null) ReinstallDatabase.Backup(db!, backupPath);
             ReinstallFiles.Stage(working, release, plan!);
             await ReinstallDatabase.DropAsync(db!, new(null, release.Manifest, accounts, null), hook, ct);
         }

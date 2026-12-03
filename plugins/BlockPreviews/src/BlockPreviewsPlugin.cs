@@ -2,7 +2,7 @@ using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Community.BlockPreview.Controllers;
 
-namespace UmbracoAppHost.Hosting;
+namespace UmbracoAppHost.BlockPreviews;
 
 /// <summary>Applies the site's registered block aliases and theme styles to backoffice previews.</summary>
 [AppHostCompanion(typeof(BlockPreviewApiController), "Umbraco.Community.BlockPreview")]

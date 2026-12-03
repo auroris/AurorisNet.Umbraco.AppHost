@@ -41,6 +41,13 @@ try {
     $library = @($archive.Entries | Where-Object FullName -like 'lib/*/UmbracoAppHost.dll')
     if ($library.Count -ne 1) { throw "Expected one UmbracoAppHost library in $Package." }
     $framework = $library[0].FullName.Split('/')[1]
+    $dependency = 'AurorisNet.IdentityServer.Directory'
+    $pins = [xml](Get-Content -Raw -LiteralPath (Join-Path $repo 'Directory.Packages.props'))
+    $pin = $pins.SelectSingleNode("//PackageVersion[@Include='$dependency']").Version
+    $reader = [IO.StreamReader]::new($archive.GetEntry('AurorisNet.Umbraco.AppHost.nuspec').Open())
+    try { $spec = [xml]$reader.ReadToEnd() } finally { $reader.Dispose() }
+    $packed = @($spec.package.metadata.dependencies.group.dependency | Where-Object id -eq $dependency)
+    if ($packed.Count -ne 1 -or $packed[0].version -ne $pin) { throw "$dependency must be packed at its central version $pin." }
     Test-EmbeddedExport $archive $framework 'UmbracoAppHost' (Join-Path $snapshot 'uSync')
     foreach ($component in 'AppBlocks','AppBlocks.Documents','AppBlocks.InteractiveReports') { Test-EmbeddedExport $archive $framework $component }
     $expected = @{ 'usync.config' = (Get-FileHash -LiteralPath (Join-Path $snapshot 'uSync/usync.config')).Hash }

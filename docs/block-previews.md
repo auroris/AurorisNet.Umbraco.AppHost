@@ -85,8 +85,9 @@ block shows representative markup.
 need a backoffice login, that AppBlocks' aliases are excluded, and that Razor previews render
 unsaved English and French values with their nested areas and prefixed stylesheets.
 
-The plugin's frontend test checks that the preview entry point adds the selected stylesheets
-only once. Run it from the repository root.
+The frontend tests check that the preview entry point adds each selected stylesheet once. Set
+`PREVIEW_TEST_ORIGIN` to a running site's base URL to also render a preview component with that
+site's installed Umbraco modules and check the stylesheet inside its frame. Run from the repository root.
 
 ```powershell
 ./tests/test-frontend.ps1 -Plugin BlockPreviews

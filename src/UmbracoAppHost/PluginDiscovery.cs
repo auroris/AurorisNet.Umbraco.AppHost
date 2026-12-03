@@ -79,6 +79,6 @@ internal static class PluginDiscovery
     private sealed class SelectedManifests(IPackageManifestReader reader, HashSet<string> disabled) : IPackageManifestReader
     {
         public async Task<IEnumerable<PackageManifest>> ReadPackageManifestsAsync() =>
-            (await reader.ReadPackageManifestsAsync()).Where(manifest => manifest.Id is null || !disabled.Contains(manifest.Id));
+            (await reader.ReadPackageManifestsAsync()).Where(manifest => !disabled.Contains(manifest.Id ?? manifest.Name));
     }
 }

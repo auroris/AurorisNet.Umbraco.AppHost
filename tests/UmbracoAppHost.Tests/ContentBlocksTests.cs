@@ -6,7 +6,7 @@ namespace UmbracoAppHost.Tests;
 
 /// <summary>
 /// The content blocks in the host's saved export: its grid data type, which unlike the AppBlocks package's offers raw
-/// HTML, CSS and JavaScript, and the demo page <see cref="ContentBlocksHttpTests"/> renders. AppBlocks tests the blocks themselves.
+/// HTML, CSS and JavaScript. AppBlocks tests the blocks themselves.
 /// </summary>
 public sealed class ContentBlocksTests
 {
@@ -30,8 +30,4 @@ public sealed class ContentBlocksTests
         foreach (var alias in BlockDefinitionKeys.FieldAliases)
             Assert.Equal(fields, Block(alias)["groupKey"]!.GetValue<string>());
     }
-
-    /// <summary>The Content blocks page of the saved export, which shows every new block and field property.</summary>
-    internal static string DemoContent() => XElement.Load(Path.Combine(ApplicationStarter.SampleExport, "Content", "content-blocks.config"))
-        .Element("Properties")!.Element(ApplicationStarter.BlockPropertyAlias)!.Element("Value")!.Value;
 }

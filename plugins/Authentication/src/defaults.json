@@ -50,13 +50,5 @@
     "AccessTokenLifetime": "01:00:00",
     "IdentityTokenLifetime": "01:00:00",
     "AuthorizationCodeLifetime": "00:05:00"
-  },
-  "Directory": {
-    "UserRoot": "",
-    "UserRootGlobal": "",
-    "GlobalSearchMinLength": 2,
-    "GlobalSearchSizeLimitBuffer": 20,
-    "DefaultTake": 20,
-    "MaxTake": 50
   }
 }
