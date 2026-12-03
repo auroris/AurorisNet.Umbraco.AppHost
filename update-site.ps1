@@ -37,8 +37,6 @@ function Assert-CompatibleBuild($State, $Incoming) {
 
 $siteRoot = (Resolve-Path -LiteralPath $Site).Path
 $statePath = Get-SafePath $siteRoot '.apphost/instance.json'
-$active = Get-SafePath $siteRoot '.apphost/upgrade/active.json'
-if ([IO.File]::Exists($active)) { throw 'An upgrade by reinstall is in progress. Start the same release to finish it, or restore the complete matching backup.' }
 $pending = Get-SafePath $siteRoot '.apphost/pending-update'
 if (![IO.File]::Exists($statePath)) { throw "Not a site created by new-site.ps1: $siteRoot" }
 if ($WhatIfPreference) {
@@ -55,7 +53,6 @@ $lockPath = Get-SafePath $siteRoot '.apphost/run.lock'
 try { $running = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
 catch { throw 'Stop the site before updating it.' }
 try {
-    if ([IO.File]::Exists($active)) { throw 'An upgrade by reinstall is in progress. Finish recovery before updating.' }
     Resolve-PendingUpdate $siteRoot
     $state = Get-InstalledState $siteRoot
     $app = Get-SafePath $siteRoot app

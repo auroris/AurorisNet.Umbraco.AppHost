@@ -4,7 +4,7 @@ The **People picker** (`appPeoplePicker`) is a form companion supplied by AppHos
 
 ## Configuration and access
 
-The published block configures the search OU (or explicitly permits the whole domain), child-OU recursion, search/returned LDAP attributes, account filters, and optional member/backoffice group allowlists. Empty group lists admit anyone who can access the page; otherwise either group list admits the caller (no linked Windows SID required). Settings apply to both search and selection and cannot be overridden via query parameters.
+The published block configures the search OU (or explicitly permits the whole domain), child-OU recursion, search/returned LDAP attributes, account filters, and optional member/backoffice group allowlists. An empty Search OU with Search entire domain off searches `Directory:UserRoot`. Empty group lists admit anyone who can access the page; otherwise either group list admits the caller (no linked Windows SID required). Settings apply to both search and selection and cannot be overridden via query parameters.
 
 - **Attribute mapping:** one `attribute=formField` pair per line. Each picker owns distinct writable text fields. Optional `mappedField=readOnlyMirrorField` allows manual fallback when the directory returns no value (the form resource must load the mirror with the directory value). Compact-uppercase fields strip whitespace and uppercase input; manual entry can be disabled per picker.
 - **Prefill editable fields:** e.g. `mail=contactEmail` fills the address on selection, clears it if the selected person has no directory email, and saves requester edits.

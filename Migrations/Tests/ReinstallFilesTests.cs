@@ -76,28 +76,29 @@ public sealed class ReinstallFilesTests
         Assert.True(contents.Save(parent).Success);
         var child = contents.Create("Child", parent.Id, type.Alias);
         Assert.True(contents.Save(child).Success);
-        var item = new ReinstallFiles.MoveAside(Guid.NewGuid(), "Content/retired.config", Guid.NewGuid(), "retiredFixture");
-        var plan = new ReinstallFiles.Plan([], [], [], [], [], [parent.Key], [item], []);
-        var monitor = new ReinstallImportMonitor();
+        var missing = Guid.NewGuid();
+        var shipped = ReinstallFiles.Compose(null, site.USyncFolder, []).Manifest;
+        var monitor = services.GetRequiredService<ReinstallImportMonitor>();
         monitor.Begin();
-        Assert.Throws<InvalidOperationException>(() => monitor.Verify(plan));
+        Assert.Throws<InvalidOperationException>(() => monitor.Verify(shipped));
         monitor.Begin();
-        await monitor.HandleAsync(new uSyncImportCompletedNotification([new() { Key = item.Key, Change = ChangeType.ImportFail }], "All"), ct);
-        monitor.Verify(plan);
+        await monitor.HandleAsync(new uSyncImportCompletedNotification([new() { Key = missing, Change = ChangeType.ImportFail }], "All"), ct);
+        Assert.Single(monitor.Verify(shipped));
         monitor.Begin();
-        await monitor.HandleAsync(new uSyncImportCompletedNotification([new() { Key = Guid.NewGuid(), Name = "Shipped failure", Change = ChangeType.ImportFail }], "All"), ct);
-        Assert.Contains("Shipped failure", Assert.Throws<InvalidOperationException>(() => monitor.Verify(plan)).Message);
-        var folder = Path.Combine(site.InstanceRoot, "uSync");
-        var journal = Path.Combine(site.InstanceRoot, ".apphost", "upgrade", "test");
-        Directory.CreateDirectory(Path.Combine(folder, "Content"));
-        var rejected = new XElement("Content", new XAttribute("Key", item.Key));
-        rejected.Save(Path.Combine(folder, item.File));
-        await ReinstallFiles.TidyAsync(contents, types, folder, journal, plan, ct);
+        await monitor.HandleAsync(new uSyncImportCompletedNotification([new() { Key = shipped.RegisteredKeys.First(), Name = "Shipped failure", Change = ChangeType.ImportFail }], "All"), ct);
+        Assert.Contains("Shipped failure", Assert.Throws<InvalidOperationException>(() => monitor.Verify(shipped)).Message);
+        var folder = Directory.CreateDirectory(Path.Combine(site.InstanceRoot, "tidy", "uSync")).FullName;
+        var content = Directory.CreateDirectory(Path.Combine(folder, "Content")).FullName;
+        var rejected = new XElement("Content", new XAttribute("Key", missing));
+        rejected.Save(Path.Combine(content, "retired.config"));
+        new XElement("Content", new XAttribute("Key", parent.Key), new XElement("Info", new XElement("Parent", new XAttribute("Key", Guid.NewGuid()))))
+            .Save(Path.Combine(content, "orphan.config"));
+        var report = await ReinstallFiles.TidyAsync(contents, services.GetRequiredService<IEntityService>(), folder, shipped,
+            new([], [], [], [], [], [], [], [], [], [], [], []), ct, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         Assert.True(contents.GetById(parent.Key)!.Trashed);
         Assert.True(contents.GetById(child.Key)!.Trashed);
-        Assert.False(File.Exists(Path.Combine(folder, item.File)));
-        Assert.True(XNode.DeepEquals(rejected, XElement.Load(Path.Combine(site.InstanceRoot, "uSync-set-aside", item.File))));
-        Assert.Contains(item.File.Split('/')[1], File.ReadAllText(Path.Combine(journal, "content-restore.json")));
+        Assert.False(File.Exists(Path.Combine(content, "retired.config")));
+        Assert.True(XNode.DeepEquals(rejected, XElement.Load(Path.Combine(Path.GetDirectoryName(folder)!, Assert.Single(report.SetAside)))));
     }
 
     [Fact]
@@ -108,7 +109,6 @@ public sealed class ReinstallFilesTests
         {
             var app = Path.Combine(root.FullName, "application");
             var working = Path.Combine(root.FullName, "working");
-            var next = Path.Combine(root.FullName, "next");
             static void Put(string folder, string path, string kind, Guid key, string alias, string? value = null)
             {
                 var target = Path.Combine(folder, path);
@@ -129,13 +129,30 @@ public sealed class ReinstallFilesTests
                 Put(app, $"Element/{key}.config", "Element", key, "Shared links", "shipped");
             Put(app, "Content/clash.config", "Content", Guid.NewGuid(), "New app page");
             var release = ReinstallFiles.Compose(app, working, []);
+            var historicalPage = Guid.NewGuid();
+            var historicalElement = Guid.NewGuid();
+            var previousLedgerKey = Guid.NewGuid();
+            var installerNode = Guid.NewGuid();
+            release = release with { Manifest = release.Manifest with {
+                RegisteredKeys = [.. release.Manifest.RegisteredKeys, historicalPage, historicalElement]
+            } };
             var current = release.Manifest;
             var prior = current with {
                 Items = [..current.Items.Where(i => i.Key != added).Select(i => i.Key == changed ? i with { Hash = "old" } : i),
-                    new ReinstallFiles.Item("Element", retiredElement, "Retired Library item", "old")],
-                RegisteredKeys = [..current.RegisteredKeys, retiredParent, retiredType, retiredElement]
+                    new ReinstallFiles.Item("Element", retiredElement, "Retired Library item", "old"),
+                    new ReinstallFiles.Item("Content", retiredParent, "Retired", "old"),
+                    new ReinstallFiles.Item("ContentType", retiredType, "oldType", "old")],
+                RegisteredKeys = [..current.RegisteredKeys, retiredParent, retiredType, retiredElement, previousLedgerKey]
             };
             Put(working, "Content/clash.config", "Content", user, "User's page");
+            Put(working, "Content/historical.config", "Content", historicalPage, "Local page with a historical key");
+            Put(working, "Element/historical.config", "Element", historicalElement, "Local Library item with a historical key", "local");
+            Put(working, "Content/previous-ledger.config", "Content", previousLedgerKey, "Former participant's page");
+            Put(working, "Content/installer.config", "Content", installerNode, "Installer's page");
+            Put(working, "Element/site.config", "Element", Guid.NewGuid(), "Site's Library item", "local");
+            Put(working, "ContentTypes/site.config", "ContentType", Guid.NewGuid(), "siteType");
+            var siteFiles = new[] { "Content/clash.config", "Element/site.config", "ContentTypes/site.config" }
+                .ToDictionary(path => path, path => File.ReadAllBytes(Path.Combine(working, path)));
             Put(working, "Content/orphan.config", "Content", orphan, "Orphan");
             Put(working, "Content/aside.config", "Content", aside, "Old type");
             Put(working, "Content/old-parent.config", "Content", retiredParent, "Retired");
@@ -181,10 +198,17 @@ public sealed class ReinstallFilesTests
             Node(4, aside, UmbracoObjectTypes.Document, -1, 101);
             Node(5, retained, UmbracoObjectTypes.Element, -1, 100);
             Node(6, changed, UmbracoObjectTypes.Element, -1, 100);
+            using (var cmd = db.CreateCommand())
+            {
+                cmd.CommandText = "INSERT INTO umbracoKeyValue VALUES($key)";
+                cmd.Parameters.AddWithValue("$key", $"AppBlocks:OwnedNode:{installerNode}");
+                cmd.ExecuteNonQuery();
+            }
+            var rc1 = ReinstallFiles.InspectFolder(working, release, null);
+            Assert.Contains("Content/historical.config", rc1.Remove);
+            Assert.Contains("Element/historical.config", rc1.Remove);
             var plan = await ReinstallFiles.InspectAsync(db, working, release, prior, TestContext.Current.CancellationToken);
             Assert.Empty(plan.Problems);
-            Assert.Equal([orphan], plan.RecycleKeys);
-            Assert.Equal([aside], plan.SetAsideKeys);
             var library = plan.Library.ToDictionary(i => i.Key);
             Assert.Equal(ReinstallFiles.LibraryChange.Added, library[added].Change);
             Assert.Equal(ReinstallFiles.LibraryChange.Changed, library[changed].Change);
@@ -192,21 +216,38 @@ public sealed class ReinstallFilesTests
             Assert.Equal(ReinstallFiles.LibraryChange.Unchanged, library[retained].Change);
             Assert.True(library[retained].ExistsOnSite);
             Assert.False(library[deleted].ExistsOnSite);
-            ReinstallFiles.Stage(working, next, release, plan);
-            Assert.Equal("User's page", (string?)XElement.Load(Path.Combine(next, "Content/clash.config")).Attribute("Alias"));
-            Assert.Single(Directory.EnumerateFiles(Path.Combine(next, "Content"), "clash_*.config"));
-            Assert.False(File.Exists(Path.Combine(next, "Content/old-parent.config")));
-            Assert.Equal("local", XElement.Load(Path.Combine(next, "Element/local.config")).Element("Value")?.Value);
-            Assert.Equal("shipped", XElement.Load(Path.Combine(next, $"Element/{changed}.config")).Element("Value")?.Value);
-            Assert.False(File.Exists(Path.Combine(next, $"Element/{deleted}.config")));
-            Assert.True(File.Exists(Path.Combine(next, $"Element/{added}.config")));
-            Assert.False(File.Exists(Path.Combine(next, "Element/retired.config")));
+            ReinstallFiles.Stage(working, release, plan);
+            ReinstallFiles.Stage(working, release, plan);
+            Assert.Equal("User's page", (string?)XElement.Load(Path.Combine(working, "Content/clash.config")).Attribute("Alias"));
+            Assert.Single(Directory.EnumerateFiles(Path.Combine(working, "Content"), "clash_*.config"));
+            Assert.False(File.Exists(Path.Combine(working, "Content/old-parent.config")));
+            Assert.Equal("local", XElement.Load(Path.Combine(working, "Element/local.config")).Element("Value")?.Value);
+            Assert.Equal("shipped", XElement.Load(Path.Combine(working, $"Element/{changed}.config")).Element("Value")?.Value);
+            Assert.False(File.Exists(Path.Combine(working, $"Element/{deleted}.config")));
+            Assert.True(File.Exists(Path.Combine(working, $"Element/{added}.config")));
+            Assert.False(File.Exists(Path.Combine(working, "Element/retired.config")));
+            Assert.False(File.Exists(Path.Combine(working, "Content/historical.config")));
+            Assert.False(File.Exists(Path.Combine(working, "Element/historical.config")));
+            Assert.False(File.Exists(Path.Combine(working, "Content/previous-ledger.config")));
+            Assert.False(File.Exists(Path.Combine(working, "Content/installer.config")));
+            Assert.False(File.Exists(Path.Combine(working, "Element/before-rename.config")));
+            Put(working, "Element/historical.config", "Element", historicalElement, "Stale Library export");
+            var retry = ReinstallFiles.InspectFolder(working, release, current);
+            ReinstallFiles.Stage(working, release, retry);
+            Assert.DoesNotContain(retry.Install.Values, path => retry.Remove.Contains(path));
+            Assert.False(File.Exists(Path.Combine(working, "Element/historical.config")));
+            foreach (var (path, bytes) in siteFiles)
+            {
+                Assert.Contains(path, plan.Keep);
+                Assert.Contains(path, retry.Keep);
+                Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(working, path)));
+            }
             File.Delete(Path.Combine(working, "Element/local.config"));
             Put(working, "Content/duplicate.config", "Content", user, "User's page");
             var invalid = await ReinstallFiles.InspectAsync(db, working, release, prior, TestContext.Current.CancellationToken);
             Assert.Contains(invalid.Problems, p => p.Contains(retained.ToString()) && p.Contains("Missing"));
             Assert.Contains(invalid.Problems, p => p.Contains(user.ToString()) && p.Contains("Multiple"));
-            Assert.Throws<InvalidOperationException>(() => ReinstallFiles.Stage(working, Path.Combine(root.FullName, "blocked"), release, invalid));
+            Assert.Throws<InvalidOperationException>(() => ReinstallFiles.Stage(working, release, invalid));
         }
         finally { root.Delete(true); }
     }

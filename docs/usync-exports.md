@@ -107,8 +107,7 @@ Umbraco's installer creates English, so that its content cache can start before 
 `Umbraco:CMS:InstallDefaultData:Languages` to install other languages. uSync then imports the
 saved language definitions, French included.
 
-A failed first import is reported in uSync's log. Fix the exported files and
-[reset the instance](getting-started.md#reset-the-reference-website) to run the first boot again.
+A failed first-boot import of a shipped item stops startup and leaves the release unrecorded. A failed import of the site's own item is listed in **Settings → Health Check → AppHost**.
 
 ## Save a backoffice change
 
@@ -154,18 +153,20 @@ discarding them. The comparison leaves out AppBlocks' definitions and
 
 ## A site takes each build's definitions
 
-AppHost records the installed release fingerprint in `.apphost/installed-release.json`. When a new release changes the shipped definitions, copying its files and starting Umbraco starts the reinstall. An ordinary restart of the same release skips it.
+AppHost records the installed release fingerprint in `appHostInstallation`. When a new release changes the shipped definitions, copying its files and starting Umbraco starts the reinstall. An ordinary restart of the same release skips it.
 
 | Item | During reinstall |
 |---|---|
-| Shipped pages, media and definitions | The incoming release supplies their current values. A key retained in the ledger identifies an item the developers retired. |
-| Shipped Library items | A site edit or deletion survives when the shipped definition matches the previous release. A changed item is replaced in full. |
+| Shipped pages, media and definitions | The incoming release replaces the working export for the same identity. If a site-owned file uses the incoming name, AppHost gives the release file a different name. |
+| Retired items, including Library items | AppHost removes the working export when a participant's ledger or the previous manifest records the identity and the incoming release no longer supplies it. This also covers skipped releases and RC1 sites without a recorded manifest. |
+| Shipped Library items | A site edit or deletion survives when the shipped definition matches the previous release or RC1 baseline. A changed item is replaced in full. |
+| Site-owned Library items and definitions | Their working files are preserved. |
 | Site-owned pages and media | The working uSync files supply their latest exported values. A missing export stops inspection. Earlier revisions are discarded. |
-| A page whose parent or type was retired | AppHost moves the orphaned page to the recycle bin or preserves its file in the instance’s `uSync-set-aside` folder when its document type is unavailable. See the journal’s `content-restore.json`. |
+| A page whose parent or type was retired | AppHost moves the orphaned page to the recycle bin or preserves its file in the instance’s `uSync-set-aside` folder when its document type is unavailable. See **Settings → Health Check → AppHost**. |
 | AppBlocks and application-owned data sources, lists and reports | Their installers recreate them as on a fresh installation. |
 | Application database rows | Stay in the application database. The application runs its transition folders. |
 
-The application receives `DefinitionsReadyNotification` once the import and AppBlocks definitions are available. Install the remaining application-owned items there. An application that holds account references registers an `IAppHostUpgradeParticipant` through `AddAppHostUpgradeParticipant<T>()` and converts old numeric member IDs to the original member GUIDs before the CMS schema is removed.
+The application receives `DefinitionsReadyNotification` once the import and AppBlocks definitions are available. Install the remaining application-owned items there.
 
 Site owners should record any local changes they make to provided files. The developer maintains application changes in the deployment.
 

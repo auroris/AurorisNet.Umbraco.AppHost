@@ -27,30 +27,10 @@ public sealed class SiteDefinitionsTests
     private sealed class StartLog
     {
         public int Imports { get; set; }
+        public List<bool> Installed { get; } = [];
         public List<string?> Ready { get; } = [];
         public bool ProbeGate { get; set; }
-        public bool FailExport { get; set; }
-        public bool FailConversion { get; set; }
         public string? FailWith { get; set; }
-    }
-
-    private sealed class Participant(StartLog log) : IAppHostUpgradeParticipant
-    {
-        public Task ExportAsync(string journalDirectory, CancellationToken ct)
-        {
-            if (log.FailExport) throw new IOException("Fixture interrupted during export.");
-            File.WriteAllText(Path.Combine(journalDirectory, "application.txt"), "Application snapshot");
-            return Task.CompletedTask;
-        }
-
-        public Task ConvertMemberKeysAsync(IReadOnlyDictionary<int, Guid> keys, CancellationToken ct) =>
-            log.FailConversion ? throw new IOException("Fixture interrupted before the drop.") : Task.CompletedTask;
-
-        public Task RestoreAsync(string journalDirectory, CancellationToken ct)
-        {
-            Assert.Equal("Application snapshot", File.ReadAllText(Path.Combine(journalDirectory, "application.txt")));
-            return Task.CompletedTask;
-        }
     }
 
     /// <summary>Stands in for an application: it reads a dictionary item of the host's export when the definitions are ready, as an installer would use them.</summary>
@@ -65,6 +45,7 @@ public sealed class SiteDefinitionsTests
 
         public async Task HandleAsync(DefinitionsReadyNotification notification, CancellationToken cancellationToken)
         {
+            log.Installed.Add(notification.Installed);
             log.Ready.Add((await dictionary.GetAsync("release-note"))?.Translations.FirstOrDefault(translation => translation.LanguageIsoCode == "en")?.Value);
             if (log.ProbeGate)
             {
@@ -103,7 +84,7 @@ public sealed class SiteDefinitionsTests
     }
 
     [Fact]
-    public async Task Report_only_requires_an_installed_site_and_never_resumes_an_open_journal()
+    public async Task Report_only_refuses_a_new_site_and_a_pending_account_export()
     {
         var root = Directory.CreateTempSubdirectory("apphost-report-only-");
         try
@@ -121,17 +102,23 @@ public sealed class SiteDefinitionsTests
             Assert.Contains("no installed CMS", await File.ReadAllTextAsync(report, ct));
             Assert.False(Directory.Exists(working));
             Assert.False(File.Exists(Path.Combine(root.FullName, "umbraco.db")));
-            var active = Path.Combine(state, "upgrade", "active.json");
-            const string original = """{"Id":"interrupted-journal"}""";
-            await File.WriteAllTextAsync(active, original, ct);
-            var blocked = await Assert.ThrowsAsync<StartupFailure>(() => TestSite.StartAsync(options, ct));
-            Assert.Contains("Turn off UmbracoAppHost:Upgrade:ReportOnly", blocked.Message);
-            Assert.Equal(original, await File.ReadAllTextAsync(active, ct));
-            Assert.False(Directory.Exists(working));
-            Assert.False(File.Exists(Path.Combine(root.FullName, "umbraco.db")));
-
-            // Ordinary installation still checks the site's ability to create and export uSync files.
-            File.Delete(active);
+            using (var db = new SqliteConnection($"Data Source={Path.Combine(root.FullName, "umbraco.db")};Pooling=False"))
+            {
+                db.Open();
+                using var command = db.CreateCommand();
+                command.CommandText = "CREATE TABLE appHostInstallation (id INTEGER PRIMARY KEY, release TEXT, manifest TEXT, accounts BLOB, report TEXT); INSERT INTO appHostInstallation(id,accounts) VALUES(1,X'01')";
+                command.ExecuteNonQuery();
+                var blocked = await Assert.ThrowsAsync<StartupFailure>(() => TestSite.StartAsync(options, ct));
+                Assert.Contains("Turn off UmbracoAppHost:Upgrade:ReportOnly", blocked.Message);
+                command.CommandText = "SELECT hex(accounts) FROM appHostInstallation WHERE id=1";
+                Assert.Equal("01", command.ExecuteScalar());
+                command.CommandText = "UPDATE appHostInstallation SET accounts=NULL WHERE id=1";
+                command.ExecuteNonQuery();
+                var missing = await Assert.ThrowsAsync<StartupFailure>(() => TestSite.StartAsync(options, ct));
+                Assert.Equal("The database records an installed release, but Umbraco's tables are missing.", missing.Problems.Single().Description);
+                command.CommandText = "DROP TABLE appHostInstallation";
+                command.ExecuteNonQuery();
+            }
             options.Settings["UmbracoAppHost:Upgrade:ReportOnly"] = "false";
             await File.WriteAllTextAsync(working, "A file blocks the required directory.", ct);
             var storage = await Assert.ThrowsAsync<StartupFailure>(() => TestSite.StartAsync(options, ct));
@@ -198,10 +185,9 @@ public sealed class SiteDefinitionsTests
             {
                 var refusal = await Assert.ThrowsAsync<StartupFailure>(() => Start(false));
                 Assert.Contains(pageKey.ToString(), refusal.Message);
-                Assert.False(Directory.Exists(working));
+                Assert.Empty(Directory.EnumerateFileSystemEntries(working));
             }
-            finally { if (!Directory.Exists(working)) Directory.Move(previousFolder, working); }
-            Assert.False(File.Exists(Path.Combine(root.FullName, "instance", ".apphost", "upgrade", "active.json")));
+            finally { if (Directory.Exists(working)) Directory.Delete(working); Directory.Move(previousFolder, working); }
 
             Ship("Original");
             await using (var original = await Start(false, exportOnSave: true))
@@ -253,14 +239,11 @@ public sealed class SiteDefinitionsTests
             ConfigureBuilder = builder =>
             {
                 builder.Services.AddSingleton(log);
-                builder.Services.AddAppHostUpgradeParticipant<Participant>();
                 builder.Services.AddTransient<INotificationAsyncHandler<uSyncImportStartingNotification>, Application>();
                 builder.Services.AddTransient<INotificationAsyncHandler<DefinitionsReadyNotification>, Application>();
             },
         }, TestContext.Current.CancellationToken);
         var state = Path.Combine(root, "instance", ".apphost");
-        var manifest = Path.Combine(state, "installed-release.json");
-        var active = Path.Combine(state, "upgrade", "active.json");
         var database = Path.Combine(root, "instance", "data", "Umbraco.sqlite.db");
         object? Sql(string sql)
         {
@@ -276,13 +259,15 @@ public sealed class SiteDefinitionsTests
             await using (var site = await StartAsync())
             {
                 Assert.Equal("First release", log.Ready[^1]);
-                Assert.True(File.Exists(manifest));
+                Assert.True(log.Installed[^1]);
+                Assert.NotNull(Sql("SELECT release FROM appHostInstallation WHERE id=1"));
             }
-            var first = File.ReadAllText(manifest);
+            var first = Sql("SELECT release FROM appHostInstallation WHERE id=1");
             await using (var same = await StartAsync())
             {
                 Assert.Equal(1, log.Imports);
-                Assert.Equal(first, File.ReadAllText(manifest));
+                Assert.False(log.Installed[^1]);
+                Assert.Equal(first, Sql("SELECT release FROM appHostInstallation WHERE id=1"));
             }
 
             // A missing disposable log table is harmless; unrelated application records and EF history are not.
@@ -291,33 +276,23 @@ public sealed class SiteDefinitionsTests
             Sql("INSERT INTO applicationCases VALUES(7,'Case from release one')");
             Sql("INSERT INTO __EFMigrationsHistory(MigrationId,ProductVersion) VALUES('application-transition','1')");
             Ship("Second release");
-            log.FailExport = true;
-            Assert.Contains("during export", (await Assert.ThrowsAsync<IOException>(StartAsync)).Message);
-            Assert.False(File.Exists(active));
-            log.FailExport = false;
-            log.FailConversion = true;
-            Assert.Contains("before the drop", (await Assert.ThrowsAsync<IOException>(StartAsync)).Message);
-            Assert.True(File.Exists(active));
-            Assert.Equal("Case from release one", Sql("SELECT title FROM applicationCases WHERE caseId=7"));
-            Assert.Contains("First release", File.ReadAllText(Path.Combine(root, "instance", "uSync", "Dictionary", "release-note.config")));
-            log.FailConversion = false;
             log.ProbeGate = true;
             log.FailWith = "Fail after uSync and before reopening the site.";
             var error = await Assert.ThrowsAnyAsync<Exception>(StartAsync);
             Assert.Contains(log.FailWith, error.ToString());
-            Assert.True(File.Exists(active));
-            Assert.Equal(first, File.ReadAllText(manifest));
+            Assert.Equal(1L, Sql("SELECT COUNT(*) FROM appHostInstallation WHERE accounts IS NOT NULL"));
+            Assert.Equal(DBNull.Value, Sql("SELECT release FROM appHostInstallation WHERE id=1"));
             log.FailWith = null;
             await using (var restored = await StartAsync())
             {
                 Assert.Equal("Second release", log.Ready[^1]);
-                Assert.False(File.Exists(active));
+                Assert.True(log.Installed[^1]);
+                Assert.Equal(1L, Sql("SELECT COUNT(*) FROM appHostInstallation WHERE accounts IS NULL"));
                 Assert.Equal("Case from release one", Sql("SELECT title FROM applicationCases WHERE caseId=7"));
                 Assert.Equal(1L, Sql("SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId='application-transition'"));
-                Assert.NotEqual(first, File.ReadAllText(manifest));
-                Assert.Single(Directory.GetFiles(Path.Combine(state, "upgrade"), "completed.json", SearchOption.AllDirectories));
+                Assert.NotEqual(first, Sql("SELECT release FROM appHostInstallation WHERE id=1"));
             }
-            Assert.Single(Directory.GetFiles(Path.Combine(state, "upgrade"), "Umbraco.sqlite.db", SearchOption.AllDirectories));
+            Assert.Single(Directory.GetFiles(Path.Combine(state, "database-backups"), "Umbraco-*.sqlite.db"));
             log.ProbeGate = false;
             var imports = log.Imports;
             await using (var same = await StartAsync()) Assert.Equal(imports, log.Imports);

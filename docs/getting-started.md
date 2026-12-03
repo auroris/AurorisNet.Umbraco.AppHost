@@ -233,11 +233,7 @@ they would ship as its own. The host's other views are left alone.
 1. Pull this repository, update the sibling checkouts including AppBlocks, and rebuild the host. Code, browser assets
    and the library's export arrive through the project reference, and the shipped views are
    rewritten at the next start.
-2. Start the host. The start writes the definition files that changed (`ContentTypes`,
-   `DataTypes`, `Dictionary`, `Languages`, `MediaTypes`, `MemberTypes`, `RelationTypes` and
-   `Templates`) into the working folder, removes the folder's copies of the definitions AppBlocks
-   installs, and imports those folders. The log lists what it wrote and what the import changed.
-   It leaves `Content/` alone.
+2. Start the host. When a start finds that the shipped exports or ledgers changed, it reinstalls Umbraco and keeps the site's own exports. Edits to shipped items are replaced, so capture them first.
    [A site takes each build's definitions](usync-exports.md#a-site-takes-each-builds-definitions)
    describes the start.
 3. Run the host's tests, and fix the pages an upstream change broke.

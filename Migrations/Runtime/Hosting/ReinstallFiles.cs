@@ -213,7 +213,7 @@ internal static partial class ReinstallFiles
             WriteXml(workingFolder, path, file.Xml);
             staged.Add(path);
         }
-        if (!File.Exists(marker)) File.WriteAllBytes(marker, release.Marker);
+        if (!File.Exists(marker)) USyncFiles.CopyMissing(marker, () => new MemoryStream(release.Marker, writable: false));
     }
 
     private static string Available(string path, Guid key, HashSet<string> used)
@@ -229,7 +229,16 @@ internal static partial class ReinstallFiles
     private static void WriteXml(string root, string relative, XElement xml)
     {
         var target = Path.Combine(root, relative);
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        xml.Save(target);
+        var directory = Path.GetDirectoryName(target)!;
+        Directory.CreateDirectory(directory);
+        // Inspection must still be able to read the old export if staging is interrupted.
+        var temporary = Path.Combine(directory, Path.GetRandomFileName());
+        var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (output) xml.Save(output);
+            File.Move(temporary, target, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
     }
 }

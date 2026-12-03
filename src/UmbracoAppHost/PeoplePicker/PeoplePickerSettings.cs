@@ -45,24 +45,26 @@ public sealed record PeoplePickerSettings : AccountPickerSettings
 
     // Umbraco converts an absent integer to 0 and an absent checkbox to false. Read the authored
     // value so omitted settings use our defaults while explicitly saved 0/false stays explicit.
-    public static PeoplePickerSettings Read(IPublishedElement element) => Read(alias => element.GetProperty(alias)?.GetSourceValue()?.ToString() ?? "");
-    public static PeoplePickerSettings Read(JsonElement block)
+    public static PeoplePickerSettings Read(IPublishedElement element, string userRoot = "") => Read(alias => element.GetProperty(alias)?.GetSourceValue()?.ToString() ?? "", userRoot);
+    public static PeoplePickerSettings Read(JsonElement block, string userRoot = "")
     {
         var values = block.TryGetProperty("values", out var properties) && properties.ValueKind == JsonValueKind.Array
             ? properties.EnumerateArray().ToDictionary(p => p.GetProperty("alias").GetString()!, p => p.GetProperty("value").ToString())
             : new Dictionary<string, string>();
-        return Read(alias => values.GetValueOrDefault(alias) ?? "");
+        return Read(alias => values.GetValueOrDefault(alias) ?? "", userRoot);
     }
 
-    public static PeoplePickerSettings Read(Func<string, string> text)
+    public static PeoplePickerSettings Read(Func<string, string> text, string userRoot = "")
     {
         string Text(string key) => text(key).Trim();
         bool Flag(string key, bool fallback = false) => Text(key) is "" ? fallback : Text(key) is "1" or "true" or "True";
         int Number(string key, int fallback) => Text(key) is "" ? fallback
             : int.TryParse(Text(key), out var value) ? value : throw new DirectoryQueryException($"{key} must be a whole number.");
         string[] List(string key, params string[] fallback) => Text(key) is "" ? fallback : Split(Text(key));
+        var searchRoot = Text("searchRoot");
+        var entireDomain = Flag("entireDomain");
         var result = new PeoplePickerSettings {
-            SearchRoot = Text("searchRoot"), EntireDomain = Flag("entireDomain"), IncludeChildOus = Flag("includeChildOus", true),
+            SearchRoot = searchRoot.Length == 0 && !entireDomain ? userRoot.Trim() : searchRoot, EntireDomain = entireDomain, IncludeChildOus = Flag("includeChildOus", true),
             SearchAttributes = List("searchAttributes", "displayName"), ReturnedAttributes = List("returnedAttributes", "displayName", "mail"),
             AllowedMemberGroups = Lines(Text("allowedMemberGroups")), AllowedUserGroups = Lines(Text("allowedUserGroups")),
             EnabledOnly = Flag("enabledOnly", true), AdditionalFilter = Text("additionalFilter"), ExcludedAccountPattern = Text("excludedAccountPattern"),

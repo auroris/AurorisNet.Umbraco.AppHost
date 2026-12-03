@@ -43,7 +43,7 @@ public sealed class PeoplePickerCache(TimeProvider clock) : IDisposable
 
 /// <summary>Resolves canonical people within one published block's scope and rechecks changed SIDs before persistence.</summary>
 public sealed class PeoplePickerService(IPeoplePickerDirectory directory, PeoplePickerCache cache,
-    IDataSourceUserResolver users, IEnumerable<IPeoplePickerSelectionObserver> observers) : IAccountPickerProvider, IFormSubmissionProcessor
+    IDataSourceUserResolver users, IEnumerable<IPeoplePickerSelectionObserver> observers, IConfiguration? configuration = null) : IAccountPickerProvider, IFormSubmissionProcessor
 {
     private readonly HashSet<(Guid Form, string Field, string Sid)> validated = [];
     public bool WasValidated(Guid form, string field, string sid) => validated.Contains((form, field, sid));
@@ -92,14 +92,14 @@ public sealed class PeoplePickerService(IPeoplePickerDirectory directory, People
         new(picker.PageKey, picker.BlockKey, (PeoplePickerSettings)picker.Settings);
 
     // Existing callers can still use the AD-only form API. Stock forms run all picker providers together.
-    public static IReadOnlyList<PeoplePickerDefinition> Definitions(FormDefinition form)
+    public IReadOnlyList<PeoplePickerDefinition> Definitions(FormDefinition form)
     {
-        try { return AccountPickerForm.Definitions(form, [new PeoplePickerBlock()]).Select(DirectoryPicker).ToArray(); }
+        try { return AccountPickerForm.Definitions(form, [new PeoplePickerBlock(configuration?["Directory:UserRoot"] ?? "")]).Select(DirectoryPicker).ToArray(); }
         catch (AccountPickerException error) { throw new DirectoryQueryException(error.Message); }
     }
 
     public Task<FormSubmissionValues> ProcessAsync(FormDefinition form, JsonElement values, FormRecord? stored, FormExecutionContext context, CancellationToken ct) =>
-        new AccountPickerForm([new PeoplePickerBlock()], users, _ => this).ProcessAsync(form, values, stored, context, ct);
+        new AccountPickerForm([new PeoplePickerBlock(configuration?["Directory:UserRoot"] ?? "")], users, _ => this).ProcessAsync(form, values, stored, context, ct);
 
     private static AccountPickerItem Project(DirectoryUser person, PeoplePickerSettings settings) =>
         new(person.Sid, person.DisplayName,

@@ -81,11 +81,12 @@ public sealed class WelcomeReportTests
         var api = site.PathBase + InteractiveReportsSite.BackOfficeReportsRoute + "/" + RecentPagesReport.Name;
         using (var anonymous = site.CreateClient())
             Assert.False((await anonymous.GetAsync(api + "/default", TestContext.Current.CancellationToken)).IsSuccessStatusCode);
-        using (var member = await site.SignInMemberAsync(editor.Id, "Report test"))
+        var member = site.CreateMember("report.member", "report.member@example.invalid", "Report test");
+        using (var memberClient = await site.SignInMemberAsync(member))
         {
-            Assert.False((await member.GetAsync(api + "/default", TestContext.Current.CancellationToken)).IsSuccessStatusCode);
+            Assert.False((await memberClient.GetAsync(api + "/default", TestContext.Current.CancellationToken)).IsSuccessStatusCode);
             // Interactive Reports conceals definitions that the caller is not authorized to view.
-            Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(site.PathBase + "/api/reports/" + RecentPagesReport.Name + "/default", TestContext.Current.CancellationToken)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await memberClient.GetAsync(site.PathBase + "/api/reports/" + RecentPagesReport.Name + "/default", TestContext.Current.CancellationToken)).StatusCode);
         }
         using var administrator = await SignIn("backoffice", Constants.Security.SuperUserKey.ToString());
         var client = administrator;

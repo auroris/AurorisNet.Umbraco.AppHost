@@ -8,7 +8,6 @@ $ErrorActionPreference = 'Stop'
 $Instance = [IO.Path]::GetFullPath($Instance)
 $runtimePath = Join-Path $Instance '.apphost/runtime.json'
 if (!(Test-Path -LiteralPath $runtimePath)) { throw "$runtimePath is missing. Start the host once on this instance, then run this again." }
-if (Test-Path -LiteralPath (Get-SafePath $Instance '.apphost/upgrade/active.json')) { throw 'An upgrade by reinstall is in progress. Complete recovery before refreshing the working export.' }
 $source = (Read-JsonFile $runtimePath).uSyncRoot
 if (!(Test-Path -LiteralPath (Join-Path $source usync.config))) { throw "The library's export is missing from the host's build output: $source. Build the host, then run this again." }
 $working = Join-Path $Instance uSync

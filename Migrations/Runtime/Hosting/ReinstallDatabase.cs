@@ -1,6 +1,6 @@
 using System.Data.Common;
 using System.Text.RegularExpressions;
-using AurorisNet.AppBlocks.Connections;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
@@ -8,8 +8,8 @@ using Umbraco.Cms.Core.Configuration.Models;
 
 namespace UmbracoAppHost.Hosting;
 
-/// <summary>The CMS connection prior to boot. An absent managed file is a fresh site, including after an interrupted drop.</summary>
-internal sealed class ReinstallDatabase(AppHostInstance instance, IOptionsMonitor<ConnectionStrings> settings, ConnectionCatalog applications)
+/// <summary>The CMS connection used for reinstall inspection, the transactional drop and the installed release record.</summary>
+internal sealed class ReinstallDatabase(IOptionsMonitor<ConnectionStrings> settings)
 {
     private static readonly string DropSql = ReadDropScript();
     private static readonly string[] Tables = Regex.Matches(DropSql, @"\(\d+, N'([A-Za-z0-9]+)'\)")
@@ -48,47 +48,16 @@ internal sealed class ReinstallDatabase(AppHostInstance instance, IOptionsMonito
         return reader.ReadToEnd();
     }
 
-    internal static Task<List<string>> TableNamesAsync(DbConnection db, CancellationToken ct) => StringsAsync(db, db is SqliteConnection
+    internal static Task<List<string>> TableNamesAsync(DbConnection db, CancellationToken ct, DbTransaction? tx = null) => StringsAsync(db, db is SqliteConnection
         ? "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'"
-        : "SELECT name FROM sys.tables WHERE schema_id=SCHEMA_ID()", ct);
+        : "SELECT name FROM sys.tables WHERE schema_id=SCHEMA_ID()", ct, tx);
 
     internal static bool HasCms(IEnumerable<string> names) => names.Intersect(Tables, StringComparer.OrdinalIgnoreCase).Any();
 
-    internal static Task<string> IdentityAsync(DbConnection db, CancellationToken ct) =>
-        AurorisNet.AppBlocks.Setup.MemberAccountKeyConversion.DatabaseIdentityAsync(db, ct);
-
-    internal async Task<List<string>> InspectAsync(DbConnection db, List<string> names, CancellationToken ct)
+    internal static async Task<List<string>> InspectAsync(DbConnection db, List<string> names, CancellationToken ct)
     {
         var problems = new List<string>();
         var known = Tables.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var identity = await IdentityAsync(db, ct);
-        foreach (var item in applications.List().Where(info => info.Name != ConnectionCatalog.UmbracoConnection))
-        {
-            using var application = applications.Inspectable(item.Name);
-            if (db is SqliteConnection && application is SqliteConnection sqlite)
-            {
-                var file = new SqliteConnectionStringBuilder(sqlite.ConnectionString);
-                if (file.Mode == SqliteOpenMode.Memory || file.DataSource is "" or ":memory:") continue;
-                if (file.DataSource.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
-                {
-                    file.Mode = SqliteOpenMode.ReadOnly;
-                    using var read = new SqliteConnection(file.ConnectionString);
-                    await read.OpenAsync(ct);
-                    if ((await IdentityAsync(read, ct)).Equals(identity, StringComparison.OrdinalIgnoreCase))
-                        problems.Add($"Application connection '{item.Name}' uses the CMS database.");
-                }
-                else if (Path.GetFullPath(file.DataSource).Equals(Path.GetFullPath(db.DataSource), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                    problems.Add($"Application connection '{item.Name}' uses the CMS database.");
-            }
-            else if (db is SqlConnection && application is SqlConnection sql)
-            {
-                var catalog = new SqlConnectionStringBuilder(sql.ConnectionString).InitialCatalog;
-                if (catalog.Length > 0 && !catalog.Equals(db.Database, StringComparison.OrdinalIgnoreCase)) continue;
-                if (sql.State != System.Data.ConnectionState.Open) await sql.OpenAsync(ct);
-                if ((await IdentityAsync(sql, ct)).Equals(identity, StringComparison.OrdinalIgnoreCase))
-                    problems.Add($"Application connection '{item.Name}' uses the CMS database.");
-            }
-        }
         if (db is SqliteConnection)
         {
             var others = names.Where(n => !known.Contains(n) && n is not ("__EFMigrationsHistory" or "__EFMigrationsLock")).ToArray();
@@ -108,6 +77,16 @@ internal sealed class ReinstallDatabase(AppHostInstance instance, IOptionsMonito
                 WHERE t.schema_id=SCHEMA_ID() AND t.name IN ({list}) AND (p.schema_id<>t.schema_id OR p.name NOT IN ({list}))
                 """, ct));
             problems.AddRange(await StringsAsync(db, $"""
+                IF COALESCE(HAS_PERMS_BY_NAME('sys.sql_expression_dependencies','OBJECT','SELECT'),0)=0
+                    SELECT 'Missing permission to inspect schema-bound objects in the CMS database.'
+                ELSE
+                    SELECT DISTINCT CONCAT('Schema-bound object ',QUOTENAME(SCHEMA_NAME(o.schema_id)),'.',QUOTENAME(o.name),' references a CMS table.')
+                    FROM sys.sql_expression_dependencies d JOIN sys.objects o ON o.object_id=d.referencing_id
+                    JOIN sys.tables t ON t.object_id=d.referenced_id
+                    WHERE d.is_schema_bound_reference=1 AND t.schema_id=SCHEMA_ID() AND t.name IN ({list})
+                      AND (o.schema_id<>t.schema_id OR o.name NOT IN ({list}))
+                """, ct));
+            problems.AddRange(await StringsAsync(db, $"""
                 SELECT CONCAT('Missing DROP permission on ',QUOTENAME(t.name)) FROM sys.tables t
                 WHERE t.schema_id=SCHEMA_ID() AND t.name IN ({list})
                   AND COALESCE(HAS_PERMS_BY_NAME(SCHEMA_NAME(),'SCHEMA','ALTER'),0)=0
@@ -121,62 +100,129 @@ internal sealed class ReinstallDatabase(AppHostInstance instance, IOptionsMonito
         return problems;
     }
 
-    internal void Backup(DbConnection db, string journal)
+    internal sealed record Installation(string? Release, ReinstallFiles.Manifest? Manifest, byte[]? Accounts, ReinstallReport? Report);
+
+    internal static async Task<Installation?> ReadAsync(DbConnection db, List<string> tables, CancellationToken ct)
     {
-        if (instance.ManagedSqliteFile is null) return;
-        var path = Path.Combine(journal, "Umbraco.sqlite.db");
-        using var backup = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
-        backup.Open();
-        ((SqliteConnection)db).BackupDatabase(backup);
+        if (!tables.Contains("appHostInstallation", StringComparer.OrdinalIgnoreCase)) return null;
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT release,manifest,accounts,report FROM appHostInstallation WHERE id=1";
+        await using var row = await command.ExecuteReaderAsync(ct);
+        if (!await row.ReadAsync(ct)) return null;
+        return new(row.IsDBNull(0) ? null : row.GetString(0),
+            row.IsDBNull(1) ? null : JsonSerializer.Deserialize<ReinstallFiles.Manifest>(row.GetString(1)),
+            row.IsDBNull(2) ? null : (byte[])row.GetValue(2),
+            row.IsDBNull(3) ? null : JsonSerializer.Deserialize<ReinstallReport>(row.GetString(3)));
     }
 
-    internal async Task DropAsync(DbConnection? db, string journal, CancellationToken ct)
+    internal static void Backup(DbConnection db, string path)
     {
-        if (instance.ManagedSqliteFile is { } file)
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using (var backup = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path + ".tmp", Pooling = false }.ToString()))
         {
-            if (!File.Exists(Path.Combine(journal, "Umbraco.sqlite.db"))) throw new InvalidDataException("The pre-upgrade SQLite backup is missing.");
-            if (db is null || await ContainsOnlyCmsAsync(db, ct))
+            backup.Open();
+            ((SqliteConnection)db).BackupDatabase(backup);
+        }
+        File.Move(path + ".tmp", path);
+    }
+
+    internal static async Task RecordAsync(DbConnection db, DbTransaction tx, Installation row, CancellationToken ct)
+    {
+        using var cmd = db.CreateCommand();
+        cmd.Transaction = tx;
+        if (!(await TableNamesAsync(db, ct, tx)).Contains("appHostInstallation", StringComparer.OrdinalIgnoreCase))
+        {
+            cmd.CommandText = db is SqliteConnection
+                ? "CREATE TABLE appHostInstallation (id INTEGER PRIMARY KEY CHECK(id=1), release TEXT NULL, manifest TEXT NULL, accounts BLOB NULL, report TEXT NULL)"
+                : "CREATE TABLE appHostInstallation (id int NOT NULL PRIMARY KEY CHECK(id=1), release nvarchar(128) NULL, manifest nvarchar(max) NULL, accounts varbinary(max) NULL, report nvarchar(max) NULL)";
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+        Add(cmd, "@release", row.Release, System.Data.DbType.String);
+        Add(cmd, "@manifest", JsonSerializer.Serialize(row.Manifest), System.Data.DbType.String);
+        Add(cmd, "@accounts", row.Accounts, System.Data.DbType.Binary);
+        Add(cmd, "@report", row.Report is null ? null : JsonSerializer.Serialize(row.Report), System.Data.DbType.String);
+        cmd.CommandText = "SELECT COUNT(*) FROM appHostInstallation WHERE id=1";
+        var exists = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) != 0;
+        cmd.CommandText = exists
+            ? "UPDATE appHostInstallation SET release=@release, manifest=@manifest, accounts=@accounts" + (row.Accounts is null ? ", report=@report" : "") + " WHERE id=1"
+            : "INSERT INTO appHostInstallation (id,release,manifest,accounts,report) VALUES (1,@release,@manifest,@accounts,@report)";
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    private static void Add(DbCommand cmd, string name, object? value, System.Data.DbType type)
+    {
+        var parameter = cmd.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.DbType = type;
+        parameter.Value = value ?? DBNull.Value;
+        cmd.Parameters.Add(parameter);
+    }
+
+    internal static async Task UpdateManifestAsync(DbConnection db, ReinstallFiles.Manifest manifest, CancellationToken ct)
+    {
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "UPDATE appHostInstallation SET manifest=@manifest WHERE id=1";
+        Add(cmd, "@manifest", JsonSerializer.Serialize(manifest), System.Data.DbType.String);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    internal static async Task DropAsync(DbConnection db, Installation? export, ReinstallTestHook? hook, CancellationToken ct)
+    {
+        try
+        {
+            using var command = db.CreateCommand();
+            if (db is SqliteConnection)
             {
-                if (db is not null) await db.CloseAsync();
-                using var pooled = new SqliteConnection(settings.CurrentValue.ConnectionString);
-                SqliteConnection.ClearPool(pooled);
-                foreach (var suffix in new[] { "-wal", "-shm", "-journal", "" }) File.Delete(file + suffix);
-                return;
+                command.CommandText = "PRAGMA foreign_keys=OFF";
+                await command.ExecuteNonQueryAsync(ct);
             }
+            await using var tx = await db.BeginTransactionAsync(ct);
+            command.Transaction = tx;
+            if (export is not null) await RecordAsync(db, tx, export, ct);
+            if (db is SqlConnection)
+            {
+                command.CommandText = DropSql;
+                command.CommandTimeout = 0;
+                await command.ExecuteNonQueryAsync(ct);
+            }
+            else
+            {
+                foreach (var table in Tables)
+                {
+                    command.CommandText = $"DROP TABLE IF EXISTS [{table}]";
+                    await command.ExecuteNonQueryAsync(ct);
+                }
+                var tables = await TableNamesAsync(db, ct, tx);
+                if (tables.Contains("__EFMigrationsHistory"))
+                {
+                    command.CommandText = "DELETE FROM __EFMigrationsHistory WHERE MigrationId IN (" + string.Join(",", SqliteMigrations.Select(m => $"'{m}'")) + ")";
+                    await command.ExecuteNonQueryAsync(ct);
+                }
+                if (HasCms(tables)) throw new InvalidDataException("Umbraco tables remain after the schema drop.");
+                command.CommandText = "PRAGMA foreign_key_check";
+                await using var rows = await command.ExecuteReaderAsync(ct);
+                while (await rows.ReadAsync(ct))
+                    if (Tables.Contains(rows.GetString(2), StringComparer.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"Table '{rows.GetString(0)}' references a CMS table.");
+            }
+            if (hook is not null) await hook.ReachedAsync("BeforeCommit");
+            await tx.CommitAsync(ct);
         }
-        if (db is null) throw new InvalidOperationException("The configured CMS database could not be opened for recovery.");
+        catch (Exception error)
+        {
+            const string description = "AppHost could not drop Umbraco's tables. The database is unchanged.";
+            var remedy = db is SqlConnection
+                ? "Give the site's database account permission to drop and create tables in the CMS database, for example db_ddladmin, then restart the site."
+                : "Make the database file and its folder writable by the site's account, close other programs that have it open, then restart the site.";
+            throw new StartupFailure(new(description, remedy), description, error);
+        }
+        if (hook is not null) await hook.ReachedAsync("AfterDrop");
+    }
+
+    private static async Task<List<string>> StringsAsync(DbConnection db, string sql, CancellationToken ct, DbTransaction? tx = null)
+    {
         using var command = db.CreateCommand();
-        if (db is SqlConnection) { command.CommandText = DropSql; command.CommandTimeout = 0; await command.ExecuteNonQueryAsync(ct); return; }
-        var tables = await TableNamesAsync(db, ct);
-        await using var tx = await db.BeginTransactionAsync(ct);
         command.Transaction = tx;
-        foreach (var table in Tables)
-        {
-            command.CommandText = $"DROP TABLE IF EXISTS [{table}]";
-            await command.ExecuteNonQueryAsync(ct);
-        }
-        if (tables.Contains("__EFMigrationsHistory"))
-        {
-            command.CommandText = "DELETE FROM __EFMigrationsHistory WHERE MigrationId IN (" + string.Join(",", SqliteMigrations.Select(m => $"'{m}'")) + ")";
-            await command.ExecuteNonQueryAsync(ct);
-        }
-        await tx.CommitAsync(ct);
-    }
-
-    // A managed file can contain application data too. In that case keep the file and
-    // use the same table-scoped reset as an explicitly configured SQLite database.
-    private static async Task<bool> ContainsOnlyCmsAsync(DbConnection db, CancellationToken ct)
-    {
-        var names = await TableNamesAsync(db, ct);
-        if (names.Except(Tables.Concat(["__EFMigrationsHistory", "__EFMigrationsLock"]), StringComparer.OrdinalIgnoreCase).Any()) return false;
-        if ((await StringsAsync(db, "SELECT name FROM sqlite_schema WHERE type IN ('view','trigger')", ct)).Count != 0) return false;
-        return !names.Contains("__EFMigrationsHistory") ||
-            !(await StringsAsync(db, "SELECT MigrationId FROM __EFMigrationsHistory", ct)).Except(SqliteMigrations).Any();
-    }
-
-    private static async Task<List<string>> StringsAsync(DbConnection db, string sql, CancellationToken ct)
-    {
-        using var command = db.CreateCommand();
         command.CommandText = sql;
         await using var rows = await command.ExecuteReaderAsync(ct);
         var values = new List<string>();

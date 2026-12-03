@@ -5,15 +5,12 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Umbraco.Cms.Core.Models;
-using File = System.IO.File;
 
 namespace UmbracoAppHost.Hosting;
 
-/// <summary>The account snapshot for one reinstall journal. Only the protected payload is written to disk.</summary>
 internal static partial class ReinstallAccounts
 {
-    private const string ArchiveFile = "accounts.protected";
-    private sealed class Row : Dictionary<string, string?>
+    internal sealed class Row : Dictionary<string, string?>
     {
         public Row() : base(StringComparer.OrdinalIgnoreCase) { }
         public string Text(string column) => this[column] ?? throw new InvalidDataException($"Missing account field {column}.");
@@ -24,12 +21,11 @@ internal static partial class ReinstallAccounts
             ? DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) : null;
     }
 
-    private sealed class Archive
+    internal sealed class Archive
     {
         public required int Version { get; init; }
         public required Dictionary<string, List<Row>> Tables { get; init; }
         public List<Row> this[string table] => Tables[table];
-        public IReadOnlyDictionary<int, Guid> MemberKeys() => this["Members"].ToDictionary(x => x.Number("nodeId"), x => x.Key());
     }
 
     // Only account and access records cross the reinstall. Resolve content references against the original database.
@@ -40,7 +36,7 @@ internal static partial class ReinstallAccounts
                    lastLoginDate,emailConfirmedDate,invitedDate,createDate,updateDate,kind,avatar FROM umbracoUser
             """),
         ("Groups", """
-            SELECT g.id,g.[key],g.userGroupAlias,g.userGroupName,g.[Description],g.userGroupDefaultPermissions,
+            SELECT g.id,g.[key],g.userGroupAlias,g.userGroupName,g.[Description],
                    g.createDate,g.updateDate,g.icon,g.hasAccessToAllLanguages,
                    g.startContentId,g.startMediaId,g.startElementId,
                    c.uniqueId AS contentKey,m.uniqueId AS mediaKey,e.uniqueId AS elementKey FROM umbracoUserGroup g
@@ -98,11 +94,9 @@ internal static partial class ReinstallAccounts
         ("AccessRules", "SELECT id,accessId,ruleType,ruleValue FROM umbracoAccessRule")
     ];
 
-    public static async Task<IReadOnlyDictionary<int, Guid>> CaptureAsync(DbConnection source, string journalDirectory,
+    public static async Task<byte[]> CaptureAsync(DbConnection source,
         IDataProtectionProvider protection, CancellationToken ct)
     {
-        var target = Path.Combine(journalDirectory, ArchiveFile);
-        if (File.Exists(target)) return ReadMemberKeys(journalDirectory, protection);
         if (source.State != ConnectionState.Open) await source.OpenAsync(ct);
         var snapshot = new Archive { Version = 1, Tables = [] };
         await using (var transaction = await source.BeginTransactionAsync(IsolationLevel.Serializable, ct))
@@ -140,36 +134,14 @@ internal static partial class ReinstallAccounts
             await transaction.CommitAsync(ct);
         }
 
-        Directory.CreateDirectory(journalDirectory);
-        var temporary = Path.Combine(journalDirectory, Path.GetRandomFileName());
         var plaintext = JsonSerializer.SerializeToUtf8Bytes(snapshot);
-        try
-        {
-            var encrypted = Protector(journalDirectory, protection).Protect(plaintext);
-            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                await output.WriteAsync(encrypted, ct);
-                output.Flush(flushToDisk: true);
-            }
-            File.Move(temporary, target);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(plaintext);
-            File.Delete(temporary);
-        }
-        return ReadMemberKeys(journalDirectory, protection);
+        try { return protection.CreateProtector("UmbracoAppHost.ReinstallAccounts.v1").Protect(plaintext); }
+        finally { CryptographicOperations.ZeroMemory(plaintext); }
     }
 
-    public static IReadOnlyDictionary<int, Guid> ReadMemberKeys(string journalDirectory, IDataProtectionProvider protection)
-        => Read(journalDirectory, protection).MemberKeys();
-
-    private static IDataProtector Protector(string directory, IDataProtectionProvider provider)
-        => provider.CreateProtector("UmbracoAppHost.ReinstallAccounts.v1", new DirectoryInfo(directory).Name);
-
-    private static Archive Read(string directory, IDataProtectionProvider protection)
+    internal static Archive Read(byte[] accounts, IDataProtectionProvider protection)
     {
-        var bytes = Protector(directory, protection).Unprotect(File.ReadAllBytes(Path.Combine(directory, ArchiveFile)));
+        var bytes = protection.CreateProtector("UmbracoAppHost.ReinstallAccounts.v1").Unprotect(accounts);
         try
         {
             var data = JsonSerializer.Deserialize<Archive>(bytes);
@@ -177,20 +149,6 @@ internal static partial class ReinstallAccounts
                 throw new InvalidDataException("The reinstall account archive is incomplete or uses an unsupported format.");
             if (!data["Users"].Any(u => u.Number("id") == -1 && u.Key() == Umbraco.Cms.Core.Constants.Security.SuperUserKey))
                 throw new InvalidDataException("The account archive is missing the built-in administrator.");
-            foreach (var group in data["Groups"])
-            {
-                if ((group["startContentId"] != null && group["contentKey"] == null)
-                    || (group["startMediaId"] != null && group["mediaKey"] == null)
-                    || (group["startElementId"] != null && group["elementKey"] == null))
-                    throw new InvalidDataException($"User group {group.Key()} has an unresolved start node.");
-            }
-            foreach (var start in data["Starts"]) _ = start.Key("nodeKey");
-            foreach (var entry in data["Access"])
-            {
-                _ = entry.Key("protectedKey");
-                _ = entry.Key("loginKey");
-                _ = entry.Key("errorKey");
-            }
             return data;
         }
         finally { CryptographicOperations.ZeroMemory(bytes); }

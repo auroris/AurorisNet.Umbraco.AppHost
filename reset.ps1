@@ -17,8 +17,6 @@ $InstanceRoot = [IO.Path]::GetFullPath($InstanceRoot)
 if (!(Test-Path -LiteralPath $InstanceRoot)) { Write-Host "Nothing to reset: $InstanceRoot does not exist."; return }
 # An interrupted update's journal needs the application backup that a reset deletes, so the update is finished first.
 # The check is repeated under the run lock, which an update holds while it writes the journal.
-$upgrade = Get-SafePath $InstanceRoot '.apphost/upgrade/active.json'
-if ([IO.File]::Exists($upgrade)) { throw 'An upgrade by reinstall is in progress. Start the same release to finish recovery before resetting.' }
 $journal = Join-Path $InstanceRoot '.apphost/pending-update'
 $interrupted = 'An application update was interrupted. Run update-site.ps1 again to finish it, then reset the site.'
 if (Test-Path -LiteralPath $journal) { throw $interrupted }
@@ -52,7 +50,6 @@ $lockPath = Join-Path $InstanceRoot '.apphost/run.lock'
 try { $lease = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
 catch [IO.IOException] { throw 'Stop the website in Visual Studio before resetting it.' }
 try {
-    if ([IO.File]::Exists($upgrade)) { throw 'An upgrade by reinstall is in progress. Finish recovery before resetting.' }
     if (Test-Path -LiteralPath $journal) { throw $interrupted }
     # Backoffice edits are exported to the working folder. They survive a reset only once they are copied into the saved export.
     if ($downstream) {
@@ -78,7 +75,7 @@ try {
         $answer = $Host.UI.PromptForChoice('Unsaved uSync changes', "Reset now and lose these $($unsaved.Count) change(s)?", $choices, 1)
         if ($answer -ne 0) { Write-Host 'Reset cancelled. Nothing was changed.'; return }
     }
-    $targets = @('data', 'media', 'uSync', 'instance.json', '.apphost/runtime.json', '.apphost/backups', '.apphost/staging', '.apphost/installed-release.json', '.apphost/upgrade') |
+    $targets = @('data', 'media', 'uSync', 'instance.json', '.apphost/runtime.json', '.apphost/backups', '.apphost/staging', '.apphost/upgrade') |
         ForEach-Object { Get-SafePath $InstanceRoot $_ }
     $targets += Get-SafePath $projectRoot 'umbraco/Data/TEMP'
     foreach ($target in $targets) { if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force } }

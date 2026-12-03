@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.HealthChecks;
@@ -29,11 +28,12 @@ public sealed class USyncExportHealthCheck(IServiceScopeFactory scopes) : Health
 
         var results = new List<HealthCheckStatus>();
         var instance = services.GetService<AppHostInstance>();
-        var state = instance is null ? null : Path.Combine(instance.Root, ".apphost");
-        var installed = state is null ? null : Path.Combine(state, "installed-release.json");
-        var shipped = System.IO.File.Exists(installed)
-            ? JsonSerializer.Deserialize<ReinstallFiles.Manifest>(await System.IO.File.ReadAllTextAsync(installed))!.RegisteredKeys.ToHashSet()
-            : USyncExportLedger.AppHost.Select(entry => entry.Key).ToHashSet();
+        await using var db = instance is null ? null : await services.GetRequiredService<ReinstallDatabase>().OpenAsync(default);
+        var installation = db is null ? null : await ReinstallDatabase.ReadAsync(db, await ReinstallDatabase.TableNamesAsync(db, default), default);
+        var shipped = installation?.Manifest?.RegisteredKeys.ToHashSet() ?? USyncExportLedger.AppHost.Select(entry => entry.Key).ToHashSet();
+        if (installation?.Report is { } report)
+            foreach (var (name, entries) in report.Lists().Where(list => list.Entries.Length > 0))
+                results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"Last reinstall — {name}: {string.Join(", ", entries)}")) { ResultType = StatusResultType.Warning });
         foreach (var (kind, objectType, label) in new[] {
             ("Content", UmbracoObjectTypes.Document, "Pages"), ("Media", UmbracoObjectTypes.Media, "Media"), ("Element", UmbracoObjectTypes.Element, "Library") })
         {
@@ -76,23 +76,6 @@ public sealed class USyncExportHealthCheck(IServiceScopeFactory scopes) : Health
                 results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"{label} — The export check could not finish. {error.Message}")) {
                     ResultType = StatusResultType.Error,
                 });
-            }
-        }
-        var journals = state is null ? null : Path.Combine(state, "upgrade");
-        if (Directory.Exists(journals))
-        {
-            // completed.json is written last. Ignore interrupted rehearsals and journals still under construction.
-            var last = Directory.EnumerateDirectories(journals).Select(d => new FileInfo(Path.Combine(d, "completed.json")))
-                .Where(f => f.Exists).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
-            if (last is not null)
-            {
-                var report = Path.Combine(last.DirectoryName!, "content-restore.json");
-                if (System.IO.File.Exists(report) && JsonSerializer.Deserialize<ReinstallFiles.CleanupReport>(await System.IO.File.ReadAllTextAsync(report)) is { } cleanup &&
-                    (cleanup.Recycled.Length != 0 || cleanup.SetAside.Length != 0))
-                {
-                    var summary = $"Last reinstall — pages moved to the recycle bin: {string.Join(", ", cleanup.Recycled)}. Files set aside: {string.Join(", ", cleanup.SetAside)}.";
-                    results.Add(new HealthCheckStatus(WebUtility.HtmlEncode(summary)) { ResultType = StatusResultType.Warning });
-                }
             }
         }
         return results;

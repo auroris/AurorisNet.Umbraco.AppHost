@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Umbraco.Cms.Core.Models.ContentEditing;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
@@ -36,7 +36,9 @@ public sealed class SiteContentReinstallTests
             }, TestContext.Current.CancellationToken));
             Assert.Contains("uSync could not restore the site", error.ToString());
             Assert.Contains("bad-item.config", error.ToString());
-            Assert.False(File.Exists(Path.Combine(temp.FullName, "instance", ".apphost", "installed-release.json")));
+            using var db = new SqliteConnection($"Data Source={Path.Combine(temp.FullName, "umbraco.db")};Pooling=False");
+            await db.OpenAsync(TestContext.Current.CancellationToken);
+            Assert.DoesNotContain("appHostInstallation", await ReinstallDatabase.TableNamesAsync(db, TestContext.Current.CancellationToken));
         }
         finally { DeleteTestSite(temp); }
     }
@@ -86,6 +88,37 @@ public sealed class SiteContentReinstallTests
             var typeTemplate = host.Files.Single(f => f.Path == "ContentTypes/reportpage.config").Xml;
             var stableType = WriteType(export, typeTemplate, "retainedPage");
             var oldType = WriteType(export, typeTemplate, "retiredPage");
+            var elementTypeFile = WriteType(export, typeTemplate, "fixtureLibraryElement");
+            var elementType = XElement.Load(elementTypeFile);
+            var elementInfo = elementType.Element("Info")!;
+            elementInfo.SetElementValue("IsElement", true);
+            elementInfo.SetElementValue("AllowedInLibrary", true);
+            var libraryProperty = new XElement(typeTemplate.Element("GenericProperties")!.Elements().Single());
+            libraryProperty.SetElementValue("Key", Guid.NewGuid());
+            libraryProperty.SetElementValue("Alias", "libraryText");
+            libraryProperty.SetElementValue("Name", "Library text");
+            elementType.Element("GenericProperties")!.Add(libraryProperty);
+            var libraryTab = new XElement(typeTemplate.Element("Tabs")!.Elements().Single());
+            libraryTab.SetElementValue("Key", Guid.NewGuid());
+            elementType.Element("Tabs")!.Add(libraryTab);
+            elementType.Save(elementTypeFile);
+            var editedElement = Guid.NewGuid();
+            var deletedElement = Guid.NewGuid();
+            var changedElement = Guid.NewGuid();
+            var library = Directory.CreateDirectory(Path.Combine(export, "Element"));
+            void ShipElement(Guid key, string name, string value = "Original value")
+            {
+                var element = new XElement("Element", new XAttribute("Key", key), new XAttribute("Alias", name), new XAttribute("Level", 1),
+                    new XElement("Info", new XElement("Parent", new XAttribute("Key", Guid.Empty)), new XElement("Path", "/" + name),
+                        new XElement("Trashed", false), new XElement("ContentType", "fixtureLibraryElement"),
+                        new XElement("CreateDate", "2026-01-01T00:00:00"), new XElement("NodeName", new XAttribute("Default", name)),
+                        new XElement("SortOrder", 0), new XElement("Published", new XAttribute("Default", true)), new XElement("Schedule")),
+                    new XElement("Properties", new XElement("libraryText", new XElement("Value", value))));
+                element.Save(Path.Combine(library.FullName, name.ToLowerInvariant().Replace(' ', '-') + ".config"));
+            }
+            ShipElement(editedElement, "Edit locally");
+            ShipElement(deletedElement, "Delete locally");
+            ShipElement(changedElement, "Release edit");
             var pageTemplate = host.Files.Single(f => f.Path == "Content/data-sources.config").Xml;
             var parentKey = Guid.NewGuid();
             Directory.CreateDirectory(Path.Combine(export, "Content"));
@@ -151,6 +184,11 @@ public sealed class SiteContentReinstallTests
                 var user = (await services.GetRequiredService<IUserService>().GetAsync(Constants.Security.SuperUserKey))!;
                 notifications.SetNotifications(user, page, ["U"]);
                 Assert.NotEmpty(notifications.GetEntityNotifications(page) ?? []);
+                var elements = services.GetRequiredService<IElementEditingService>();
+                var edit = new ElementUpdateModel { Variants = [new() { Name = "Edit locally" }],
+                    Properties = [new() { Alias = "libraryText", Value = "Local edit" }] };
+                Assert.True((await elements.UpdateAndPublishAsync(editedElement, edit, new HashSet<string>(), Constants.Security.SuperUserKey)).Success);
+                Assert.True((await elements.DeleteAsync(deletedElement, Constants.Security.SuperUserKey)).Success);
                 var handlers = services.GetRequiredService<ISyncHandlerFactory>()
                     .GetValidHandlers(new SyncHandlerOptions { Action = HandlerActions.Export });
                 var actions = await services.GetRequiredService<ISyncService>().ExportAsync(first.USyncFolder, handlers, null);
@@ -161,6 +199,7 @@ public sealed class SiteContentReinstallTests
                 rejectedExport = await File.ReadAllBytesAsync(original, ct);
             }
 
+            ShipElement(changedElement, "Release edit", "New shipped value");
             File.Delete(oldType);
             File.Delete(parentFile);
             var shared = host.Files.Single(f => f.Path == "ContentTypes/reportpage.config");
@@ -188,6 +227,10 @@ public sealed class SiteContentReinstallTests
                 var types = services.GetRequiredService<IContentTypeService>();
                 Assert.Null(contents.GetById(parentKey));
                 Assert.Null(types.Get("retiredPage"));
+                var elements = services.GetRequiredService<IElementEditingService>();
+                Assert.Equal("Local edit", (await elements.GetAsync(editedElement))!.GetValue<string>("libraryText"));
+                Assert.Null(await elements.GetAsync(deletedElement));
+                Assert.Equal("New shipped value", (await elements.GetAsync(changedElement))!.GetValue<string>("libraryText"));
                 Assert.True(contents.GetById(orphan)!.Trashed);
                 Assert.True(contents.GetById(child)!.Trashed);
                 Assert.Null(contents.GetById(rejected));
@@ -210,11 +253,11 @@ public sealed class SiteContentReinstallTests
                 var aside = Path.Combine(after.InstanceRoot, "uSync-set-aside", rejectedPath);
                 Assert.Equal(rejectedExport, await File.ReadAllBytesAsync(aside, ct));
                 Assert.False(File.Exists(Path.Combine(after.USyncFolder, rejectedPath)));
-                var journal = Assert.Single(Directory.GetDirectories(Path.Combine(after.InstanceRoot, ".apphost", "upgrade")));
-                Assert.True(File.Exists(Path.Combine(journal, "completed.json")));
-                var report = JsonSerializer.Deserialize<ReinstallFiles.CleanupReport>(await File.ReadAllTextAsync(Path.Combine(journal, "content-restore.json"), ct))!;
-                Assert.Contains(orphan, report.Recycled);
-                Assert.Contains(aside, report.SetAside.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+                await using var db = await services.GetRequiredService<ReinstallDatabase>().OpenAsync(ct);
+                var record = await ReinstallDatabase.ReadAsync(db!, await ReinstallDatabase.TableNamesAsync(db!, ct), ct);
+                var report = Assert.IsType<ReinstallReport>(record!.Report);
+                Assert.Contains(report.Recycled, item => item.Contains(orphan.ToString()));
+                Assert.Contains(Path.GetRelativePath(after.InstanceRoot, aside), report.SetAside, StringComparer.OrdinalIgnoreCase);
                 upgradedProperties = SharedProperties(types);
                 Assert.Contains("projectReleaseProperty", upgradedProperties);
             }

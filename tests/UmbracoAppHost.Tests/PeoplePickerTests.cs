@@ -16,6 +16,19 @@ public sealed class PeoplePickerTests
     };
     private static PeoplePickerDefinition Picker(PeoplePickerSettings? settings = null) => new(Guid.NewGuid(), Guid.NewGuid(), settings ?? Settings);
 
+    [Theory]
+    [InlineData("", "0", "OU=Default,DC=example,DC=test")]
+    [InlineData("", "1", "")]
+    [InlineData("OU=Authored,DC=example,DC=test", "0", "OU=Authored,DC=example,DC=test")]
+    public void Only_an_empty_local_search_uses_the_configured_user_root(string searchRoot, string entireDomain, string expected)
+    {
+        var settings = PeoplePickerSettings.Read(key => key switch {
+            "identityField" => "sid", "nameField" => "name", "searchRoot" => searchRoot,
+            "entireDomain" => entireDomain, _ => "",
+        }, " OU=Default,DC=example,DC=test ");
+        Assert.Equal(expected, settings.SearchRoot);
+    }
+
     [Fact]
     public void Published_false_values_survive_reading_and_fingerprinting()
     {
