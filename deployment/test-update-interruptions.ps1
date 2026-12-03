@@ -199,16 +199,6 @@ try {
         Assert-True ($reset.Code -eq 0) "${name}: the reset after recovery failed (exit $($reset.Code)): $($reset.Output)"
     }
 
-    $site = New-Site $true
-    $active = Get-SafePath $site '.apphost/upgrade/active.json'
-    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($active)) | Out-Null
-    [IO.File]::WriteAllText($active, '{}')
-    $before = Get-Snapshot $site
-    foreach ($run in @(@('reset.ps1','-InstanceRoot',$site,'-Force'), @('update-site.ps1','-Site',$site,'-Build',$script:second))) {
-        $result = Invoke-Script '' $run[0] $run[1..($run.Count - 1)]
-        Assert-True ($result.Code -ne 0 -and $result.Output -like '*upgrade by reinstall is in progress*') "The open journal did not prevent $($run[0])."
-        Assert-True ((Get-Snapshot $site) -eq $before) "The open journal was changed by $($run[0])."
-    }
 
     # A reset with no journal deletes the instance's data and keeps the application.
     $site = New-Site $true

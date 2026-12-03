@@ -79,7 +79,7 @@ internal static class USyncFiles
     }
 
     // Startup can resolve uSync settings concurrently. Publish complete files and keep the first writer's copy.
-    private static bool CopyMissing(string target, Func<Stream> openSource)
+    internal static bool CopyMissing(string target, Func<Stream> openSource)
     {
         var directory = Path.GetDirectoryName(target)!;
         Directory.CreateDirectory(directory);

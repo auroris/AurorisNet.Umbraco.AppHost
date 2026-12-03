@@ -26,7 +26,14 @@ public static class AppHostStartup
                 await app.UseUmbracoAppHostAsync<THost>();
                 var runtime = app.Services.GetRequiredService<Umbraco.Cms.Core.Services.IRuntimeState>();
                 if (runtime.Level == Umbraco.Cms.Core.RuntimeLevel.BootFailed)
+                {
+                    if (app.Services.GetService<ReinstallUpgrade>()?.Closed == true)
+                    {
+                        const string description = "This site's upgrade by reinstall failed.";
+                        throw new StartupFailure(new(description, "Read the site log, correct the cause, then restart the site to repeat the upgrade. To go back instead, restore the pre-upgrade backups of the database and the site folder."), description, runtime.BootFailedException);
+                    }
                     throw new InvalidOperationException("Umbraco reported a boot failure.", runtime.BootFailedException);
+                }
             }
             catch (Exception error) when (error is not (OperationCanceledException or HostAbortedException)
                 && !cancellationToken.IsCancellationRequested)

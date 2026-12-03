@@ -37,6 +37,15 @@ public sealed class DropUmbracoTablesTests
             await using (await TestSite.StartAsync(options, TestContext.Current.CancellationToken)) { }
             using var db = new SqlConnection(connectionString);
             db.Open();
+            void Drop()
+            {
+                using var tx = db.BeginTransaction();
+                using var command = db.CreateCommand();
+                command.Transaction = tx;
+                command.CommandText = drop;
+                command.ExecuteNonQuery();
+                tx.Commit();
+            }
             var installedTables = Count(db, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')");
             var installedMigrations = Count(db, "SELECT COUNT(*) FROM dbo.__EFMigrationsHistory");
             Assert.True(installedTables > 1);
@@ -47,7 +56,7 @@ public sealed class DropUmbracoTablesTests
             Execute(db, "CREATE SCHEMA tenant AUTHORIZATION tenant");
             Execute(db, "CREATE TABLE tenant.umbracoUser (id int PRIMARY KEY)");
             Execute(db, "EXECUTE AS USER = 'tenant'");
-            Execute(db, drop);
+            Drop();
             Execute(db, "REVERT");
             Assert.Equal(0, Count(db, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('tenant')"));
 
@@ -57,18 +66,19 @@ public sealed class DropUmbracoTablesTests
                 INSERT dbo.__EFMigrationsHistory (MigrationId, ProductVersion) VALUES ('site_migration', '1.0');
                 """);
             // A dependent table outside the drop set makes the entire drop roll back.
-            Assert.Throws<SqlException>(() => Execute(db, drop));
+            Assert.Throws<SqlException>(() => Drop());
             Assert.Equal(installedTables + 1, Count(db, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')"));
             Assert.Equal(installedMigrations + 1, Count(db, "SELECT COUNT(*) FROM dbo.__EFMigrationsHistory"));
 
             Execute(db, "ALTER TABLE dbo.SiteTable DROP CONSTRAINT FK_Site_User");
-            Execute(db, drop);
-            Execute(db, drop);
-            Assert.Equal(2, Count(db, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')"));
+            Drop();
+            Drop();
+            Assert.Equal(3, Count(db, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')"));
             Assert.Equal(1, Count(db, "SELECT COUNT(*) FROM dbo.SiteTable WHERE UserId = -1"));
             Assert.Equal(1, Count(db, "SELECT COUNT(*) FROM dbo.__EFMigrationsHistory"));
             Assert.Equal(1, Count(db, "SELECT COUNT(*) FROM dbo.__EFMigrationsHistory WHERE MigrationId = 'site_migration'"));
 
+            Execute(db, "DROP TABLE appHostInstallation");
             // The normal unattended installer must be able to rebuild its schema in this same database.
             await using (await TestSite.StartAsync(options, TestContext.Current.CancellationToken)) { }
             Assert.Equal(installedTables + 1, Count(db, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')"));

@@ -1,5 +1,10 @@
+using AurorisNet.AppBlocks.Setup;
+using UmbracoAppHost.Themes;
+using System.Data.Common;
+using System.Xml.Linq;
 using System.Security.Cryptography;
 using BreakGlass;
+using IdentityServer.Sso;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Data.SqlClient;
@@ -32,7 +37,23 @@ public sealed class ReinstallAccountTests
     [Fact]
     public Task Configured_BreakGlass_applies_to_the_restored_administrator() => RoundTrip(false, breakGlass: true);
 
-    private static async Task RoundTrip(bool sqlServer, bool breakGlass = false)
+    [Theory]
+    [InlineData("BeforeCommit")]
+    [InlineData("AfterDrop")]
+    [InlineData("BeforeRecord")]
+    [InlineData("AfterRecord")]
+    public Task Interrupted_sqlite_reinstall_resumes_from_the_database(string step) => RoundTrip(false, crash: step);
+
+    [Fact]
+    public Task A_corrected_release_is_staged_after_a_partial_install() => RoundTrip(false, crash: "BeforeRecord", corrected: true);
+
+    [Fact]
+    public Task Restoring_the_database_restores_its_release_state() => RoundTrip(false, restoreBackup: true);
+
+    [LocalDbFact]
+    public Task A_blocked_sql_server_drop_preserves_the_original_install() => RoundTrip(true, crash: "BeforeCommit");
+
+    private static async Task RoundTrip(bool sqlServer, bool breakGlass = false, string? crash = null, bool corrected = false, bool restoreBackup = false)
     {
         var ct = TestContext.Current.CancellationToken;
         var temp = Directory.CreateTempSubdirectory("apphost-account-reinstall-").FullName;
@@ -51,33 +72,45 @@ public sealed class ReinstallAccountTests
         {
             var connection = sqlServer ? server + ";Database=" + database
                 : new SqliteConnectionStringBuilder { DataSource = Path.Combine(temp, "accounts.db"), Pooling = false }.ToString();
+            string? interrupt = null;
+            var export = Directory.CreateDirectory(Path.Combine(temp, "export", "Dictionary"));
+            var dictionaryKey = Guid.NewGuid();
+            void Ship(string text) => new XElement("Dictionary", new XAttribute("Key", dictionaryKey), new XAttribute("Alias", "reinstall-check"),
+                new XAttribute("Level", 0), new XElement("Info"), new XElement("Translations", new XElement("Translation", new XAttribute("Language", "en"), text)))
+                .Save(Path.Combine(export.FullName, "check.config"));
+            Ship("Original");
             var options = new TestSiteOptions {
                 Application = typeof(Program).Assembly, Root = temp, UseInstallSnapshot = false,
                 Settings = {
-                    ["ConnectionStrings:umbracoDbDSN"] = connection,
+                    ["ConnectionStrings:umbracoDbDSN"] = restoreBackup ? "" : connection,
+                    [USyncFiles.HostExportSetting] = export.Parent!.FullName,
                     ["ConnectionStrings:umbracoDbDSN_ProviderName"] = sqlServer ? "Microsoft.Data.SqlClient" : "Microsoft.Data.Sqlite",
                     ["Accounts:BackOffice:Source"] = "Umbraco", ["Accounts:Members:Source"] = "Umbraco",
                     [BreakGlassSettings.DebugSignInKey] = "false",
                 },
-                ConfigureBuilder = b => b.Services.AddSingleton<IDataProtectionProvider>(protection),
+                ConfigureBuilder = b => {
+                    b.Services.AddSingleton<IDataProtectionProvider>(protection);
+                    b.Services.AddSingleton(new ReinstallTestHook(step => step == interrupt ? throw new IOException("Interrupted at " + step) : Task.CompletedTask));
+                },
                 ConfigureApp = app => app.MapGet("/__tests/account-access/{id:int}", async (int id, IPublicAccessChecker checker) =>
                     (await checker.HasMemberAccessToContentAsync(id)).ToString()),
             };
             Guid memberKey, userKey, groupKey, userGroupKey, externalKey, pageKey;
-            int oldMemberId, oldUserId, oldGroupId;
+            int oldUserId, oldGroupId;
             const string password = "Test-member-Only!42", editorPassword = "Test-editor-Only!42", adminPassword = "Test-administrator-Only!42";
             const string recoveryName = "recovery@example.invalid", recoveryPassword = "Test-recovery-Only!42";
             var factor = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-            const string group = "Reinstall readers", providerName = "UmbracoMembers.Domain";
+            const string group = "Reinstall readers";
+            string providerName;
             string state;
             await using (var before = await TestSite.StartAsync(options, ct))
             {
                 state = Path.Combine(before.InstanceRoot, ".apphost");
+                if (restoreBackup) connection = $"Data Source={Path.Combine(before.InstanceRoot, "data", "Umbraco.sqlite.db")};Pooling=False";
                 using var scope = before.CreateScope();
                 var services = scope.ServiceProvider;
                 var member = before.CreateMember("restore.member", "restore.member@example.invalid", "Restore member", group);
                 memberKey = member.Key;
-                oldMemberId = member.Id;
                 member.SetValue("umbracoMemberComments", "Comments restored by alias");
                 Assert.True(services.GetRequiredService<IMemberService>().Save(member).Success);
                 await before.SetPasswordAsync(member, password);
@@ -91,10 +124,19 @@ public sealed class ReinstallAccountTests
                 administrator.Email = "owner@example.invalid";
                 services.GetRequiredService<IUserService>().Save(administrator);
                 await before.SetPasswordAsync(administrator, adminPassword);
+                var loginProvider = services.GetRequiredService<SsoProviderCatalog>().BackOffice.First();
+                providerName = loginProvider.MemberScheme;
                 before.LinkWindowsIdentity(memberKey, "sid-of-test-member", providerName);
                 await services.GetRequiredService<ITwoFactorLoginService>().SaveAsync(new TwoFactorLogin {
                     UserOrMemberKey = memberKey, ProviderName = "fixture-two-factor", Secret = factor,
                 });
+                foreach (var account in new[] { Constants.Security.SuperUserKey, userKey })
+                {
+                    before.LinkWindowsIdentity(account, $"sid-{account}", loginProvider.BackOfficeScheme);
+                    await services.GetRequiredService<ITwoFactorLoginService>().SaveAsync(new TwoFactorLogin {
+                        UserOrMemberKey = account, ProviderName = "fixture-two-factor", Secret = factor,
+                    });
+                }
                 groupKey = (await services.GetRequiredService<IMemberGroupService>().GetByNameAsync(group))!.Key;
                 var externals = services.GetRequiredService<IExternalMemberService>();
                 var external = await externals.CreateAsync(new ExternalMemberIdentity {
@@ -139,20 +181,163 @@ public sealed class ReinstallAccountTests
                 var actions = await services.GetRequiredService<ISyncService>().ExportAsync(before.USyncFolder, handlers, null);
                 Assert.All(actions, action => Assert.True(action.Success, action.Message));
             }
-            // The first supported release candidate predates the release marker.
-            File.Delete(Path.Combine(state, "installed-release.json"));
+            object? Sql(string statement)
+            {
+                using DbConnection db = sqlServer ? new SqlConnection(connection) : new SqliteConnection(connection);
+                db.Open();
+                using var command = db.CreateCommand();
+                command.CommandText = statement;
+                return command.ExecuteScalar();
+            }
+            var originalRelease = Sql("SELECT release FROM appHostInstallation WHERE id=1");
+            Sql("CREATE TABLE applicationCases(id int PRIMARY KEY, title varchar(50))");
+            Sql("INSERT INTO applicationCases VALUES(1,'Original case')");
+            if (crash is null && !restoreBackup && !breakGlass)
+            {
+                // A changed release runs preflight; every refusal must leave the recorded release and the accounts intact.
+                Ship("Inspect");
+                async Task Refuses(string problem)
+                {
+                    await Assert.ThrowsAsync<StartupFailure>(() => TestSite.StartAsync(options, ct));
+                    using var json = System.Text.Json.JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(state, "upgrade", "inspection.json"), ct));
+                    Assert.Contains(json.RootElement.GetProperty("Problems").EnumerateArray(), p => p.GetString()!.Contains(problem, StringComparison.OrdinalIgnoreCase));
+                    Assert.Equal(originalRelease, Sql("SELECT release FROM appHostInstallation WHERE id=1"));
+                    Assert.Equal(DBNull.Value, Sql("SELECT accounts FROM appHostInstallation WHERE id=1"));
+                    Assert.Equal(1, Convert.ToInt32(Sql("SELECT COUNT(*) FROM cmsMember WHERE LoginName='restore.member'")));
+                }
+                Sql("CREATE TABLE outsideReference (userId int REFERENCES umbracoUser(id))");
+                await Refuses("references a CMS table");
+                Sql("DROP TABLE outsideReference");
+                if (sqlServer)
+                {
+                    Sql("CREATE VIEW dbo.readUsers WITH SCHEMABINDING AS SELECT id FROM dbo.umbracoUser");
+                    await Refuses("Schema-bound object [dbo].[readUsers] references a CMS table.");
+                    Sql("DROP VIEW dbo.readUsers");
+                    var login = "apphost_reader_" + Guid.NewGuid().ToString("N");
+                    var loginPassword = "Test!" + Guid.NewGuid().ToString("N");
+                    Sql($"CREATE LOGIN [{login}] WITH PASSWORD='{loginPassword}'; CREATE USER [{login}] FOR LOGIN [{login}] WITH DEFAULT_SCHEMA=dbo; ALTER ROLE db_datareader ADD MEMBER [{login}]");
+                    try
+                    {
+                        options.StartSettings["ConnectionStrings:umbracoDbDSN"] = new SqlConnectionStringBuilder(connection) {
+                            IntegratedSecurity = false, UserID = login, Password = loginPassword,
+                        }.ConnectionString;
+                        await Refuses("Missing DROP permission");
+                    }
+                    finally
+                    {
+                        options.StartSettings.Remove("ConnectionStrings:umbracoDbDSN");
+                        Sql($"DROP USER [{login}]; DROP LOGIN [{login}]");
+                    }
+                }
+                else
+                {
+                    foreach (var (setting, value) in new[] {
+                        ("Umbraco:CMS:Unattended:InstallUnattended", "false"), ("uSync:Settings:ImportOnFirstBoot", "false"),
+                        ("uSync:Settings:FirstBootGroup", "Settings"), ("uSync:Settings:FailOnMissingParent", "true"),
+                        ("uSync:Sets:Default:HandlerDefaults:FailOnMissingParent", "true"), ("uSync:Sets:Default:Handlers:ContentHandler:FailOnMissingParent", "true")
+                    })
+                    {
+                        options.StartSettings[setting] = value;
+                        await Refuses(setting);
+                        options.StartSettings.Remove(setting);
+                    }
+                    var working = Path.Combine(Directory.GetParent(state)!.FullName, "uSync");
+                    var saved = working + "-saved";
+                    Directory.Move(working, saved);
+                    try
+                    {
+                        File.WriteAllText(working, "Fixture blocks the working folder.");
+                        await Refuses("uSync folder");
+                    }
+                    finally { File.Delete(working); Directory.Move(saved, working); }
+                }
+                Ship("Original");
+            }
+            if (crash is null && !restoreBackup) Sql("DROP TABLE appHostInstallation");
+            else if (!restoreBackup) Sql("UPDATE appHostInstallation SET release = NULL WHERE id = 1;");
+            if (restoreBackup) Ship("Updated");
+            if (crash is not null)
+            {
+                if (sqlServer)
+                    Sql("CREATE TRIGGER blockUmbracoDrop ON DATABASE FOR DROP_TABLE AS THROW 50000, 'Drop blocked by test.', 1;");
+                else interrupt = crash;
+                var failure = await Assert.ThrowsAnyAsync<Exception>(() => TestSite.StartAsync(options, ct));
+                interrupt = null;
+                if (crash == "BeforeCommit")
+                {
+                    var refused = Assert.IsType<StartupFailure>(failure);
+                    Assert.Equal("AppHost could not drop Umbraco's tables. The database is unchanged.", Assert.Single(refused.Problems).Description);
+                    Assert.True(Convert.ToInt32(Sql("SELECT COUNT(*) FROM umbracoUser")) > 1);
+                    Assert.Equal(DBNull.Value, Sql("SELECT accounts FROM appHostInstallation WHERE id=1"));
+                    if (sqlServer) Sql("DROP TRIGGER blockUmbracoDrop ON DATABASE");
+                }
+                else
+                {
+                    Assert.Contains("Interrupted at " + crash, failure.ToString());
+                    Assert.Equal(crash == "AfterRecord", Sql("SELECT accounts FROM appHostInstallation WHERE id=1") == DBNull.Value);
+                }
+                if (crash is "AfterDrop" or "BeforeRecord")
+                {
+                    options.StartSettings["UmbracoAppHost:Upgrade:ReportOnly"] = "true";
+                    var refusal = await Assert.ThrowsAsync<StartupFailure>(() => TestSite.StartAsync(options, ct));
+                    Assert.Equal("An upgrade by reinstall is half done.", Assert.Single(refusal.Problems).Description);
+                    options.StartSettings.Remove("UmbracoAppHost:Upgrade:ReportOnly");
+                }
+                if (crash == "AfterDrop")
+                {
+                    var originalProtection = protection;
+                    protection = new EphemeralDataProtectionProvider();
+                    var unreadable = await Assert.ThrowsAsync<StartupFailure>(() => TestSite.StartAsync(options, ct));
+                    Assert.Equal("The account export in appHostInstallation cannot be read.", Assert.Single(unreadable.Problems).Description);
+                    Assert.IsAssignableFrom<CryptographicException>(unreadable.InnerException);
+                    protection = originalProtection;
+                }
+                if (corrected) Ship("Corrected");
+            }
+            if (restoreBackup)
+            {
+                await using (await TestSite.StartAsync(options, ct)) { }
+                var backup = Assert.Single(Directory.GetFiles(Path.Combine(state, "database-backups"), "*.sqlite.db"));
+                using (var source = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = backup, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
+                using (var destination = new SqliteConnection(connection))
+                {
+                    source.Open();
+                    destination.Open();
+                    source.BackupDatabase(destination);
+                }
+                Ship("Original");
+                await using (var recovered = await TestSite.StartAsync(options, ct))
+                    recovered.CreateMember("recovered.member", "recovered@example.invalid", "Recovered member");
+                Ship("Updated");
+            }
             if (breakGlass)
             {
                 options.StartSettings[BreakGlassSettings.AdminUserNameKey] = recoveryName;
                 options.StartSettings[BreakGlassSettings.AdminPasswordKey] = recoveryPassword;
             }
             await using var after = await TestSite.StartAsync(options, ct);
-            var journal = Assert.Single(Directory.EnumerateDirectories(Path.Combine(state, "upgrade")));
-            Assert.True(File.Exists(Path.Combine(journal, "completed.json")));
-            Assert.Equal(memberKey, ReinstallAccounts.ReadMemberKeys(journal, protection)[oldMemberId]);
-            Assert.Throws<CryptographicException>(() => ReinstallAccounts.ReadMemberKeys(journal, new EphemeralDataProtectionProvider()));
+            Assert.Equal("Original case", Sql("SELECT title FROM applicationCases WHERE id=1"));
+            var recorded = Sql("SELECT release FROM appHostInstallation WHERE id=1");
+            Assert.IsType<string>(recorded);
+            if (corrected || restoreBackup) Assert.NotEqual(originalRelease, recorded);
+            else Assert.Equal(originalRelease, recorded);
+            Assert.Equal(DBNull.Value, Sql("SELECT accounts FROM appHostInstallation WHERE id=1"));
             using var restoredScope = after.CreateScope();
             var restored = restoredScope.ServiceProvider;
+            var shipped = ReinstallFiles.Compose(export.Parent!.FullName, after.USyncFolder, restored.GetServices<ThemeLibrary>(),
+                folder => ReinstallFiles.Tracker(restored, folder), restored.GetService<ReleaseApplication>()?.Assembly, restored.GetServices<PackageDefinitions>());
+            Assert.Equal(shipped.Fingerprint, recorded);
+            if (corrected)
+                Assert.Equal("Corrected", (await restored.GetRequiredService<IDictionaryItemService>().GetAsync("reinstall-check"))!.Translations.Single(t => t.LanguageIsoCode == "en").Value);
+            if (restoreBackup) Assert.NotNull(restored.GetRequiredService<IMemberService>().GetByUsername("recovered.member"));
+            var rootPage = restored.GetRequiredService<IContentService>().GetById(pageKey)!;
+            Assert.False(rootPage.Trashed);
+            Assert.Equal(Constants.System.Root, rootPage.ParentId);
+            foreach (var account in new[] { Constants.Security.SuperUserKey, userKey })
+            {
+                Assert.Contains(restored.GetRequiredService<IExternalLoginWithKeyService>().GetExternalLogins(account), l => l.ProviderKey == $"sid-{account}");
+                Assert.Equal(factor, await restored.GetRequiredService<ITwoFactorLoginService>().GetSecretForUserAndProviderAsync(account, "fixture-two-factor"));
+            }
             var members = restored.GetRequiredService<IMemberManager>();
             var memberIdentity = await members.FindByNameAsync("restore.member");
             Assert.NotNull(memberIdentity);
@@ -188,6 +373,10 @@ public sealed class ReinstallAccountTests
             Assert.Equal(restored.GetRequiredService<IContentService>().GetById(pageKey)!.Id, editorGroup.StartContentId);
             Assert.Equal(pageKey, Assert.Single(editorGroup.GranularPermissions).Key);
             Assert.Contains("Umb.Section.Content", editorGroup.AllowedSections);
+            var nextGroup = await restored.GetRequiredService<IUserGroupService>().CreateAsync(new UserGroup(restored.GetRequiredService<IShortStringHelper>()) {
+                Name = "Next group", Alias = "nextGroup",
+            }, Constants.Security.SuperUserKey, []);
+            Assert.True(nextGroup.Success && nextGroup.Result!.Id > oldGroupId);
             var next = await after.CreateUserAsync("next.editor", "next.editor@example.invalid", "Next editor");
             Assert.True(next.Id > oldUserId);
             var rule = Assert.Single((await restored.GetRequiredService<IPublicAccessService>().GetEntryByContentKeyWithoutAncestorsAsync(pageKey)).Result!.Rules);

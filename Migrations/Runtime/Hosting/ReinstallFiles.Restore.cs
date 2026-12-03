@@ -1,4 +1,5 @@
-using System.Text.Json;
+using System.Xml.Linq;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Services;
 using uSync.BackOffice;
@@ -6,59 +7,89 @@ using uSync.Core;
 
 namespace UmbracoAppHost.Hosting;
 
+internal sealed record ReinstallReport(
+    string[] UnprotectedPages, string[] SkippedStartNodes, string[] Recycled, string[] SetAside,
+    string[] FailedImports, string[] SkippedAccess, string[] SkippedPermissions, string[] SkippedLanguages,
+    string[] SkippedMembers, string[] MembersWithDefaultType, string[] DiscardedPropertyValues,
+    string[] DiscardedShippedPageRules)
+{
+    internal IEnumerable<(string Name, string[] Entries)> Lists()
+    {
+        yield return (nameof(UnprotectedPages), UnprotectedPages);
+        yield return (nameof(SkippedStartNodes), SkippedStartNodes);
+        yield return (nameof(Recycled), Recycled);
+        yield return (nameof(SetAside), SetAside);
+        yield return (nameof(FailedImports), FailedImports);
+        yield return (nameof(SkippedAccess), SkippedAccess);
+        yield return (nameof(SkippedPermissions), SkippedPermissions);
+        yield return (nameof(SkippedLanguages), SkippedLanguages);
+        yield return (nameof(SkippedMembers), SkippedMembers);
+        yield return (nameof(MembersWithDefaultType), MembersWithDefaultType);
+        yield return (nameof(DiscardedPropertyValues), DiscardedPropertyValues);
+        yield return (nameof(DiscardedShippedPageRules), DiscardedShippedPageRules);
+    }
+}
+
 internal static partial class ReinstallFiles
 {
-    internal sealed record CleanupReport(Guid[] Recycled, string[] SetAside);
-
-    internal static async Task TidyAsync(IContentService contents, IContentTypeService types, string workingFolder,
-        string reportFolder, Plan plan, CancellationToken ct, ILogger? logger = null)
+    internal static async Task<ReinstallReport> TidyAsync(IContentService contents, IEntityService entities, string workingFolder,
+        Manifest shipped, ReinstallReport report, CancellationToken ct, ILogger logger)
     {
-        var recycle = plan.RecycleKeys.ToHashSet();
-        foreach (var parent in plan.OriginalParents.GroupBy(pair => pair.Value))
-        {
-            ct.ThrowIfCancellationRequested();
-            if (contents.GetById(parent.Key) is null)
-                foreach (var child in parent) recycle.Add(child.Key);
-        }
-        foreach (var key in recycle)
-        {
-            ct.ThrowIfCancellationRequested();
-            var page = contents.GetById(key) ?? throw new InvalidOperationException($"uSync did not restore the orphaned page {key}.");
-#pragma warning disable CS0618 // The content service moves the subtree and publishes its trash notifications.
-            if (!page.Trashed && !contents.MoveToRecycleBin(page).Success)
-                throw new InvalidOperationException($"Umbraco could not move orphaned page {page.Name} ({key}) to the recycle bin.");
-#pragma warning restore CS0618
-            logger?.LogInformation("Missing parent after reinstall. Moved {Page} ({Key}) to the recycle bin.", page.Name, key);
-        }
-        var setAside = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(workingFolder))!, "uSync-set-aside");
+        var recycled = new List<string>();
         var moved = new List<string>();
-        foreach (var item in plan.SetAside)
+        var root = Directory.GetParent(workingFolder)!.FullName;
+        var setAside = Path.Combine(root, "uSync-set-aside");
+        var keys = shipped.RegisteredKeys.ToHashSet();
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
+        var files = new[] { "Content", "Media", "Element" }.Select(name => Path.Combine(workingFolder, name))
+            .Where(Directory.Exists).SelectMany(folder => Directory.EnumerateFiles(folder, "*.config", options)).ToArray();
+        foreach (var source in files)
         {
             ct.ThrowIfCancellationRequested();
-            if (await types.GetAsync(item.TypeKey) is not null || types.Get(item.TypeAlias) is not null)
-                throw new InvalidOperationException($"Cannot set aside {item.File}: the document type {item.TypeAlias} is installed.");
-            var source = Path.Combine(workingFolder, item.File);
-            var target = Path.GetFullPath(Path.Combine(setAside, item.File));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            if (File.Exists(target) && File.Exists(source))
+            try
             {
-                if (!File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(source)))
-                    target = Path.GetFullPath(Path.Combine(setAside, Path.GetFileName(reportFolder), item.File));
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                var xml = XElement.Load(source);
+                if (xml.Name.LocalName is not ("Content" or "Media" or "Element") || (Guid?)xml.Attribute("Key") is not { } key || keys.Contains(key)) continue;
+                if (!entities.Exists(key))
+                {
+                    var relative = Path.GetRelativePath(workingFolder, source);
+                    var target = Path.Combine(setAside, relative);
+                    if (File.Exists(target) && !Enumerable.SequenceEqual(await File.ReadAllBytesAsync(source, ct), await File.ReadAllBytesAsync(target, ct)))
+                        target = Path.Combine(setAside, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"), relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    if (File.Exists(target) && Enumerable.SequenceEqual(await File.ReadAllBytesAsync(source, ct), await File.ReadAllBytesAsync(target, ct)))
+                        File.Delete(source);
+                    else File.Move(source, target);
+                    moved.Add(Path.GetRelativePath(root, target));
+                    continue;
+                }
+                if (xml.Name != "Content" || contents.GetById(key) is not { Trashed: false } page ||
+                    (Guid?)xml.Element("Info")?.Element("Parent")?.Attribute("Key") is not { } parent) continue;
+#pragma warning disable CS0618 // Umbraco moves the subtree and raises its normal notifications.
+                if (parent != Guid.Empty && !entities.Exists(parent))
+                {
+                    if (contents.MoveToRecycleBin(page).Success) recycled.Add($"{page.Name} ({key}): missing parent {parent}");
+                    else logger.LogWarning("Umbraco refused to recycle {Name} ({Key})", page.Name, key);
+                }
+                else
+                {
+                    var parentId = parent == Guid.Empty ? Constants.System.Root : contents.GetById(parent)?.Id;
+                    if (parentId is null || (page.ParentId != parentId && !contents.Move(page, parentId.Value).Success))
+                        logger.LogWarning("Umbraco could not move {Name} ({Key}) under {Parent}", page.Name, key, parent);
+                }
+#pragma warning restore CS0618
             }
-            if (File.Exists(source)) File.Move(source, target, overwrite: true);
-            if (!File.Exists(target)) throw new FileNotFoundException($"Could not preserve {item.File} for document type {item.TypeAlias}.");
-            moved.Add(target);
-            logger?.LogInformation("Set aside {File} ({Key}): its document type {Type} was retired.", target, item.Key, item.TypeAlias);
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                logger.LogWarning(error, "Could not tidy {File} after reinstall", source);
+            }
         }
-        Directory.CreateDirectory(reportFolder);
-        var report = JsonSerializer.Serialize(new CleanupReport(recycle.ToArray(), moved.ToArray()), new JsonSerializerOptions { WriteIndented = true });
-        await File.WriteAllTextAsync(Path.Combine(reportFolder, "content-restore.json"), report, ct);
+        return report with { Recycled = [.. recycled], SetAside = [.. moved] };
     }
 }
 
 /// <summary>uSync logs first-boot failures and can complete the migration even when the import failed.</summary>
-internal sealed class ReinstallImportMonitor : INotificationAsyncHandler<uSyncImportCompletedNotification>
+internal sealed class ReinstallImportMonitor(ILogger<ReinstallImportMonitor> logger) : INotificationAsyncHandler<uSyncImportCompletedNotification>
 {
     private bool active;
     private bool completed;
@@ -82,21 +113,16 @@ internal sealed class ReinstallImportMonitor : INotificationAsyncHandler<uSyncIm
         return Task.CompletedTask;
     }
 
-    internal void Verify(ReinstallFiles.Plan? plan = null)
+    internal string[] Verify(ReinstallFiles.Manifest shipped)
     {
         active = false;
         if (!completed) throw new InvalidOperationException("uSync did not report a completed first-boot import.");
-        var unexpected = failures.Where(action => !ExpectedDuringReinstall(action, plan)).ToArray();
-        if (unexpected.Length > 0) throw new InvalidOperationException("uSync could not restore the site: " +
-            string.Join(Environment.NewLine, unexpected.Select(a => $"{a.ItemType} {a.Name} ({a.Key}, {a.FileName}): {a.Message ?? a.Exception?.Message}")));
-    }
-
-    private static bool ExpectedDuringReinstall(uSyncAction action, ReinstallFiles.Plan? plan)
-    {
-        if (plan is null) return false;
-        if (action.Change == ChangeType.ParentMissing && plan.RecycleKeys.Contains(action.Key)) return true;
-        var file = action.FileName?.Replace('\\', '/');
-        return plan.SetAside.Any(item => item.Key == action.Key || file is not null &&
-            (file.Equals(item.File, StringComparison.OrdinalIgnoreCase) || file.EndsWith("/" + item.File, StringComparison.OrdinalIgnoreCase)));
+        var keys = shipped.RegisteredKeys.ToHashSet();
+        static string Describe(uSyncAction action) => $"{action.Name} ({action.Key}): {action.FileName} {action.Message ?? action.Exception?.Message}";
+        var fatal = failures.Where(a => keys.Contains(a.Key)).Select(Describe).ToArray();
+        if (fatal.Length != 0) throw new InvalidOperationException("uSync could not restore the site: " + string.Join(Environment.NewLine, fatal));
+        var skipped = failures.Select(Describe).ToArray();
+        foreach (var item in skipped) logger.LogWarning("uSync import failed: {Item}", item);
+        return skipped;
     }
 }

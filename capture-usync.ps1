@@ -9,6 +9,12 @@ param(
 )
 . (Join-Path $PSScriptRoot 'deployment/SiteTools.ps1')
 . (Join-Path $PSScriptRoot 'deployment/Read-ExportOwners.ps1')
+if ($Release -and !$Ledger) { throw 'Pass -Ledger when specifying -Release.' }
+$appHostKeys = @{}
+foreach ($line in Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Migrations/usync-ledger.jsonl')) {
+    $entry = $line | ConvertFrom-Json
+    $appHostKeys[$entry.Key] = $true
+}
 $working = Get-SafePath $InstanceRoot 'uSync'
 $runtimePath = Get-SafePath $InstanceRoot '.apphost/runtime.json'
 if (!(Test-Path -LiteralPath $runtimePath) -or !(Test-Path -LiteralPath "$working/usync.config")) {
@@ -42,13 +48,16 @@ foreach ($relative in ($current.Keys | Sort-Object)) {
     $key = $xml.GetAttribute('Key')
     if ($key) { $workingKeys[$key] = @($workingKeys[$key] | Where-Object { $_ }) + $relative }
     $folder = $relative.Split('/')[0]
-    if ($saved.ContainsKey($relative) -and (Get-TextHash $saved[$relative]) -eq (Get-TextHash $current[$relative])) { continue }
+    $appHostContent = $xml.LocalName -in 'Content','Media','Element' -and $key -and $appHostKeys.ContainsKey($key)
+    if (!($appHostContent -and $Release) -and $saved.ContainsKey($relative) -and (Get-TextHash $saved[$relative]) -eq (Get-TextHash $current[$relative])) { continue }
     $owner = $owners[$relative]
     if (!$owner -and $key) { $owner = $owners[$key] }
     $note = $null
     $action = 'Copy'
     if ($relative -in $script:RewrittenDefinitions) { continue }
-    if ($owner) {
+    if ($appHostContent) {
+        $action = 'Review'; $note = 'Shipped by AppHost.'
+    } elseif ($owner) {
         if ($owner.Path -eq $relative -and $owner.Xml -ceq $xml.OuterXml) { continue }
         if ($Release -and $key -and $owner.Path -eq $relative -and $owner.Assembly -eq 'UmbracoAppHost' -and
             ([xml]$owner.Xml).DocumentElement.GetAttribute('Key') -eq $key -and $xml.LocalName -ne 'Empty') {
@@ -117,7 +126,6 @@ foreach ($file in $selected) {
     }
 }
 if ($Release -and $Path.Count) {
-    if (!$Ledger) { $Ledger = Join-Path (Split-Path $export -Parent) 'usync-ledger.jsonl' }
     $captured = @($Path | ForEach-Object { Get-SafePath $export ($_.Replace('\','/')) } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
     if ($captured.Count -and $PSCmdlet.ShouldProcess($Ledger, 'Register selected release exports')) {
         & (Join-Path $PSScriptRoot 'build/Update-USyncLedger.ps1') -Release $Release -Ledger $Ledger -ItemFiles $captured

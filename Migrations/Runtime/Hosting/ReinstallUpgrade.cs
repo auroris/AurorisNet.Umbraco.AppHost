@@ -1,4 +1,3 @@
-using AurorisNet.AppBlocks.InteractiveReports.Reports;
 using System.Reflection;
 using System.Text.Json;
 using AurorisNet.AppBlocks.Setup;
@@ -13,192 +12,197 @@ namespace UmbracoAppHost.Hosting;
 
 internal sealed record ReleaseApplication(Assembly Assembly);
 
-/// <summary>One coordinator per running host. The instance lease serializes starts. An active pointer
-/// is published only when the immutable restore inputs are on disk and the archive has been read back.</summary>
+/// <summary>Test only. ReinstallUpgrade awaits it at named steps; a test throws from it to simulate a crash.</summary>
+internal sealed class ReinstallTestHook(Func<string, Task> reached)
+{
+    internal Task ReachedAsync(string step) => reached(step);
+}
+
 internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfiguration configuration, IWebHostEnvironment web,
     ILogger<ReinstallUpgrade> logger)
 {
-    private sealed record Active(string Id, string Fingerprint, string Database, bool DropStarted);
-    private string? journal;
-    private string? state;
+    private string? working;
     private ReinstallFiles.Release? release;
-    private ReinstallFiles.Plan? plan;
+    private byte[]? accounts;
+    private string[] failedImports = [];
     private bool verifyFirstImport;
     private bool groupsRestored;
     private bool usersRestored;
     private volatile bool closed;
     internal bool Closed => closed;
-    internal string? Journal => journal;
+    internal bool InstalledUmbraco { get; private set; }
 
     internal async Task PrepareAsync(AppHostInstance instance, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        state = Path.Combine(instance.Root, ".apphost");
-        var working = Path.Combine(instance.Root, "uSync");
-        var activePath = Path.Combine(state, "upgrade", "active.json");
-        var previousPath = Path.Combine(state, "installed-release.json");
+        var state = Path.Combine(instance.Root, ".apphost");
+        working = Path.Combine(instance.Root, "uSync");
         var dryRun = configuration.GetValue<bool>("UmbracoAppHost:Upgrade:ReportOnly");
-        if (dryRun && File.Exists(activePath))
-            throw InspectionUnavailable("An unfinished reinstall already has an active journal.",
-                "Turn off UmbracoAppHost:Upgrade:ReportOnly and restart the same release to resume it.");
-        var application = services.GetService<ReleaseApplication>()?.Assembly;
         release = ReinstallFiles.Compose(USyncFiles.HostExport(configuration, web.ContentRootPath, working), working,
-            services.GetServices<ThemeLibrary>(), folder => ReinstallFiles.Tracker(services, folder), application,
-            services.GetServices<PackageDefinitions>());
+            services.GetServices<ThemeLibrary>(), folder => ReinstallFiles.Tracker(services, folder),
+            services.GetService<ReleaseApplication>()?.Assembly, services.GetServices<PackageDefinitions>());
         var database = services.GetRequiredService<ReinstallDatabase>();
-        var protection = services.GetRequiredService<IDataProtectionProvider>();
-        await using var connection = await database.OpenAsync(ct);
-        Active active;
-        IReadOnlyDictionary<int, Guid> memberKeys;
-        if (File.Exists(activePath))
+        await using var db = await database.OpenAsync(ct);
+        var tables = db is null ? [] : await ReinstallDatabase.TableNamesAsync(db, ct);
+        var installed = ReinstallDatabase.HasCms(tables);
+        var row = db is null ? null : await ReinstallDatabase.ReadAsync(db, tables, ct);
+        accounts = row?.Accounts;
+        var inspection = Path.Combine(state, "upgrade", "inspection.json");
+        if (accounts is null && !installed)
         {
-            closed = true;
-            active = Read<Active>(activePath);
-            if (!Guid.TryParseExact(active.Id, "N", out _) || active.Fingerprint != release.Fingerprint)
-                throw new InvalidDataException("An unfinished reinstall belongs to a different release. Restart the release that opened the journal.");
-            journal = Path.Combine(state, "upgrade", active.Id);
-            if (connection is not null && !string.Equals(await ReinstallDatabase.IdentityAsync(connection, ct), active.Database, StringComparison.Ordinal))
-                throw new InvalidDataException("The open upgrade journal belongs to a different CMS database.");
-            if (connection is null && (instance.ManagedSqliteFile is null ||
-                !string.Equals(active.Database, "sqlite/" + instance.ManagedSqliteFile, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException("The open journal's CMS database is unavailable.");
-            plan = Read<ReinstallFiles.Plan>(Path.Combine(journal, "files-plan.json"));
-            memberKeys = ReinstallAccounts.ReadMemberKeys(journal, protection);
-            CheckWorkingFolder(working);
-        }
-        else
-        {
-            var tables = connection is null ? [] : await ReinstallDatabase.TableNamesAsync(connection, ct);
-            var installed = ReinstallDatabase.HasCms(tables);
-            var previous = File.Exists(previousPath) ? Read<ReinstallFiles.Manifest>(previousPath) : null;
-            if (!installed)
-            {
-                if (previous is not null)
-                    throw new InvalidDataException("The instance records an installed release, but the CMS schema is missing.");
-                if (dryRun)
-                {
-                    var error = InspectionUnavailable("There is no installed CMS to inspect.",
-                        "Turn off UmbracoAppHost:Upgrade:ReportOnly to install the site.");
-                    Write(Path.Combine(state, "upgrade", "inspection.json"), new { Release = release.Fingerprint, Problems = new[] { error.Message } });
-                    throw error;
-                }
-                CheckWorkingFolder(working);
-                ReinstallFiles.SeedWorkingCopy(release, working);
-                verifyFirstImport = configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true);
-                if (verifyFirstImport) services.GetRequiredService<ReinstallImportMonitor>().Begin();
-                return;
-            }
-            if (previous is not null && previous.Fingerprint == release.Fingerprint && !dryRun)
-            {
-                CheckWorkingFolder(working);
-                release = null;
-                return;
-            }
-            plan = await ReinstallFiles.InspectAsync(connection!, working, release, previous, ct);
-            var problems = await database.InspectAsync(connection!, tables, ct);
-            problems.AddRange(plan.Problems);
-            Write(Path.Combine(state, "upgrade", "inspection.json"), new { Release = release.Fingerprint, Problems = problems, Files = plan });
+            if (row is not null)
+                throw InspectionUnavailable("The database records an installed release, but Umbraco's tables are missing.",
+                    "Restore the pre-upgrade database backup. To install a new site in this database instead, drop the appHostInstallation table.");
             if (dryRun)
             {
-                logger.LogInformation("Upgrade inspection reported {Count} problems. See .apphost/upgrade/inspection.json", problems.Count);
-                release = null;
-                return;
+                var error = InspectionUnavailable("There is no installed CMS to inspect.", "Turn off UmbracoAppHost:Upgrade:ReportOnly to install the site.");
+                Write(inspection, new { Release = release.Fingerprint, Problems = new[] { error.Message } });
+                throw error;
             }
-            if (problems.Count != 0)
+            CheckWorkingFolder(working);
+            ReinstallFiles.SeedWorkingCopy(release, working);
+            InstalledUmbraco = true;
+            verifyFirstImport = configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true);
+            if (verifyFirstImport) services.GetRequiredService<ReinstallImportMonitor>().Begin();
+            return;
+        }
+        if (accounts is null && row?.Release == release.Fingerprint && !dryRun)
+        {
+            CheckWorkingFolder(working);
+            return;
+        }
+        if (accounts is not null && dryRun)
+            throw InspectionUnavailable("An upgrade by reinstall is half done.",
+                "Turn off UmbracoAppHost:Upgrade:ReportOnly and restart the site to finish it.");
+
+        var problems = new List<string>();
+        try { CheckWorkingFolder(working); }
+        catch (StartupFailure error) { problems.Add(error.Message); }
+        if (!configuration.GetValue("Umbraco:CMS:Unattended:InstallUnattended", false))
+            problems.Add("Umbraco:CMS:Unattended:InstallUnattended must be true.");
+        if (!configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true))
+            problems.Add("uSync:Settings:ImportOnFirstBoot must be true.");
+        if (!string.Equals(configuration["uSync:Settings:FirstBootGroup"] ?? "All", "All", StringComparison.OrdinalIgnoreCase))
+            problems.Add("uSync:Settings:FirstBootGroup must be All.");
+        foreach (var entry in configuration.AsEnumerable().Where(kv => kv.Key.EndsWith(":FailOnMissingParent", StringComparison.OrdinalIgnoreCase)))
+            if ((entry.Key.Equals("uSync:Settings:FailOnMissingParent", StringComparison.OrdinalIgnoreCase)
+                || entry.Key.StartsWith("uSync:Sets:Default:HandlerDefaults:", StringComparison.OrdinalIgnoreCase)
+                || entry.Key.StartsWith("uSync:Sets:Default:Handlers:", StringComparison.OrdinalIgnoreCase))
+                && bool.TryParse(entry.Value, out var enabled) && enabled)
+                problems.Add($"{entry.Key} must not be true.");
+
+        void Check(ReinstallFiles.Plan? plan)
+        {
+            if (plan is not null) problems.AddRange(plan.Problems);
+            Write(inspection, new { Release = release.Fingerprint, Problems = problems, Files = plan });
+            if (!dryRun && problems.Count != 0)
                 throw new StartupFailure(new($"Reinstall inspection found {problems.Count} problems.",
                     "Read .apphost/upgrade/inspection.json. For missing page or media exports, use the previous build to run a full export in Settings → uSync, then retry."),
                     string.Join(Environment.NewLine, problems));
-            if (!configuration.GetValue("Umbraco:CMS:Unattended:InstallUnattended", false) || !configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true)
-                || !string.Equals(configuration["uSync:Settings:FirstBootGroup"] ?? "All", "All", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Upgrade by reinstall requires unattended Umbraco installation and uSync's first-boot import with FirstBootGroup set to All.");
-            CheckWorkingFolder(working);
-            var id = Guid.NewGuid().ToString("N");
-            journal = Path.Combine(state, "upgrade", id);
-            Directory.CreateDirectory(journal);
-            try
-            {
-                CopyTree(working, Path.Combine(journal, "working-original"));
-                ReinstallFiles.Stage(Path.Combine(journal, "working-original"), Path.Combine(journal, "working-next"), release, plan);
-                Write(Path.Combine(journal, "files-plan.json"), plan);
-                Write(Path.Combine(journal, "release.json"), release.Manifest);
-                memberKeys = await ReinstallAccounts.CaptureAsync(connection!, journal, protection, ct);
-                foreach (var participant in Participants(services)) await participant.ExportAsync(journal, ct);
-                database.Backup(connection!, journal);
-                active = new(id, release.Fingerprint, await ReinstallDatabase.IdentityAsync(connection!, ct), false);
-                Write(activePath, active);
-            }
-            catch
-            {
-                if (!File.Exists(activePath)) Directory.Delete(journal, true);
-                throw;
-            }
-            closed = true;
         }
 
-        if (!active.DropStarted)
+        var protection = services.GetRequiredService<IDataProtectionProvider>();
+        var hook = services.GetService<ReinstallTestHook>();
+        if (accounts is not null && problems.Count != 0) Check(null);
+        ReinstallFiles.Plan? plan = null;
+        try
         {
-            await services.GetRequiredService<AppBlocksMemberTransition>().ApplyAsync(memberKeys, active.Database, ct);
-            foreach (var participant in Participants(services)) await participant.ConvertMemberKeysAsync(memberKeys, ct);
-            Write(activePath, active with { DropStarted = true });
+            if (accounts is null)
+            {
+                problems.AddRange(await ReinstallDatabase.InspectAsync(db!, tables, ct));
+                plan = await ReinstallFiles.InspectAsync(db!, working, release, row?.Manifest, ct);
+            }
+            else plan = ReinstallFiles.InspectFolder(working, release, row!.Manifest);
         }
-        // An interrupted replacement or partial install is replayed from the same export and staged files.
-        var replacement = Path.Combine(journal, "working-install");
-        if (Directory.Exists(replacement)) Directory.Delete(replacement, true);
-        CopyTree(Path.Combine(journal, "working-next"), replacement);
-        await database.DropAsync(connection, journal, ct);
-        if (Directory.Exists(working)) Directory.Delete(working, true);
-        Directory.Move(replacement, working);
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Xml.XmlException or InvalidDataException or System.Data.Common.DbException)
+        {
+            problems.Add(error.Message);
+        }
+        Check(plan);
+        if (dryRun)
+        {
+            logger.LogInformation("Upgrade inspection reported {Count} problems. See .apphost/upgrade/inspection.json", problems.Count);
+            return;
+        }
+        if (accounts is null)
+        {
+            accounts = await ReinstallAccounts.CaptureAsync(db!, protection, ct);
+            ReinstallAccounts.Read(accounts, protection);
+            if (instance.ManagedSqliteFile is not null)
+                ReinstallDatabase.Backup(db!, Path.Combine(state, "database-backups", $"Umbraco-{DateTime.UtcNow:yyyyMMdd-HHmmss}.sqlite.db"));
+            ReinstallFiles.Stage(working, release, plan!);
+            await ReinstallDatabase.DropAsync(db!, new(null, release.Manifest, accounts, null), hook, ct);
+        }
+        else
+        {
+            ReinstallFiles.Stage(working, release, plan!);
+            if (installed) await ReinstallDatabase.DropAsync(db!, null, hook, ct);
+            await ReinstallDatabase.UpdateManifestAsync(db!, release.Manifest, ct);
+            try { ReinstallAccounts.Read(accounts, protection); }
+            catch (Exception error)
+            {
+                const string description = "The account export in appHostInstallation cannot be read.";
+                throw new StartupFailure(new(description, "Restore the pre-upgrade database backup and the matching data/keys folder, then restart the site."), description, error);
+            }
+        }
         var temp = Path.Combine(web.ContentRootPath, "umbraco", "Data", "TEMP");
         if (Directory.Exists(temp)) Directory.Delete(temp, true);
+        InstalledUmbraco = true;
+        closed = true;
         services.GetRequiredService<ReinstallImportMonitor>().Begin();
         verifyFirstImport = true;
     }
 
     internal void VerifyFirstImport(IServiceProvider services)
     {
-        if (verifyFirstImport) services.GetRequiredService<ReinstallImportMonitor>().Verify(plan);
+        if (verifyFirstImport) failedImports = services.GetRequiredService<ReinstallImportMonitor>().Verify(release!.Manifest);
     }
 
     internal async Task RestoreUsersAsync(IServiceProvider services, CancellationToken ct)
     {
-        if (closed && !usersRestored)
-        {
-            await ReinstallAccounts.RestoreUsersAsync(services, journal!, ct);
-            usersRestored = true;
-        }
+        if (!closed || usersRestored) return;
+        try { await ReinstallAccounts.RestoreUsersAsync(services, accounts!, ct); }
+        catch (Exception error) { logger.LogCritical(error, "Could not restore backoffice users"); throw; }
+        usersRestored = true;
     }
 
     internal async Task RestoreGroupsAsync(IServiceProvider services, CancellationToken ct)
     {
-        if (closed && !groupsRestored)
-        {
-            await ReinstallAccounts.RestoreMemberGroupsAsync(services, journal!, ct);
-            groupsRestored = true;
-        }
+        if (!closed || groupsRestored) return;
+        try { await ReinstallAccounts.RestoreMemberGroupsAsync(services, accounts!, ct); }
+        catch (Exception error) { logger.LogCritical(error, "Could not restore member groups"); throw; }
+        groupsRestored = true;
     }
 
     internal async Task FinishAsync(IServiceProvider services, CancellationToken ct)
     {
-        if (release is null || state is null) return;
+        if (!InstalledUmbraco || release is null) return;
+        ReinstallReport report = new([], [], [], [], failedImports, [], [], [], [], [], [], []);
         if (closed)
         {
             if (!groupsRestored || !usersRestored)
                 throw new InvalidOperationException($"Account restore did not finish before the site started (users restored: {usersRestored}, member groups restored: {groupsRestored}). See the first-boot uSync log.");
-            await ReinstallAccounts.RestoreMembersAndAccessAsync(services, journal!, ct);
-            await ReinstallFiles.TidyAsync(services.GetRequiredService<IContentService>(), services.GetRequiredService<IContentTypeService>(),
-                Path.Combine(Directory.GetParent(state)!.FullName, "uSync"), journal!, plan!, ct, logger);
-            foreach (var participant in Participants(services)) await participant.RestoreAsync(journal!, ct);
+            report = await ReinstallAccounts.RestoreMembersAndAccessAsync(services, accounts!, release.Manifest, report, ct);
         }
+        report = await ReinstallFiles.TidyAsync(services.GetRequiredService<IContentService>(), services.GetRequiredService<IEntityService>(),
+            working!, release.Manifest, report, ct, logger);
+        foreach (var (name, entries) in report.Lists())
+            foreach (var entry in entries) logger.LogWarning("{Category}: {Entry}", name, entry);
         if (verifyFirstImport) RebuildContentRelations(services, ct);
-        Write(Path.Combine(state, "installed-release.json"), release.Manifest);
-        if (closed)
+        var hook = services.GetService<ReinstallTestHook>();
+        if (hook is not null) await hook.ReachedAsync("BeforeRecord");
+        await using var scope = services.CreateAsyncScope();
+        await using var db = await scope.ServiceProvider.GetRequiredService<ReinstallDatabase>().OpenAsync(ct)
+            ?? throw new InvalidOperationException("The installed CMS database could not be opened.");
+        await using (var tx = await db.BeginTransactionAsync(ct))
         {
-            Write(Path.Combine(journal!, "completed.json"), new { Release = release.Fingerprint, CompletedUtc = DateTimeOffset.UtcNow });
-            File.Delete(Path.Combine(state, "upgrade", "active.json"));
-            logger.LogInformation("Upgrade by reinstall completed. Journal: {Journal}", journal);
-            closed = false;
+            await ReinstallDatabase.RecordAsync(db, tx, new(release.Fingerprint, release.Manifest, null, closed ? report : null), ct);
+            await tx.CommitAsync(ct);
         }
+        if (hook is not null) await hook.ReachedAsync("AfterRecord");
+        closed = false;
+        accounts = null;
         release = null;
         verifyFirstImport = false;
     }
@@ -222,33 +226,6 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         }
     }
 
-    private static IEnumerable<IAppHostUpgradeParticipant> Participants(IServiceProvider services)
-    {
-        var application = services.GetService<ReleaseApplication>()?.Assembly;
-        var themes = services.GetServices<ThemeLibrary>().Select(theme => theme.Assembly).ToHashSet();
-        int Order(IAppHostUpgradeParticipant participant)
-        {
-            var owner = participant.GetType().Assembly;
-            if (owner == typeof(ReinstallUpgrade).Assembly) return 0;
-            if (owner == application) return 3;
-            return themes.Contains(owner) ? 2 : 1;
-        }
-        return services.GetServices<IAppHostUpgradeParticipant>().OrderBy(Order)
-            .ThenBy(p => p.GetType().FullName, StringComparer.Ordinal);
-    }
-
-    internal static void CopyTree(string source, string target)
-    {
-        Directory.CreateDirectory(target);
-        foreach (var entry in new DirectoryInfo(source).EnumerateFileSystemInfos())
-        {
-            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException($"Cannot snapshot a linked uSync path: {entry.FullName}");
-            var destination = Path.Combine(target, entry.Name);
-            if (entry is DirectoryInfo) CopyTree(entry.FullName, destination);
-            else File.Copy(entry.FullName, destination);
-        }
-    }
-
     private static void CheckWorkingFolder(string working)
     {
         var report = new AppHostStartupReport();
@@ -257,9 +234,6 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
     }
 
     private static StartupFailure InspectionUnavailable(string reason, string remedy) => new(new(reason, remedy), $"{reason} {remedy}");
-
-    private static T Read<T>(string file) where T : class => JsonSerializer.Deserialize<T>(File.ReadAllBytes(file))
-        ?? throw new InvalidDataException($"Invalid upgrade record: {file}");
 
     private static void Write<T>(string file, T value)
     {

@@ -192,8 +192,7 @@ the unattended administrator's email before a Data Protection error interrupted 
 Before copying the new release over the site, stop the site and back up its files and databases.
 Keep the previous version's application files, working uSync folder, settings, media, data-protection
 keys and matching database backups until the upgrade completes and you verify that the site opens.
-Include the deployment inventory at `.apphost/instance.json` and, if present, the installed release
-record at `.apphost/installed-release.json`.
+Include the deployment inventory at `.apphost/instance.json`.
 Keep a record of local edits to supplied files. The release replaces shipped pages and definitions.
 A shipped Library item keeps its local edits or deletion when its supplied definition is unchanged.
 
@@ -218,13 +217,19 @@ then update the sites. The update script takes the following steps.
 
 You can also copy the new application files over the stopped site and start Umbraco directly. Startup compares the incoming release with the installed release. A due reinstall begins automatically. Use the working folder from the previous installation so AppHost can inspect the site’s exports. The default `ExportOnSave` is `All`. Before the update, check **Settings → Health Check → AppHost → uSync export coverage**. If it lists missing pages or media, run a full export in the previous build and check again.
 
-To rehearse on a copy, set `UmbracoAppHost:Upgrade:ReportOnly` to `true`, start the incoming build and read `.apphost/upgrade/inspection.json`. Disable report mode for the actual reinstall. The deployment script’s `-WhatIf` checks files before deployment.
+To rehearse on a copy, set `UmbracoAppHost:Upgrade:ReportOnly` to `true`, start the incoming build and read `.apphost/upgrade/inspection.json`. Give the copy its own copy of the database, and change its connection strings, before you start it. Disable report mode for the actual reinstall. The deployment script’s `-WhatIf` checks files before deployment.
 
-Report mode inspects an existing CMS and starts it with its current working uSync files. With an empty CMS it writes the diagnostic to the inspection file and stops before installation. If an interrupted reinstall has an active journal, turn report mode off and restart the same release to resume.
+Each start decides from the CMS database what to do: the release recorded in `appHostInstallation`, whether Umbraco's tables exist, and whether an account export is waiting. If a start fails during an upgrade, correct the cause and start the site again. To go back instead, restore the pre-upgrade backups of the database and the site folder.
 
-The upgrade backs up the original working folder and encrypts the account export with the instance’s data-protection keys. AppHost backs up the managed SQLite database as well. The operator supplies the matching external database backups. The reset targets Umbraco’s tables and migration records. AppHost replaces a managed SQLite file only when it contains just CMS data. If it finds unrelated tables or another application’s migration history, it resets the named CMS tables in place. On the first boot Umbraco installs fresh CMS tables and uSync imports the composed working folder. The built-in administrator keeps its sign-in, and any configured BreakGlass credentials apply. The site opens after accounts, access rules and application content have been restored.
+The account export is kept, encrypted, in `appHostInstallation` until the upgrade completes. AppHost drops Umbraco's tables and deletes its migration rows. On the first boot Umbraco installs fresh CMS tables and uSync imports the composed working folder. The built-in administrator keeps its sign-in, and any configured BreakGlass credentials apply. The site opens after accounts, access rules and application content have been restored.
 
-If startup stops before it opens a journal, correct the inspection findings and retry. With an open `.apphost/upgrade/active.json`, restart the same release against the same database. AppHost repeats the reinstall using the captured inputs. Keep the journal and key ring together. A completed journal contains `completed.json` and the content restore report. Operators can remove completed journals once they have verified the upgrade.
+On a site that uses AppHost's own SQLite database, AppHost copies the database to `.apphost/database-backups/Umbraco-<time>.sqlite.db` before the drop. The copy holds password hashes and two-factor secrets unencrypted. Delete it once the upgrade is verified, or keep it under the site's backup policy.
+
+To reinstall the current release, for example after deleting a required page, stop the site and run the following statement. On SQL Server use the site's database account, or qualify the table with that account's default schema. Start the site afterward.
+
+```sql
+UPDATE appHostInstallation SET release = NULL WHERE id = 1;
+```
 
 Members with a session from RC1 sign in again with their existing credentials. The new session identifies their cases and saved views by their permanent member key.
 
@@ -236,7 +241,7 @@ Members with a session from RC1 sign in again with their existing credentials. T
 | The build's Umbraco major version differs | Plan the major upgrade separately. |
 
 Database upgrades run at the site's next start. For a rollback after that point, restore the
-pre-update site backup, including its working uSync folder and installed inventory, together
+pre-update site backup, including its working uSync folder and `.apphost` folder, together
 with the matching databases. The directory under `.apphost/backups/` holds the previous
 application files.
 

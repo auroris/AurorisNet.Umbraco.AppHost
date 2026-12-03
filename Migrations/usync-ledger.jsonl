@@ -87,3 +87,6 @@
 {"Kind":"Template","Key":"c4505426-6f13-bf37-1da0-2ac7cc5b5ca2","Alias":"WebPage","FirstRelease":"1.0.0-Current"}
 {"Kind":"Template","Key":"f2276f89-f6fd-4ed2-8428-e89591719743","Alias":"WebsiteHome","FirstRelease":"1.0.0-Current"}
 {"Kind":"Template","Key":"4b776474-18fd-4b26-8d91-0e556d522b72","Alias":"WebsiteLayout","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"7a4e2c91-6f3b-4d8a-9c52-1b8f0d4e3a76","Alias":"appChildPageLinks","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"eb0dc9f3-5ad2-f3d8-876e-0788d62fce84","Alias":"appMemberSignIn","FirstRelease":"1.0.0-Current"}
+{"Kind":"ContentType","Key":"44e68f89-6ea4-706e-5916-89cd86c0d32a","Alias":"appPeoplePicker","FirstRelease":"1.0.0-Current"}

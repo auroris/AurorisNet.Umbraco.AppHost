@@ -36,6 +36,14 @@ public sealed class DefinitionOwnershipTests
     private static XElement SchemaType(string alias) => SchemaDefinitions("ContentTypes").Single(type => Alias(type) == alias);
 
     [Fact]
+    public void AppHost_schema_keys_are_in_its_ledger()
+    {
+        var keys = USyncExportLedger.AppHost.Select(entry => entry.Key).ToHashSet();
+        var schema = new PackageDefinitions(typeof(USyncFiles).Assembly);
+        foreach (var item in Kinds.SelectMany(schema.Definitions)) Assert.Contains(Key(item), keys);
+    }
+
+    [Fact]
     public void Each_schema_participant_embeds_its_own_shipped_keys()
     {
         foreach (var package in Schemas)

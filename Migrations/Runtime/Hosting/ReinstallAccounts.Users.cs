@@ -12,15 +12,16 @@ namespace UmbracoAppHost.Hosting;
 
 internal static partial class ReinstallAccounts
 {
-    public static Task RestoreUsersAsync(IServiceProvider services, string journalDirectory, CancellationToken ct)
-        => RestoreStage(services, journalDirectory, "Users", ct, async (provider, db, data) =>
+    public static Task RestoreUsersAsync(IServiceProvider services, byte[] accounts, CancellationToken ct)
+        => RestoreStage(services, accounts, ct, async (provider, db, data) =>
         {
             // A group or user service assigns new numeric IDs. Existing user and group IDs must survive this reinstall.
+            var columns = Columns(db);
             var groups = data["Groups"];
             await RestoreWithIdentity(db, "umbracoUserGroup", groups,
-                ["contentKey", "mediaKey", "elementKey", "startContentId", "startMediaId", "startElementId"], ct);
+                ["contentKey", "mediaKey", "elementKey", "startContentId", "startMediaId", "startElementId"], columns["umbracoUserGroup"], ct);
             var users = data["Users"];
-            await RestoreWithIdentity(db, "umbracoUser", users.Where(u => u.Key() != Constants.Security.SuperUserKey), [], ct);
+            await RestoreWithIdentity(db, "umbracoUser", users.Where(u => u.Key() != Constants.Security.SuperUserKey), [], columns["umbracoUser"], ct);
 
             ClearUserCaches(provider);
             var userService = provider.GetRequiredService<IUserService>();
@@ -53,15 +54,15 @@ internal static partial class ReinstallAccounts
             }
             foreach (var user in users)
                 await db.ExecuteAsync("DELETE FROM umbracoUser2UserGroup WHERE userId=@0", [user.Number("id")], ct);
-            foreach (var row in data["UserGroups"]) await Insert(db, "umbracoUser2UserGroup", row);
-            foreach (var row in data["Sections"]) await Insert(db, "umbracoUserGroup2App", row);
-            foreach (var row in data["Permissions"]) await Insert(db, "umbracoUserGroup2Permission", row);
+            foreach (var row in data["UserGroups"]) await Insert(db, "umbracoUser2UserGroup", row, columns["umbracoUser2UserGroup"]);
+            foreach (var row in data["Sections"]) await Insert(db, "umbracoUserGroup2App", row, columns["umbracoUserGroup2App"]);
+            foreach (var row in data["Permissions"]) await Insert(db, "umbracoUserGroup2Permission", row, columns["umbracoUserGroup2Permission"]);
             await RestoreLogins(provider, data, users.Select(u => u.Key()).ToHashSet(), ct);
             provider.GetRequiredService<IKeyValueService>().SetValue("UmbracoAppHost.AdministratorMember", "Complete");
         });
 
-    public static Task RestoreMemberGroupsAsync(IServiceProvider services, string journalDirectory, CancellationToken ct)
-        => RestoreStage(services, journalDirectory, "MemberGroups", ct, async (provider, _, data) =>
+    public static Task RestoreMemberGroupsAsync(IServiceProvider services, byte[] accounts, CancellationToken ct)
+        => RestoreStage(services, accounts, ct, async (provider, _, data) =>
         {
             var groups = provider.GetRequiredService<IMemberGroupService>();
             foreach (var row in data["MemberGroups"])
@@ -75,23 +76,16 @@ internal static partial class ReinstallAccounts
             }
         });
 
-    private static async Task RestoreStage(IServiceProvider services, string directory, string stage, CancellationToken ct,
+    private static async Task RestoreStage(IServiceProvider services, byte[] accounts, CancellationToken ct,
         Func<IServiceProvider, IUmbracoDatabase, Archive, Task> restore)
     {
         ct.ThrowIfCancellationRequested();
         using var child = services.CreateScope();
         var provider = child.ServiceProvider;
-        var archive = Read(directory, provider.GetRequiredService<IDataProtectionProvider>());
-        var completionKey = "UmbracoAppHost.Reinstall." + stage;
-        var journalId = new DirectoryInfo(directory).Name;
+        var archive = Read(accounts, provider.GetRequiredService<IDataProtectionProvider>());
         using (var scope = provider.GetRequiredService<IScopeProvider>().CreateScope())
         {
-            var values = provider.GetRequiredService<IKeyValueService>();
-            if (values.GetValue(completionKey) != journalId)
-            {
-                await restore(provider, scope.Database, archive);
-                values.SetValue(completionKey, journalId);
-            }
+            await restore(provider, scope.Database, archive);
             scope.Complete();
         }
         ClearUserCaches(provider);
@@ -139,7 +133,10 @@ internal static partial class ReinstallAccounts
     private static IExternalLogin ExternalLoginFrom(Row row)
         => new ExternalLogin(row.Text("loginProvider"), row.Text("providerKey"), row["userData"]);
 
-    private static async Task RestoreWithIdentity(IUmbracoDatabase db, string table, IEnumerable<Row> rows, string[] omit, CancellationToken ct)
+    private static ILookup<string, string> Columns(IUmbracoDatabase db) => db.SqlContext.SqlSyntax.GetColumnsInSchema(db)
+        .ToLookup(c => c.TableName, c => c.ColumnName, StringComparer.OrdinalIgnoreCase);
+
+    private static async Task RestoreWithIdentity(IUmbracoDatabase db, string table, IEnumerable<Row> rows, string[] omit, IEnumerable<string> columns, CancellationToken ct)
     {
         var sqlServer = db.DatabaseType.GetType().Name.Contains("SqlServer", StringComparison.OrdinalIgnoreCase);
         if (sqlServer) await db.ExecuteAsync($"SET IDENTITY_INSERT [{table}] ON");
@@ -148,7 +145,7 @@ internal static partial class ReinstallAccounts
             foreach (var row in rows)
             {
                 ct.ThrowIfCancellationRequested();
-                var fields = row.Keys.Except(omit, StringComparer.OrdinalIgnoreCase).ToArray();
+                var fields = row.Keys.Intersect(columns, StringComparer.OrdinalIgnoreCase).Except(omit, StringComparer.OrdinalIgnoreCase).ToArray();
                 var current = await db.ExecuteScalarAsync<string?>($"SELECT CAST([key] AS varchar(36)) FROM [{table}] WHERE id=@0", [row.Number("id")], ct);
                 if (current is null) await Insert(db, table, row, fields);
                 else
@@ -164,9 +161,9 @@ internal static partial class ReinstallAccounts
         finally { if (sqlServer) await db.ExecuteAsync($"SET IDENTITY_INSERT [{table}] OFF"); }
     }
 
-    private static Task<int> Insert(IUmbracoDatabase db, string table, Row row, string[]? fields = null)
+    private static Task<int> Insert(IUmbracoDatabase db, string table, Row row, IEnumerable<string> available)
     {
-        fields ??= row.Keys.ToArray();
+        var fields = row.Keys.Intersect(available, StringComparer.OrdinalIgnoreCase).ToArray();
         var columns = string.Join(", ", fields.Select(Column));
         var parameters = string.Join(", ", fields.Select((_, i) => "@" + i));
         return db.ExecuteAsync($"INSERT INTO [{table}] ({columns}) VALUES ({parameters})", fields.Select(f => Parameter(row, f)).ToArray());

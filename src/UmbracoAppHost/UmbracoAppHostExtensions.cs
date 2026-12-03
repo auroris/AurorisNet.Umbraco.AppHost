@@ -233,7 +233,7 @@ public static class UmbracoAppHostExtensions
 
         builder.Services.AddSingleton<AppBlocksDefinitions>();
         builder.Services.AddSingleton(new PackageDefinitions(typeof(PeoplePickerBlock).Assembly));
-        builder.Services.AddSingleton<IAppBlockPlugin, PeoplePickerBlock>();
+        builder.Services.AddSingleton<IAppBlockPlugin>(services => new PeoplePickerBlock(services.GetRequiredService<IConfiguration>()["Directory:UserRoot"] ?? ""));
         builder.Services.AddSingleton<IAppBlockPlugin, MemberSignInBlock>();
         builder.Services.AddSingleton<IAppBlockPlugin, ChildPageLinksBlock>();
         builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
@@ -386,6 +386,11 @@ public static class UmbracoAppHostExtensions
                 if (!upgrade.Closed) { await next(context); return; }
                 context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
                 context.Response.Headers.CacheControl = "no-store";
+                if (context.RequestServices.GetRequiredService<Umbraco.Cms.Core.Services.IRuntimeState>().Level == Umbraco.Cms.Core.RuntimeLevel.BootFailed)
+                {
+                    await context.Response.WriteAsync("This site's upgrade failed. The site log has the details.");
+                    return;
+                }
                 context.Response.Headers.RetryAfter = "60";
                 await context.Response.WriteAsync("This site is being upgraded. Please try again shortly.");
             });
