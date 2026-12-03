@@ -10,6 +10,7 @@
     <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/Schedules/src/AppBlocks.Schedules.csproj" />
     <Compile Include="../Shared/*.cs" />
     <Compile Include="../../Migrations/Tests/*.cs" />
     <ProjectReference Include="../../plugins/PeoplePicker/testing/AppHost.PeoplePicker.Testing.csproj" />
