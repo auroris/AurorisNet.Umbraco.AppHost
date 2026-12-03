@@ -13,6 +13,7 @@ const manifest = JSON.parse(await readFile(resolve(plugin, "bin", process.env.BU
     "net10.0/UmbracoAppHost.PeoplePicker.staticwebassets.runtime.json"), "utf8"));
 const view = await readFile(resolve(plugin, "Views/Partials/PeoplePicker.cshtml"), "utf8");
 const markupTemplate = view.slice(view.indexOf('<div id="@id"')).replaceAll("@id", "people-test")
+    .replace(/@Assets\.Module\(Url\.Content\("~([^"]+)"\)\)/g, "/portal$1").replace('nonce="@AppPageAssets.Nonce(Context)"', "")
     .replace('@Url.Content("~/App_Plugins/PeoplePicker/people-picker.html")', '/portal/App_Plugins/PeoplePicker/people-picker.html');
 const options = {identityField:'employeeSid',nameField:'employeeName',fieldMappings:{employeeNumber:'employeeCode'},fallbackFields:{employeeCode:'employeeDirectoryCode'},compactUpperFields:['employeeCode'],allowManualEntry:true,minTermLength:2,maxResults:20};
 const people = [
@@ -50,27 +51,28 @@ async function mount(t, search = async () => ({ items: people }), apiRoot = "/po
             for(const person of body.items || []) known.set(person.sid,person);
             return route.fulfill({ status: body.status || 200, contentType: "application/json", body: JSON.stringify(body) });
         }
+        if (url.pathname === `${apiRoot}/forms/test-page/test-form`) return route.fulfill({ json: {
+            definitionVersion: "1", antiforgeryToken: "token", record: { key: null, checksum: null, values: {}, capabilities: { create: true } }
+        } });
         if (url.pathname === "/portal/form") return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><html lang="${extra.language || "en"}"><head>
             <script type="application/json" data-appblocks-strings>${JSON.stringify(extra.strings || {})}</script>
             <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="appblocks-api-root" content="${apiRoot}"><link rel="stylesheet" href="/portal/App_Plugins/ApplicationBlocks/runtime.css">
             <link rel="stylesheet" href="/portal/App_Plugins/PeoplePicker/people-picker.css">
             <style>body{font:16px/1.5 system-ui;margin:24px}.app-form{max-width:900px}.app-form-field{margin-bottom:20px}</style></head><body>
-            <h1>Assignment Request</h1><form data-app-form class="app-form"><h2>Who the request is for</h2>
+            <h1>Assignment Request</h1><form data-app-form class="app-form" data-api="${apiRoot}/forms/test-page/test-form"><h2>Who the request is for</h2>
+            <div class="app-form-message"></div><div class="app-form-errors" hidden></div>
             <fieldset class="app-form-body" disabled>
             <div data-content-element-type-alias="appPeoplePicker">${markup}</div>
             <div class="app-form-field"><label for="employee">Employee</label><input id="employee" type="${extra.hiddenName ? "hidden" : "text"}" data-field="employeeName" required></div>
             <label>Email <input data-field="contactEmail"></label>
             <div class="app-form-field"><label for="number">Employee number</label><input id="number" data-field="employeeCode" required><small id="number-help">From the directory, or entered manually.</small></div>
             <input data-field="employeeSid" type="hidden"><input data-field="employeeDirectoryCode" type="hidden" data-readonly="true"><button type="submit">Submit request</button></fieldset></form>
-            <script type="module">
-                import { mountAccountPicker } from '/portal/App_Plugins/ApplicationBlocks/account-picker.js';
-                mountAccountPicker(document.getElementById('people-test'));
+            <script type="module" src="/portal/App_Plugins/ApplicationBlocks/runtime.js"></script>
+            <script>
                 window.submits=0; window.changes=[];
                 const form=document.querySelector('form');
                 form.addEventListener('submit', e=>{e.preventDefault(); window.submits++;});
                 form.addEventListener('change', ()=>window.changes.push(['employeeName','employeeCode','employeeSid'].map(key=>form.querySelector('[data-field="'+key+'"]').value)));
-                form.querySelector('fieldset').disabled=false;
-                form.dispatchEvent(new CustomEvent('app-form:loaded'));
             </script></body></html>` });
         const asset = url.pathname.slice("/portal/".length).split("/").reduce((node, segment) => node?.Children?.[segment], manifest.Root)?.Asset;
         if (asset) return route.fulfill({

@@ -37,3 +37,4 @@
     <button type="button" data-manual hidden>@(settings.AllowManualEntry ? Text["pickerManual", "Enter manually"] : Text["pickerClear", "Clear selection"])</button>
     <span data-status role="status" aria-live="polite"></span>
 </div>
+<script type="module" src="@Assets.Module(Url.Content("~/App_Plugins/ApplicationBlocks/account-picker.js"))" nonce="@AppPageAssets.Nonce(Context)"></script>

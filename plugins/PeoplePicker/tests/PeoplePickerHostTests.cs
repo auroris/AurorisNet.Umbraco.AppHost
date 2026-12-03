@@ -111,6 +111,7 @@ public sealed class PeoplePickerHostTests
         using var staff = await site.SignInMemberAsync(member);
         var signedInHtml = await staff.GetStringAsync(site.PathBase + "/" + pageQuery, cancellation);
         Assert.Contains("Search our directory", signedInHtml);
+        Assert.Contains($"src=\"{site.PathBase}/App_Plugins/ApplicationBlocks/account-picker.js\"", signedInHtml);
         Assert.Contains("data-current-name", signedInHtml);
         var endpoint = PickerEndpoint(signedInHtml);
         Assert.Equal(route, endpoint.AbsolutePath);
