@@ -25,7 +25,7 @@ function Get-ExportOwners([string] $BuildOutput, [string] $HostAssembly) {
             $section = $pe.GetSectionData($pe.PEHeaders.CorHeader.ResourcesDirectory.RelativeVirtualAddress)
             $files = Read-EmbeddedXml $section $offsets[$manifest]
             foreach ($file in $files.SelectNodes("/Manifest/FileSystem/Directory[@Name='Schema' or @Name='uSync' or @Name='Relationships']//File")) {
-                if ($file.Name -notlike '*.config' -or $file.Name -eq 'usync.config') { continue }
+                if ([IO.Path]::GetExtension($file.Name) -notin '.config', '.xml' -or $file.Name -eq 'usync.config') { continue }
                 $directory = $file.ParentNode
                 $path = $file.Name
                 while ($directory.ParentNode.LocalName -eq 'Directory') {
@@ -43,8 +43,15 @@ function Get-ExportOwners([string] $BuildOutput, [string] $HostAssembly) {
                     }
                     continue
                 }
-                $owner = [pscustomobject]@{ Assembly = $dll.BaseName; Source = $directory.GetAttribute('Name'); Path = $path; Xml = $xml.DocumentElement.OuterXml; Relationships = @() }
-                $ids = @($path, $xml.DocumentElement.GetAttribute('Key'))
+                $key = $xml.DocumentElement.GetAttribute('Key')
+                $alias = $xml.DocumentElement.GetAttribute('Alias')
+                if ($directory.Name -eq 'Schema' -and $file.Name -like '*.xml') {
+                    $key = if ($xml.DocumentElement.LocalName -eq 'DocumentType') { $xml.DocumentElement.Info.Key } else { $xml.DocumentElement.GetAttribute('Definition') }
+                    $alias = if ($xml.DocumentElement.LocalName -eq 'DocumentType') { $xml.DocumentElement.Info.Alias } else { $xml.DocumentElement.GetAttribute('Name') }
+                    $path = [IO.Path]::ChangeExtension($path, '.config')
+                }
+                $owner = [pscustomobject]@{ Assembly = $dll.BaseName; Source = $directory.GetAttribute('Name'); Path = $path; Alias = $alias; Xml = $xml.DocumentElement.OuterXml; Relationships = @() }
+                $ids = @($path, $key)
                 if ($xml.DocumentElement.LocalName -eq 'Language') { $ids += "Language/$($xml.DocumentElement.IsoCode)" }
                 foreach ($id in $ids | Where-Object { $_ }) {
                     # A site-owned definition may intentionally override an AppBlocks schema with the same identity.

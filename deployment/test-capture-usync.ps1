@@ -29,6 +29,14 @@ function Add-ReportChildren([xml] $Document, [string] $Path) {
     }
 }
 try {
+    # File names can change in the working export. Only keys owned by an installed schema are disposable copies.
+    $script:ExportOwners = Get-ExportOwners $build ''
+    $copies = Join-Path $root 'copies'
+    Put $copies 'ContentTypes/renamed.config' '<ContentType Key="259a78cc-393e-3fef-881d-219c597f14a6" Alias="appText" />'
+    Put $copies 'ContentTypes/apptext.config' '<ContentType Key="609af112-6218-4248-b281-ca2f4c3e68c1" Alias="siteText" />'
+    $removed = @(Remove-AppBlocksDefinitions $copies)
+    Assert-True ($removed.Count -eq 1 -and $removed[0] -eq 'ContentTypes/renamed.config') 'Schema ownership must follow the component key.'
+    Assert-True (Test-Path -LiteralPath (Join-Path $copies 'ContentTypes/apptext.config')) 'Removed a site-owned definition.'
     Put $project 'Example.csproj' '<Project />'
     Put $working 'usync.config' '<uSync />'
     Put $export 'Dictionary/old.config' '<Dictionary Alias="Old" />'
@@ -85,7 +93,7 @@ try {
         [void][IO.Directory]::CreateDirectory($dir)
     }
     Copy-Item -LiteralPath $capture -Destination $checkout
-    foreach ($file in 'SiteTools.ps1','Read-ExportOwners.ps1','appblocks-definitions.txt') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $checkout deployment) }
+    foreach ($file in 'SiteTools.ps1','Read-ExportOwners.ps1') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $checkout deployment) }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../build/Update-USyncLedger.ps1') -Destination (Join-Path $checkout build)
     Put $reference 'Example.csproj' '<Project />'
     Put $plugin 'AppHost.WebsiteTheme.csproj' '<Project />'

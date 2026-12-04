@@ -16,9 +16,11 @@ public sealed class AppBlocksDefinitions(IEnumerable<PackageDefinitions> schemas
     /// </summary>
     public IReadOnlyDictionary<Guid, string> SiteOwned { get; } = siteOwned.ToDictionary(item => item.Key, item => item.Path);
 
+    internal IReadOnlyList<PackageDefinitions> Packages { get; } = schemas.DistinctBy(schema => schema.Assembly).ToArray();
+
     private readonly Lazy<HashSet<Guid>> keys = new(() => [.. schemas.DistinctBy(schema => schema.Assembly)
         .SelectMany(schema => schema.Definitions("ContentTypes").Concat(schema.Definitions("DataTypes")))
-        .Select(definition => Guid.Parse(definition.Attribute("Key")!.Value))]);
+        .Select(PackageDefinitions.Key)]);
 
     /// <summary>Whether a uSync item with this key is a definition that only a schema may install or change.</summary>
     public bool Owns(Guid key) => keys.Value.Contains(key) && !SiteOwned.ContainsKey(key);

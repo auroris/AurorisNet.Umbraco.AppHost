@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Text.Json;
-using AurorisNet.AppBlocks.Setup;
 using Microsoft.AspNetCore.DataProtection;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
@@ -39,9 +38,10 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         var state = Path.Combine(instanceRoot, ".apphost");
         working = Path.Combine(instanceRoot, "uSync");
         var dryRun = configuration.GetValue<bool>("UmbracoAppHost:Upgrade:ReportOnly");
+        var definitions = services.GetRequiredService<AppBlocksDefinitions>();
         release = ReinstallFiles.Compose(baseline.Assemblies, hostExport, working,
             themes, folder => ReinstallFiles.Tracker(services, folder),
-            services.GetService<ReleaseApplication>()?.Assembly, services.GetServices<PackageDefinitions>());
+            services.GetService<ReleaseApplication>()?.Assembly, definitions);
         var database = services.GetRequiredService<ReinstallDatabase>();
         await using var db = await database.OpenAsync(ct);
         var tables = db is null ? [] : await ReinstallDatabase.TableNamesAsync(db, ct);
@@ -66,6 +66,15 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             verifyFirstImport = configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true);
             if (verifyFirstImport) services.GetRequiredService<ReinstallImportMonitor>().Begin();
             return;
+        }
+        if (!dryRun && accounts is null && row is { Release: not null, Manifest.HostDefinitionsOnly: false } &&
+            row.Release == row.Manifest.Fingerprint && release.MatchesPreviousHost(row.Manifest, definitions, await ReinstallFiles.InstallerKeysAsync(db!, ct)))
+        {
+            // Adopt the host-only fingerprint while preserving the last reinstall report.
+            await using var tx = await db!.BeginTransactionAsync(ct);
+            row = row with { Release = release.Fingerprint, Manifest = release.Manifest };
+            await ReinstallDatabase.RecordAsync(db, tx, row, ct);
+            await tx.CommitAsync(ct);
         }
         if (accounts is null && row?.Release == release.Fingerprint && !dryRun)
         {

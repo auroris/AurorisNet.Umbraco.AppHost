@@ -86,9 +86,7 @@ Change those definitions in AppBlocks. A copy of one in the saved export fails
 When an AppBlocks schema changes either one, the tests fail until the host's copy carries the
 change.
 
-The library's defaults set `AppBlocks:Definitions:UpdateAtStartup` to `true`. A start therefore
-resets each AppBlocks definition that the build changed since it was installed on the site, and
-the log names them. The two definitions in the table are registered as the site's own, so the
+AppBlocks reconciles each registered component's definitions with the live CMS during startup. The two definitions in the table are registered as the site's own, so the
 export's copies stay as uSync imported them, at a start and when an administrator runs
 **Settings → AppBlocks → Definitions → Reinstall**.
 
@@ -148,7 +146,7 @@ To capture a **shared AppHost library definition**, use the reference instance.
 When capturing a plugin-owned grid, the running host's grid registrations identify blocks supplied by other features. Capture leaves those additions with their provider while retaining edits to the grid's own blocks.
 
 
-After building AppHost against a changed AppBlocks schema, run `./build/Update-AppBlocksDefinitions.ps1`. It regenerates the deployment list from the three package manifests and leaves the definitions owned by the Current export with AppHost. `DefinitionOwnershipTests` checks the result against the host ownership declarations.
+The deployment scripts read definition ownership from the assemblies in the site's build output.
 
 `reset.ps1` compares the working folder with the saved export before it deletes anything. It
 lists the files that were changed, added or removed in the working folder and asks before
@@ -157,7 +155,7 @@ discarding them. The comparison leaves out AppBlocks' definitions and
 
 ## A site takes each build's definitions
 
-AppHost records the installed release fingerprint in `appHostInstallation`. When a new release changes the shipped definitions, copying its files and starting Umbraco starts the reinstall. An ordinary restart of the same release skips it.
+AppHost records the installed release fingerprint in `appHostInstallation`. Changing the host release’s exports or its own plugin definitions starts the reinstall. Standalone AppBlocks package updates are applied by AppBlocks during normal Umbraco startup. An ordinary restart of the same release skips it.
 
 | Item | During reinstall |
 |---|---|

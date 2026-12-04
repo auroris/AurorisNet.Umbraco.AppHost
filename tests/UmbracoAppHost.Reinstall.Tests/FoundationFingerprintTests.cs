@@ -30,25 +30,24 @@ public sealed class FoundationFingerprintTests
             .Concat(new[] { "ScheduleFormComponent", "PeoplePickerFormComponent", "AntiSpamFormComponent", "AttachmentsFormComponent",
                 "BasicDataTypeComponents", "ConditionsDataTypeComponents", "ContentFormComponents", "LayoutFormComponents", "BasicFormComponents", "BasicListFormComponents", "GroupPickerDataTypeComponent", "TabularFormComponent" }
                 .Select(name => Assembly.Load("AppBlocks." + name)))
-            .Select(a => new PackageDefinitions(a));
+            .Select(a => new HostPackageDefinitions(a));
+        var siteOwned = new SiteOwnedDefinition[] {
+            new(Guid.Parse("97b36051-4abe-e750-6667-9cb7ee6a9a99"), "DataTypes/ApplicationApplicationBlocks.config"),
+            new(Guid.Parse("d37dd9c4-23b9-4299-ae83-5bf6a943a842"), "ContentTypes/paperreport.config"),
+        };
         var release = ReinstallFiles.Compose(foundation, Path.Combine(root, "uSync"), Path.Combine(root, "unused"),
-            [], application: app, schemas: schemas);
-        // Captured with the original reference-site binaries: 9f6541839619bd9974e82244bb3cdeb1ec47a3518d93496980737dae418ff5e5.
-        // The new expectation was calculated from that manifest by retiring unused native data type copies,
-        // adding the two owned text types, retargeting the five properties, and moving the PeoplePicker
-        // grid allowance from the Pages XML into its owner’s composer (previous fingerprint ed367510964f20b6).
-        // The next projection changed three original XML items: append Reports' child entries to appHostWebsite,
-        // move SiteSignIn to the end of webPage's allowed templates, and keep only ReportPage on paperReport.
-        // The relationship keys, child sort orders and full set of historical keys remain stable.
-        // Adding PeoplePicker's anonymous access setting changes only the appPeoplePicker schema item's hash.
-        // From that manifest (77952c6c…), remove appReport from the two Pages grid exports, retarget
-        // the paperReport default/allowed template and insert Reports' TabularPaperReport template/key.
+            [], application: app, definitions: new(schemas, siteOwned));
+        var host = ReinstallFiles.Compose(foundation, Path.Combine(root, "uSync"), Path.Combine(root, "unused"),
+            [], application: app, definitions: new(schemas.Where(p => foundation.Contains(p.Assembly)), siteOwned));
+        Assert.Equal(host.Fingerprint, release.Fingerprint);
         Assert.Equal(new[] { "en", "fr" }, release.Manifest.RegisteredLanguages);
-        Assert.Equal(226, release.Manifest.RegisteredKeys.Length);
-        Assert.Equal("f8683a569019505bf4654bd5d6f570458eef48dccdb6b8f3192efedbf31d5e15", Digest(release.Manifest.RegisteredKeys));
-        Assert.Equal(208, release.Manifest.Items.Length);
-        Assert.Equal("d5fc47932eaeb3e8ac064b6697e2feb9bcfd77915d7f06f7d23cd7800205fbec", Digest(release.Manifest.Items));
-        Assert.Equal("762956d064923d6ad610e36af8c4f1032450395b315203457b1611cd393f7e39", release.Fingerprint);
+        Assert.DoesNotContain(release.Manifest.Items, item => item.Alias == "appForm");
+        Assert.Contains(release.Manifest.Items, item => item.Alias == "appPeoplePicker");
+        Assert.Equal(120, release.Manifest.RegisteredKeys.Length);
+        Assert.Equal("ebd598921113bad52cb00bca9e3166eb4b3b997b47689c5653e7e8552b91e39b", Digest(release.Manifest.RegisteredKeys));
+        Assert.Equal(100, release.Manifest.Items.Length);
+        Assert.Equal("cc9cb75abab0b39f77f68ac42a969fcdf4b48416c8637229c1800f0371e33fd9", Digest(release.Manifest.Items));
+        Assert.Equal("2240038a4ac8eb2c785b36da30f0a155a5bc6adb6597d4a732881315e54dbb0c", release.Fingerprint);
     }
 
     [Theory]

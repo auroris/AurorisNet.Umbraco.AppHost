@@ -10,11 +10,14 @@ $script:SharedDefinitionFolders = @('ContentTypes', 'DataTypes', 'Dictionary', '
 # definition differs from every saved export without anyone having edited it.
 $script:RewrittenDefinitions = @('ContentTypes/paperreport.config')
 
-# What AppBlocks and its companions install themselves, one path per line. A site's working folder holds these only as
-# copies: the export shipped them until they moved, and uSync's export on save writes them. AppBlocksDefinitionImport
-# refuses to import them, so a copy does no harm; it is only noise, which is why they are never compared with an export
-# and an update tidies them away.
-$script:AppBlocksDefinitions = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot appblocks-definitions.txt) | Where-Object { $_ })
+. (Join-Path $PSScriptRoot 'Read-ExportOwners.ps1')
+$script:ExportOwners = @{}
+
+function Test-ComponentDefinition([string] $File) {
+    if (!$script:ExportOwners.Count) { return $false }
+    $key = ([xml][IO.File]::ReadAllText($File)).DocumentElement.GetAttribute('Key')
+    return $key -and $script:ExportOwners.ContainsKey($key) -and $script:ExportOwners[$key].Source -eq 'Schema'
+}
 
 # The reference launcher: published without -Project, and run by builds and sites made before the scripts took it.
 $script:ReferenceProject = 'src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj'
@@ -307,11 +310,15 @@ function Remove-AppBlocksDefinitions([string] $Working, [switch] $ListOnly) {
     # them without removing anything. Any other file stays, whoever added it. This is housekeeping, not protection: the
     # import refuses the copies anyway, and the site's database keeps the definitions.
     $removed = @()
-    foreach ($relative in $script:AppBlocksDefinitions) {
-        $target = Get-SafePath $Working $relative
-        if (!(Test-Path -LiteralPath $target -PathType Leaf)) { continue }
-        $removed += $relative
-        if (!$ListOnly) { Remove-Item -LiteralPath $target }
+    foreach ($kind in 'DataTypes','ContentTypes') {
+        $folder = Join-Path $Working $kind
+        if (!(Test-Path -LiteralPath $folder -PathType Container)) { continue }
+        foreach ($file in Get-ChildItem -LiteralPath $folder -File -Recurse -Filter '*.config') {
+            if (!(Test-ComponentDefinition $file.FullName)) { continue }
+            $relative = [IO.Path]::GetRelativePath($Working, $file.FullName)
+            $removed += $relative.Replace('\', '/')
+            if (!$ListOnly) { Remove-Item -LiteralPath (Get-SafePath $Working $relative) }
+        }
     }
     return $removed
 }
@@ -324,7 +331,7 @@ function Get-SyncExportFiles([string] $Root, [string] $Skip, [switch] $IncludeOw
     foreach ($file in Get-ChildItem -LiteralPath $Root -Recurse -File -Filter '*.config') {
         if ($skipped -and $file.FullName.StartsWith($skipped, [StringComparison]::OrdinalIgnoreCase)) { continue }
         $relative = [IO.Path]::GetRelativePath($Root, $file.FullName).Replace('\', '/')
-        if ($relative -eq 'usync.config' -or (!$IncludeOwned -and ($relative -in $script:RewrittenDefinitions -or $relative -in $script:AppBlocksDefinitions))) { continue }
+        if ($relative -eq 'usync.config' -or (!$IncludeOwned -and ($relative -in $script:RewrittenDefinitions -or (Test-ComponentDefinition $file.FullName)))) { continue }
         $files[$relative] = $file.FullName
     }
     return $files
