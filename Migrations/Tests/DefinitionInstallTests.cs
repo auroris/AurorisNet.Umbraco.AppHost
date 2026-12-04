@@ -26,7 +26,14 @@ public sealed class DefinitionInstallTests
     private static readonly Guid ApplicationGrid = Guid.Parse("97b36051-4abe-e750-6667-9cb7ee6a9a99");
 
     private static IEnumerable<XElement> SchemaDefinitions(string kind) =>
-        new[] { typeof(AppBlocksExtensions).Assembly, typeof(InteractiveReportsExtensions).Assembly, typeof(AppBlocksDocumentsExtensions).Assembly,
+        new[] { typeof(AppBlocksExtensions).Assembly, typeof(AurorisNet.AppBlocks.BasicDataTypeComponents.BasicDataTypeComponentsExtensions).Assembly,
+            typeof(AurorisNet.AppBlocks.ConditionsDataTypeComponents.ConditionsDataTypeComponentsExtensions).Assembly,
+            typeof(AurorisNet.AppBlocks.ContentFormComponents.ContentFormComponentsExtensions).Assembly,
+            typeof(AurorisNet.AppBlocks.LayoutFormComponents.LayoutFormComponentsExtensions).Assembly,
+            typeof(AurorisNet.AppBlocks.BasicFormComponents.BasicFormComponentsExtensions).Assembly,
+            typeof(AurorisNet.AppBlocks.BasicListFormComponents.BasicListFormComponentsExtensions).Assembly,
+            typeof(AurorisNet.AppBlocks.GroupPickerDataTypeComponent.GroupPickerDataTypeComponentComposer).Assembly, typeof(InteractiveReportsExtensions).Assembly,
+            typeof(AurorisNet.AppBlocks.InteractiveReportsFormComponent.InteractiveReportsFormComponentComposer).Assembly, typeof(AppBlocksDocumentsExtensions).Assembly,
             typeof(UmbracoAppHost.PeoplePicker.PeoplePickerBlock).Assembly, typeof(UmbracoAppHost.Authentication.SiteVisitor).Assembly, typeof(UmbracoAppHost.Website.SiteMenu).Assembly }
             .SelectMany(assembly => new PackageDefinitions(assembly).Definitions(kind));
 

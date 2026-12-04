@@ -30,7 +30,10 @@ internal static class BlockPreviews
                 // ordinary elements with Razor previews; only their registered AppBlocks take this path.
                 // DI-created plugins are merged after boot (and on settings requests) to avoid cycles
                 // while Umbraco constructs PropertyValueConverterCollection during unattended install.
-                var aliases = schemas.Where(schema => schema.Assembly == typeof(AurorisNet.AppBlocks.AppBlocksExtensions).Assembly)
+                // The core's elements are those of its own assembly and of the default packs it references.
+                var core = typeof(AurorisNet.AppBlocks.AppBlocksExtensions).Assembly;
+                var owners = core.GetReferencedAssemblies().Select(name => name.Name).Append(core.GetName().Name).ToHashSet(StringComparer.Ordinal);
+                var aliases = schemas.Where(schema => owners.Contains(schema.Assembly.GetName().Name))
                     .DistinctBy(schema => schema.Assembly)
                     .SelectMany(schema => schema.Definitions("ContentTypes"))
                     .Where(definition => (bool?)definition.Element("Info")?.Element("IsElement") == true)

@@ -9,7 +9,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(AppBlocksRoot)/plugins/Schedules/src/AppBlocks.Schedules.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/components/ScheduleFormComponent/src/AppBlocks.ScheduleFormComponent.csproj" />
     <Compile Include="../Shared/*.cs" />
     <Compile Include="../../Migrations/Tests/*.cs" />
     <ProjectReference Include="../../plugins/PeoplePicker/testing/AppHost.PeoplePicker.Testing.csproj" />

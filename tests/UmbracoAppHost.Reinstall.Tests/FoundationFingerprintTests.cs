@@ -24,7 +24,13 @@ public sealed class FoundationFingerprintTests
         var root = TestSite.FindProjectFolder(app)!;
         var schemas = foundation.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema"))
             .Concat([typeof(AppBlocksExtensions).Assembly, typeof(AppBlocksDocumentsExtensions).Assembly,
-                typeof(InteractiveReportsExtensions).Assembly]).Select(a => new PackageDefinitions(a));
+                typeof(InteractiveReportsExtensions).Assembly,
+                typeof(AurorisNet.AppBlocks.InteractiveReportsFormComponent.InteractiveReportsFormComponentComposer).Assembly])
+            // The other AppBlocks components the reference site composes. Each ships its own definitions.
+            .Concat(new[] { "ScheduleFormComponent", "PeoplePickerFormComponent", "AntiSpamFormComponent", "AttachmentsFormComponent",
+                "BasicDataTypeComponents", "ConditionsDataTypeComponents", "ContentFormComponents", "LayoutFormComponents", "BasicFormComponents", "BasicListFormComponents", "GroupPickerDataTypeComponent" }
+                .Select(name => Assembly.Load("AppBlocks." + name)))
+            .Select(a => new PackageDefinitions(a));
         var release = ReinstallFiles.Compose(foundation, Path.Combine(root, "uSync"), Path.Combine(root, "unused"),
             [], application: app, schemas: schemas);
         // Captured with the original reference-site binaries: 9f6541839619bd9974e82244bb3cdeb1ec47a3518d93496980737dae418ff5e5.
