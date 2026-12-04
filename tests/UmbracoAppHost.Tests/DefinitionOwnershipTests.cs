@@ -27,11 +27,19 @@ public sealed class DefinitionOwnershipTests
     private static readonly PackageDefinitions[] Schemas =
         [
             new(typeof(AppBlocksExtensions).Assembly),
-            new(typeof(AurorisNet.AppBlocks.AccountPickers.AccountPickersComposer).Assembly),
-            new(typeof(AurorisNet.AppBlocks.AntiSpam.AntiSpamComposer).Assembly),
-            new(typeof(AurorisNet.AppBlocks.Attachments.AttachmentsComposer).Assembly),
+            new(typeof(AurorisNet.AppBlocks.BasicDataTypeComponents.BasicDataTypeComponentsExtensions).Assembly),
+            new(typeof(AurorisNet.AppBlocks.ConditionsDataTypeComponents.ConditionsDataTypeComponentsExtensions).Assembly),
+            new(typeof(AurorisNet.AppBlocks.ContentFormComponents.ContentFormComponentsExtensions).Assembly),
+            new(typeof(AurorisNet.AppBlocks.LayoutFormComponents.LayoutFormComponentsExtensions).Assembly),
+            new(typeof(AurorisNet.AppBlocks.BasicFormComponents.BasicFormComponentsExtensions).Assembly),
+            new(typeof(AurorisNet.AppBlocks.BasicListFormComponents.BasicListFormComponentsExtensions).Assembly),
+            new(typeof(AurorisNet.AppBlocks.GroupPickerDataTypeComponent.GroupPickerDataTypeComponentComposer).Assembly),
+            new(typeof(AurorisNet.AppBlocks.PeoplePickerFormComponent.PeoplePickerFormComponentComposer).Assembly),
+            new(typeof(AurorisNet.AppBlocks.AntiSpamFormComponent.AntiSpamFormComponentComposer).Assembly),
+            new(typeof(AurorisNet.AppBlocks.AttachmentsFormComponent.AttachmentsFormComponentComposer).Assembly),
             new(typeof(AurorisNet.AppBlocks.Schedules.SchedulesComposer).Assembly),
             new(typeof(InteractiveReportsExtensions).Assembly),
+            new(typeof(AurorisNet.AppBlocks.InteractiveReportsFormComponent.InteractiveReportsFormComponentComposer).Assembly),
             new(typeof(AppBlocksDocumentsExtensions).Assembly),
         ];
 

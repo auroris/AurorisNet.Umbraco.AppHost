@@ -137,7 +137,7 @@ public sealed class PeoplePickerTests
         var directory = new FakeDirectory { Person = person };
         using var cache = new PeoplePickerCache(new Clock());
         IAccountPickerProvider service = new PeoplePickerService(directory, cache, new Users(), []);
-        var picker = new AccountPickerDefinition(PeoplePickerBlock.AliasName, Guid.NewGuid(), Guid.NewGuid(), settings);
+        var picker = settings.Scope(Guid.NewGuid(), Guid.NewGuid());
         var ct = TestContext.Current.CancellationToken;
         var live = await service.SearchAsync(picker, "Person alternate", ct);
         Assert.False(live.Cached);

@@ -1,11 +1,11 @@
 # Interactive Reports
 
-Interactive Reports reach a site through AppBlocks' Interactive Reports companion, which
-supplies the report block, the endpoints, saved views and the report engine. This page describes
-what the host changes: who administers and reads reports, the built-in reports, and the Report
-Page type. The companion's
-[README](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/src/AppBlocks.InteractiveReports/README.md)
-covers report blocks, printing and the saved-view store.
+Interactive Reports reach a site through two AppBlocks packages: `AppBlocks.InteractiveReportsFormComponent`
+supplies the report block, and the `AppBlocks.InteractiveReports` plugin it installs supplies the endpoints,
+saved views and the report engine. This page describes what the host changes: who administers and reads
+reports, the built-in reports, and the Report Page type. The plugin's
+[README](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/plugins/InteractiveReports/src/README.md)
+covers report definitions, printing and the saved-view store.
 
 ## What the host sets
 

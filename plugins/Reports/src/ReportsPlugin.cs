@@ -4,6 +4,7 @@ using AurorisNet.AppBlocks.Connections;
 using AurorisNet.AppBlocks.InteractiveReports.Blocks;
 using AurorisNet.AppBlocks.InteractiveReports.DataSources;
 using AurorisNet.AppBlocks.InteractiveReports.Reports;
+using AurorisNet.AppBlocks.InteractiveReportsFormComponent;
 using InteractiveReport.AspNetCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -13,6 +14,8 @@ using UmbracoAppHost.Hosting;
 using UmbracoAppHost.Themes;
 
 [assembly: DisableComposer(typeof(InteractiveReportsComposer))]
+[assembly: DisableComposer(typeof(InteractiveReportsFormComponentComposer))]
+[assembly: DisableComposer(typeof(AurorisNet.AppBlocks.GroupPickerDataTypeComponent.GroupPickerDataTypeComponentComposer))]
 
 namespace UmbracoAppHost.Reports;
 
@@ -21,6 +24,8 @@ namespace UmbracoAppHost.Reports;
 [ComposeBefore(typeof(AppBlocksComposer))]
 [AppHostPackageManifest("BackOfficeExperience")]
 [AppHostCompanion(typeof(InteractiveReportsComposer), "AppBlocks.InteractiveReports", RegisteredService = typeof(PublishedReportCatalog))]
+[AppHostCompanion(typeof(InteractiveReportsFormComponentComposer), "AppBlocks.InteractiveReportsFormComponent", RegisteredService = typeof(PublishedReportCatalog))]
+[AppHostCompanion(typeof(AurorisNet.AppBlocks.GroupPickerDataTypeComponent.GroupPickerDataTypeComponentComposer), "AppBlocks.GroupPickerDataTypeComponent", RegisteredService = typeof(PublishedReportCatalog))]
 public sealed class ReportsPlugin : IComposer, IAppHostPlugin
 {
     public void Compose(IUmbracoBuilder builder)
@@ -42,7 +47,7 @@ public sealed class ReportsPlugin : IComposer, IAppHostPlugin
             Guid.Parse("d37dd9c4-23b9-4299-ae83-5bf6a943a842"), "ContentTypes/paperreport.config"));
         builder.Services.AddScoped<ReportAccessPolicy>();
         builder.Services.Replace(ServiceDescriptor.Scoped<IReportAccessPolicy>(services => services.GetRequiredService<ReportAccessPolicy>()));
-        builder.AddAppBlocksInteractiveReports();
+        builder.AddInteractiveReportsFormComponent();
     }
 
     public void ConfigureServices(IUmbracoBuilder builder, IConfiguration configuration)

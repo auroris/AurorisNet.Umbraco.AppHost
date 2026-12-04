@@ -7,7 +7,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace UmbracoAppHost.PeoplePicker;
 
-public sealed record PeoplePickerDefinition(Guid PageKey, Guid BlockKey, PeoplePickerSettings Settings);
+public sealed record PeoplePickerDefinition(Guid PageKey, Guid BlockKey, PeoplePickerSettings Settings) : IAccountPickerScope;
 public sealed record PeoplePickerResult(DirectoryUser Person, bool Cached = false);
 
 /// <summary>Application-specific contact storage after a new identity passes save-time validation.</summary>
@@ -107,17 +107,17 @@ public sealed class PeoplePickerService(IPeoplePickerDirectory directory, People
             settings.ReturnedAttributes.Contains("mail", StringComparer.OrdinalIgnoreCase) ? person.Email : null,
             settings.ReturnedAttributes.ToDictionary(name => name, name => PeoplePickerSettings.Attribute(person, name), StringComparer.OrdinalIgnoreCase));
 
-    Task<AccountPickerSearch> IAccountPickerProvider.SearchAsync(AccountPickerDefinition definition, string? query, CancellationToken ct)
+    Task<AccountPickerSearch> IAccountPickerProvider.SearchAsync(IAccountPickerScope scope, string? query, CancellationToken ct)
         => WithDirectoryAsync<AccountPickerSearch>(async () => {
-            var picker = DirectoryPicker(definition);
+            var picker = (PeoplePickerDefinition)scope;
             var (people, cached) = await SearchAsync(picker, query, ct);
             return new(people.Select(person => Project(person, picker.Settings)).ToArray(), cached);
         });
 
-    Task<AccountPickerSelection?> IAccountPickerProvider.ResolveAsync(AccountPickerDefinition definition, string key,
+    Task<AccountPickerSelection?> IAccountPickerProvider.ResolveAsync(IAccountPickerScope scope, string key,
         FormExecutionContext? submission, CancellationToken ct)
         => WithDirectoryAsync<AccountPickerSelection?>(async () => {
-            var picker = DirectoryPicker(definition);
+            var picker = (PeoplePickerDefinition)scope;
             if (await SelectAsync(picker, key, ct) is not { } selected) return null;
             if (submission is not null)
             {

@@ -10,8 +10,9 @@ $snapshots = @(Get-ChildItem "$repository/Migrations" -Directory -Filter '*-Curr
 if ($snapshots.Count -ne 1) { throw 'Expected one Current install snapshot.' }
 $exports = @(Get-ChildItem -Path (Join-Path $snapshots[0].FullName '*/uSync') -Directory)
 $paths = [Collections.Generic.SortedSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-$projects = @('src/AppBlocks', 'plugins/AccountPickers/src', 'plugins/AntiSpam/src', 'plugins/Attachments/src',
-    'plugins/Documents/src', 'plugins/InteractiveReports/src', 'plugins/Schedules/src')
+$projects = @('src/AppBlocks', 'components/AntiSpamFormComponent/src','components/AttachmentsFormComponent/src',
+    'components/BasicDataTypeComponents/src', 'components/BasicFormComponents/src', 'components/BasicListFormComponents/src', 'components/ConditionsDataTypeComponents/src', 'components/ContentFormComponents/src', 'components/GroupPickerDataTypeComponent/src', 'components/LayoutFormComponents/src',
+    'plugins/Documents/src', 'plugins/InteractiveReports/src', 'components/InteractiveReportsFormComponent/src','components/PeoplePickerFormComponent/src', 'components/ScheduleFormComponent/src')
 foreach ($project in $projects) {
     $manifest = Join-Path $AppBlocksRoot "$project/obj/$Configuration/net10.0/appblocks-definitions.txt"
     foreach ($path in Get-Content -LiteralPath $manifest) {

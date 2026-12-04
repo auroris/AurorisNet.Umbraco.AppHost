@@ -11,8 +11,9 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(AppBlocksRoot)/plugins/Schedules/src/AppBlocks.Schedules.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/components/ScheduleFormComponent/src/AppBlocks.ScheduleFormComponent.csproj" />
     <ProjectReference Include="$(AppBlocksRoot)/plugins/AntiSpam/src/AppBlocks.AntiSpam.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/components/AntiSpamFormComponent/src/AppBlocks.AntiSpamFormComponent.csproj" />
     <ProjectReference Include="$(AppBlocksRoot)/plugins/Code/src/AppBlocks.Code.csproj" />
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
     <ProjectReference Include="../UmbracoAppHost/UmbracoAppHost.csproj" />

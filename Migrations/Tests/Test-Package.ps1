@@ -49,7 +49,7 @@ try {
     $packed = @($spec.package.metadata.dependencies.group.dependency | Where-Object id -eq $dependency)
     if ($packed.Count -ne 1 -or $packed[0].version -ne $pin) { throw "$dependency must be packed at its central version $pin." }
     Test-EmbeddedExport $archive $framework 'UmbracoAppHost' (Join-Path $snapshot 'uSync')
-    foreach ($component in 'AppBlocks','AppBlocks.Documents','AppBlocks.InteractiveReports') { Test-EmbeddedExport $archive $framework $component }
+    foreach ($component in 'AppBlocks','AppBlocks.BasicDataTypeComponents','AppBlocks.BasicFormComponents','AppBlocks.BasicListFormComponents','AppBlocks.ConditionsDataTypeComponents','AppBlocks.ContentFormComponents','AppBlocks.Documents','AppBlocks.GroupPickerDataTypeComponent','AppBlocks.InteractiveReports','AppBlocks.InteractiveReportsFormComponent','AppBlocks.LayoutFormComponents') { Test-EmbeddedExport $archive $framework $component }
     $expected = @{ 'usync.config' = (Get-FileHash -LiteralPath (Join-Path $snapshot 'uSync/usync.config')).Hash }
     foreach ($plugin in $plugins) {
         if (!$archive.GetEntry("lib/$framework/UmbracoAppHost.$plugin.dll")) { throw "$Package is missing $plugin." }

@@ -15,6 +15,8 @@ public sealed record PeoplePickerSettings : AccountPickerSettings
 {
     public PeoplePickerSettings() { AllowManualEntry = true; Label = "Find person"; }
     public override bool AllowsEmpty => AllowManualEntry;
+    // The directory cache and selection observers keep each picker's page and block.
+    public override IAccountPickerScope Scope(Guid pageKey, Guid blockKey) => new PeoplePickerDefinition(pageKey, blockKey, this);
     public bool AllowAnonymous { get; init; }
     public override bool Permits(DataSourceUser? user)
     {
