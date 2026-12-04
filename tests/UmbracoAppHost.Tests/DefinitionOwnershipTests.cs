@@ -33,6 +33,7 @@ public sealed class DefinitionOwnershipTests
             new(typeof(AurorisNet.AppBlocks.LayoutFormComponents.LayoutFormComponentsExtensions).Assembly),
             new(typeof(AurorisNet.AppBlocks.BasicFormComponents.BasicFormComponentsExtensions).Assembly),
             new(typeof(AurorisNet.AppBlocks.BasicListFormComponents.BasicListFormComponentsExtensions).Assembly),
+            new(typeof(AurorisNet.AppBlocks.Tabular.TabularExtensions).Assembly),
             new(typeof(AurorisNet.AppBlocks.GroupPickerDataTypeComponent.GroupPickerDataTypeComponentComposer).Assembly),
             new(typeof(AurorisNet.AppBlocks.PeoplePickerFormComponent.PeoplePickerFormComponentComposer).Assembly),
             new(typeof(AurorisNet.AppBlocks.AntiSpamFormComponent.AntiSpamFormComponentComposer).Assembly),

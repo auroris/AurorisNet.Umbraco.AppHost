@@ -28,7 +28,7 @@ public sealed class FoundationFingerprintTests
                 typeof(AurorisNet.AppBlocks.InteractiveReportsFormComponent.InteractiveReportsFormComponentComposer).Assembly])
             // The other AppBlocks components the reference site composes. Each ships its own definitions.
             .Concat(new[] { "ScheduleFormComponent", "PeoplePickerFormComponent", "AntiSpamFormComponent", "AttachmentsFormComponent",
-                "BasicDataTypeComponents", "ConditionsDataTypeComponents", "ContentFormComponents", "LayoutFormComponents", "BasicFormComponents", "BasicListFormComponents", "GroupPickerDataTypeComponent" }
+                "BasicDataTypeComponents", "ConditionsDataTypeComponents", "ContentFormComponents", "LayoutFormComponents", "BasicFormComponents", "BasicListFormComponents", "GroupPickerDataTypeComponent", "TabularFormComponent" }
                 .Select(name => Assembly.Load("AppBlocks." + name)))
             .Select(a => new PackageDefinitions(a));
         var release = ReinstallFiles.Compose(foundation, Path.Combine(root, "uSync"), Path.Combine(root, "unused"),
