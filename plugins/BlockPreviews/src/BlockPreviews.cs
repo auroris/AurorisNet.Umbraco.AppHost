@@ -37,7 +37,7 @@ internal static class BlockPreviews
                     .DistinctBy(schema => schema.Assembly)
                     .SelectMany(schema => schema.Definitions("ContentTypes"))
                     .Where(definition => (bool?)definition.Element("Info")?.Element("IsElement") == true)
-                    .Select(definition => (string)definition.Attribute("Alias")!)
+                    .Select(PackageDefinitions.Alias)
                     .Concat(services.Where(d => d.ServiceType == typeof(IAppBlockPlugin) && !d.IsKeyedService)
                         .Select(d => d.ImplementationInstance).OfType<IAppBlockPlugin>()
                         .Select(plugin => plugin.Alias).Where(alias => !string.IsNullOrWhiteSpace(alias)))

@@ -9,7 +9,6 @@ param(
     [string] $Ledger
 )
 . (Join-Path $PSScriptRoot 'deployment/SiteTools.ps1')
-. (Join-Path $PSScriptRoot 'deployment/Read-ExportOwners.ps1')
 
 function Remove-ContributedGridBlocks($Xml, $Source, $Allowances, $Owners) {
     if (!$Allowances -or !$Xml.SelectSingleNode("Info[EditorAlias='Umbraco.BlockGrid']")) { return $false }
@@ -28,8 +27,7 @@ function Remove-ContributedGridBlocks($Xml, $Source, $Allowances, $Owners) {
     foreach ($block in @($blocks)) {
         $element = [string]$block['contentElementTypeKey']
         if ($element -and $element -notin $owned -and $Owners.ContainsKey($element)) {
-            $type = ([xml]$Owners[$element].Xml).DocumentElement
-            if ($type.GetAttribute('Alias') -in $aliases) {
+            if ($Owners[$element].Alias -in $aliases) {
                 [void]$omit.Add($element)
                 [void]$blocks.Remove($block)
             }
@@ -134,6 +132,7 @@ $apps = @(Get-ChildItem -LiteralPath $build -File -Filter '*.runtimeconfig.json'
 if ($apps.Count -ne 1) { throw 'Could not identify the host application in the recorded build output. Build and start the development site again.' }
 $hostAssembly = $apps[0].Name -replace '\.runtimeconfig\.json$',''
 $owners = Get-ExportOwners $build $hostAssembly
+$script:ExportOwners = $owners
 $saved = Get-SyncExportFiles $export $working
 $current = Get-SyncExportFiles $working -IncludeOwned
 $savedKeys = @{}
@@ -211,8 +210,6 @@ foreach ($relative in ($current.Keys | Sort-Object)) {
             ([xml]$sourceOwner.Xml).DocumentElement.GetAttribute('Key') -eq $key -and $xml.LocalName -ne 'Empty') {
             $note = 'Project changes to a shared AppHost item. uSync merges both exports at install.'
         } else { $action = 'Review'; $note = "Shipped by $($sourceOwner.Assembly)." }
-    } elseif ($relative -in $script:AppBlocksDefinitions) {
-        $action = 'Review'; $note = 'Owned by an AppBlocks schema.'
     } elseif ($xml.LocalName -eq 'Empty' -or ($key -and $savedKeys.ContainsKey($key) -and $savedKeys[$key] -ne $relative)) {
         $action = 'Review'; $note = 'Rename or deletion. Review the saved file and its uSync marker together.'
     } elseif ($saved.ContainsKey($relative) -and $key -ne (([xml][IO.File]::ReadAllText($saved[$relative])).DocumentElement.GetAttribute('Key'))) {

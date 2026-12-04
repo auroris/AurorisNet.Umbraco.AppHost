@@ -1,4 +1,5 @@
 using System.Reflection;
+using UmbracoAppHost.Hosting;
 using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.FileProviders;
 
@@ -25,7 +26,7 @@ public sealed class ThemeLibrary(Assembly assembly)
 
         if (HasEmbeddedDirectory(assembly, "Schema")
             && !services.Any(d => d.ServiceType == typeof(PackageDefinitions) && d.ImplementationInstance is PackageDefinitions existing && existing.Assembly == assembly))
-            services.AddSingleton(new PackageDefinitions(assembly));
+            services.AddSingleton<PackageDefinitions>(new HostPackageDefinitions(assembly));
     }
 
     internal static bool HasEmbeddedDirectory(Assembly assembly, string directory)

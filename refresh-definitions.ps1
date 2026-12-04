@@ -10,6 +10,7 @@ $runtimePath = Join-Path $Instance '.apphost/runtime.json'
 if (!(Test-Path -LiteralPath $runtimePath)) { throw "$runtimePath is missing. Start the host once on this instance, then run this again." }
 $source = (Read-JsonFile $runtimePath).uSyncRoot
 if (!(Test-Path -LiteralPath (Join-Path $source usync.config))) { throw "The library's export is missing from the host's build output: $source. Build the host, then run this again." }
+$script:ExportOwners = Get-ExportOwners (Split-Path -Parent $source) ''
 $working = Join-Path $Instance uSync
 # Refresh a working export only after the instance has completed its first installation.
 if (!(Test-Path -LiteralPath (Join-Path $working usync.config))) { throw "The working uSync folder has not been filled yet: $working. The host's next start fills it from the current export." }

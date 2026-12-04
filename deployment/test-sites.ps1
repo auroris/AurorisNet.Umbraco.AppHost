@@ -158,7 +158,11 @@ Assert-True ((Get-Content $siteContent -Raw) -like '*edited on the site*') 'Upda
 Assert-True (Test-Path $siteDefinition) 'Update removed a site-added definition.'
 foreach ($stale in $staleDefinitions) { Assert-True (Test-Path $stale) "Deployment removed $stale before inspection." }
 Assert-True (Test-Path (Join-Path $site 'uSync/DataTypes/ApplicationApplicationBlocks.config')) 'Update removed a definition the export keeps on purpose.'
-foreach ($relative in $script:AppBlocksDefinitions) { Assert-True (!(Test-Path (Join-Path $published.Root "app/uSync/$relative"))) "The build still ships $relative, which AppBlocks installs." }
+$publishedApp = Join-Path $published.Root 'app'
+$owners = Get-ExportOwners $publishedApp ''
+foreach ($owner in $owners.Values | Where-Object Source -eq 'Schema' | Sort-Object Path -Unique) {
+    Assert-True (!(Test-Path (Join-Path $publishedApp "uSync/$($owner.Path)"))) "The build still ships $($owner.Path), which AppBlocks installs."
+}
 $updatedState = Read-JsonFile (Join-Path $site '.apphost/instance.json')
 Assert-True ($updatedState.build -eq $published.Manifest.id -and $updatedState.assembly -eq $published.Manifest.assembly) 'Update did not record the installed build and its application.'
 # The updated site starts on the data it had and serves what it served before.

@@ -36,7 +36,7 @@ public sealed class DefinitionInstallTests
             typeof(AurorisNet.AppBlocks.GroupPickerDataTypeComponent.GroupPickerDataTypeComponentComposer).Assembly, typeof(InteractiveReportsExtensions).Assembly,
             typeof(AurorisNet.AppBlocks.InteractiveReportsFormComponent.InteractiveReportsFormComponentComposer).Assembly, typeof(AppBlocksDocumentsExtensions).Assembly,
             typeof(UmbracoAppHost.PeoplePicker.PeoplePickerBlock).Assembly, typeof(UmbracoAppHost.Authentication.SiteVisitor).Assembly, typeof(UmbracoAppHost.Website.SiteMenu).Assembly }
-            .SelectMany(assembly => new PackageDefinitions(assembly).Definitions(kind));
+            .SelectMany(assembly => new HostPackageDefinitions(assembly).Definitions(kind));
 
     /// <summary>Looks at the site when uSync reaches the first item it imports.</summary>
     private sealed class ImportProbe(IContentTypeService contentTypes, IDataTypeService dataTypes, ProbeResult result) : INotificationAsyncHandler<uSyncImportingItemNotification>
@@ -46,9 +46,9 @@ public sealed class DefinitionInstallTests
             if (result.Seen) return;
             result.Seen = true;
             foreach (var definition in SchemaDefinitions("ContentTypes"))
-                if (contentTypes.Get(Guid.Parse(definition.Attribute("Key")!.Value)) is null) result.Missing.Add(definition.Attribute("Alias")!.Value);
+                if (contentTypes.Get(PackageDefinitions.Key(definition)) is null) result.Missing.Add(PackageDefinitions.Alias(definition));
             foreach (var definition in SchemaDefinitions("DataTypes"))
-                if (await dataTypes.GetAsync(Guid.Parse(definition.Attribute("Key")!.Value)) is null) result.Missing.Add(definition.Attribute("Alias")!.Value);
+                if (await dataTypes.GetAsync(PackageDefinitions.Key(definition)) is null) result.Missing.Add(PackageDefinitions.Alias(definition));
         }
     }
 
@@ -88,7 +88,7 @@ public sealed class DefinitionInstallTests
         var types = services.GetRequiredService<IContentTypeService>();
         foreach (var definition in SchemaDefinitions("ContentTypes"))
         {
-            var type = types.Get(Guid.Parse(definition.Attribute("Key")!.Value));
+            var type = types.Get(PackageDefinitions.Key(definition));
             Assert.NotNull(type);
             var missing = definition.Element("GenericProperties")!.Elements("GenericProperty").Select(p => p.Element("Alias")!.Value)
                 .Where(alias => !type.PropertyTypeExists(alias)).ToArray();
@@ -189,7 +189,7 @@ public sealed class DefinitionInstallTests
                     builder.Services.AddSingleton(probe);
                     builder.Services.AddTransient<INotificationAsyncHandler<uSyncImportingItemNotification>, ImportProbe>();
                     // This assembly embeds no schema, so configuring its block previews fails before boot.
-                    builder.Services.AddSingleton(new PackageDefinitions(typeof(DefinitionInstallTests).Assembly));
+                    builder.Services.AddSingleton<PackageDefinitions>(new HostPackageDefinitions(typeof(DefinitionInstallTests).Assembly));
                 },
             }, TestContext.Current.CancellationToken);
         });
@@ -209,7 +209,10 @@ public sealed class DefinitionInstallTests
         await site.WaitForPublishedAsync(OrdersInteractive, TimeSpan.FromMinutes(2));
 
         // The report block as the old export had it: no paper report, and a differently named heading.
-        var stale = SchemaDefinitions("ContentTypes").Single(definition => definition.Attribute("Alias")!.Value == "appReport");
+        var stale = SchemaDefinitions("ContentTypes").Single(definition => PackageDefinitions.Alias(definition) == "appReport");
+        stale.Name = "ContentType";
+        stale.SetAttributeValue("Key", stale.Element("Info")!.Element("Key")!.Value);
+        stale.SetAttributeValue("Alias", "appReport");
         stale.Element("Info")!.Element("Name")!.Value = "Stale report block";
         stale.Element("GenericProperties")!.Elements("GenericProperty").Single(p => p.Element("Alias")!.Value == "paperReport").Remove();
         var folder = Path.Combine(site.USyncFolder, "ContentTypes");

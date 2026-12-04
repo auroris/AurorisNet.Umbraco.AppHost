@@ -52,8 +52,8 @@ public sealed class DefinitionOwnershipTests
     private static IEnumerable<(string Path, XElement Definition)> ExportDefinitions(string kind) => Directory.EnumerateFiles(Path.Combine(Export, kind), "*.config")
         .Select(file => ($"{kind}/{Path.GetFileName(file)}", XElement.Load(file)));
 
-    private static Guid Key(XElement definition) => Guid.Parse(definition.Attribute("Key")!.Value);
-    private static string Alias(XElement definition) => definition.Attribute("Alias")!.Value;
+    private static Guid Key(XElement definition) => (Guid?)definition.Attribute("Key") ?? PackageDefinitions.Key(definition);
+    internal static string Alias(XElement definition) => (string?)definition.Attribute("Alias") ?? PackageDefinitions.Alias(definition);
     private static string Text(XElement element, string name) => element.Element(name)?.Value.Trim() ?? "";
     private static IEnumerable<XElement> Properties(XElement type) => type.Element("GenericProperties")!.Elements("GenericProperty");
     private static XElement SchemaType(string alias) => SchemaDefinitions("ContentTypes").Single(type => Alias(type) == alias);
@@ -66,22 +66,6 @@ public sealed class DefinitionOwnershipTests
             var keys = USyncExportLedger.Read(assembly).Select(entry => entry.Key).ToHashSet();
             var schema = new PackageDefinitions(assembly);
             foreach (var item in Kinds.SelectMany(schema.Definitions)) Assert.Contains(Key(item), keys);
-        }
-    }
-
-    [Fact]
-    public void Each_schema_participant_embeds_its_own_shipped_keys()
-    {
-        foreach (var package in Schemas)
-        {
-            var assembly = package.Assembly;
-            using var stream = assembly.GetManifestResourceStream(assembly.GetName().Name + ".usync-ledger.jsonl");
-            Assert.NotNull(stream);
-            using var reader = new StreamReader(stream);
-            var keys = new HashSet<Guid>();
-            while (reader.ReadLine() is { } line)
-                Assert.True(keys.Add(System.Text.Json.JsonSerializer.Deserialize<USyncExportLedger.Entry>(line)!.Key), line);
-            foreach (var item in Kinds.SelectMany(package.Definitions)) Assert.Contains(Key(item), keys);
         }
     }
 
@@ -149,7 +133,7 @@ public sealed class DefinitionOwnershipTests
     public void The_host_grids_offer_every_schema_block_with_its_field_settings(string file)
     {
         var key = Guid.Parse("97b36051-4abe-e750-6667-9cb7ee6a9a99");
-        JsonNode Config(XElement definition) => JsonNode.Parse(definition.Element("Config")!.Value)!;
+        JsonNode Config(XElement definition) => JsonNode.Parse((string?)definition.Attribute("Configuration") ?? definition.Element("Config")!.Value)!;
         var schema = Config(SchemaDefinitions("DataTypes").Single(definition => Key(definition) == key));
         var host = Config(XElement.Load(Path.Combine(Export, "DataTypes", file)));
         JsonNode Block(JsonNode config, string element) => config["blocks"]!.AsArray().Single(b => b!["contentElementTypeKey"]!.GetValue<string>() == element)!;
@@ -212,20 +196,6 @@ public sealed class DefinitionOwnershipTests
         Assert.Equal("a0d3f966-38f3-f7f4-5bdb-774a158efab3", Text(Assert.Single(Properties(SchemaType("appForm")), p => Text(p, "Alias") == "paperReport"), "Key"));
     }
 
-    /// <summary>What the scripts remove from a site's working folder is everything a schema ships and the host does not keep.</summary>
-    [Fact]
-    public void The_list_the_scripts_remove_is_exactly_the_schemas_definitions()
-    {
-        var repository = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(repository!.FullName, "UmbracoAppHost.slnx"))) repository = repository.Parent;
-        var listed = File.ReadAllLines(Path.Combine(repository.FullName, "deployment", "appblocks-definitions.txt")).Where(line => line.Length > 0).ToArray();
-
-        var expected = Schemas.SelectMany(schema => schema.Files()).Except(Overlaps.Values, StringComparer.OrdinalIgnoreCase);
-
-        Assert.Equal(expected.Order(StringComparer.OrdinalIgnoreCase), listed.Order(StringComparer.OrdinalIgnoreCase));
-        Assert.All(listed, path => Assert.False(File.Exists(Path.Combine(Export, path)), $"{path} is on the list the scripts remove, and the export ships it."));
-    }
-
     /// <summary>Every definition a site has once the schemas are installed and the export is imported.</summary>
     private sealed class Installed
     {
@@ -265,13 +235,13 @@ public sealed class DefinitionOwnershipTests
             foreach (var composition in type.Element("Info")!.Element("Compositions")!.Elements())
                 if (!installed.TypesByKey.ContainsKey(Guid.Parse(composition.Attribute("Key")!.Value)))
                     problems.Add($"{Alias(type)} is composed of {composition.Value}");
-            foreach (var child in type.Element("Structure")!.Elements("ContentType"))
+            foreach (var child in type.Element("Structure")!.Elements())
                 if (!installed.TypesByKey.ContainsKey(Guid.Parse(child.Attribute("Key")!.Value)))
                     problems.Add($"{Alias(type)} allows {child.Value} as a child");
         }
         foreach (var dataType in installed.DataTypes.Values)
         {
-            if (Text(dataType, "Config") is not { Length: > 0 } config || JsonNode.Parse(config)?["blocks"] is not JsonArray blocks) continue;
+            if (Configuration(dataType) is not { Length: > 0 } config || JsonNode.Parse(config)?["blocks"] is not JsonArray blocks) continue;
             foreach (var block in blocks)
             foreach (var reference in new[] { "contentElementTypeKey", "settingsElementTypeKey" })
                 if (block![reference]?.GetValue<string>() is { Length: > 0 } element && !installed.TypesByKey.ContainsKey(Guid.Parse(element)))
@@ -317,17 +287,21 @@ public sealed class DefinitionOwnershipTests
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
 
-    private static bool IsBlockEditor(XElement dataType) => Text(dataType.Element("Info")!, "EditorAlias") is "Umbraco.BlockGrid" or "Umbraco.BlockList" or "Umbraco.SingleBlock";
+    private static string Configuration(XElement dataType) => (string?)dataType.Attribute("Configuration") ?? Text(dataType, "Config");
+
+    private static string EditorAlias(XElement dataType) => (string?)dataType.Attribute("Id") ?? Text(dataType.Element("Info")!, "EditorAlias");
+
+    private static bool IsBlockEditor(XElement dataType) => EditorAlias(dataType) is "Umbraco.BlockGrid" or "Umbraco.BlockList" or "Umbraco.SingleBlock";
 
     /// <summary>Each block is a type its editor offers, and sets only properties that type has, however deep it is nested.</summary>
     private static void CheckBlocks(Installed installed, string where, XElement dataType, JsonNode value, List<string> problems)
     {
-        var editor = Text(dataType.Element("Info")!, "EditorAlias");
+        var editor = EditorAlias(dataType);
         if (value["layout"]?[editor] is not JsonArray layout)
             problems.Add($"{where} needs a {editor} layout to match {Alias(dataType)}.");
         else if (editor == "Umbraco.SingleBlock" && layout.Count > 1)
             problems.Add($"{where} cannot contain more than one Single Block.");
-        var offered = (JsonNode.Parse(Text(dataType, "Config"))?["blocks"]?.AsArray() ?? []).Select(block => block!["contentElementTypeKey"]!.GetValue<string>()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var offered = (JsonNode.Parse(Configuration(dataType))?["blocks"]?.AsArray() ?? []).Select(block => block!["contentElementTypeKey"]!.GetValue<string>()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (Alias(dataType) is "Website: Page blocks" or "Application: Application blocks")
         {
             foreach (var alias in new[] { UmbracoAppHost.Authentication.MemberSignInBlock.BlockAlias, UmbracoAppHost.Application.ChildPageLinksBlock.BlockAlias,

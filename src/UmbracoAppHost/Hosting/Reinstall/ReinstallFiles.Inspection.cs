@@ -27,17 +27,7 @@ internal static partial class ReinstallFiles
         if (open) await db.OpenAsync(ct);
         try
         {
-            var owned = new HashSet<Guid>();
-            await using (var cmd = db.CreateCommand())
-            {
-                cmd.CommandText = "SELECT [key] FROM umbracoKeyValue WHERE [key] LIKE 'AppBlocks:OwnedNode:%' OR [key] LIKE 'AppBlocks:Definition:%'";
-                await using var rows = await cmd.ExecuteReaderAsync(ct);
-                while (await rows.ReadAsync(ct))
-                {
-                    var key = rows.GetString(0);
-                    if (Guid.TryParse(key.AsSpan(key.LastIndexOf(':') + 1), out var id)) owned.Add(id);
-                }
-            }
+            var owned = await InstallerKeysAsync(db, ct);
             var nodes = new List<Node>();
             await using (var cmd = db.CreateCommand())
             {
@@ -58,6 +48,22 @@ internal static partial class ReinstallFiles
             return Inspect(workingFolder, release, previous, nodes, owned);
         }
         finally { if (open) await db.CloseAsync(); }
+    }
+
+    internal static async Task<HashSet<Guid>> InstallerKeysAsync(DbConnection db, CancellationToken ct)
+    {
+        var owned = new HashSet<Guid>();
+        await using (var cmd = db.CreateCommand())
+        {
+            cmd.CommandText = "SELECT [key] FROM umbracoKeyValue WHERE [key] LIKE 'AppBlocks:OwnedNode:%' OR [key] LIKE 'AppBlocks:Definition:%'";
+            await using var rows = await cmd.ExecuteReaderAsync(ct);
+            while (await rows.ReadAsync(ct))
+            {
+                var key = rows.GetString(0);
+                if (Guid.TryParse(key.AsSpan(key.LastIndexOf(':') + 1), out var id)) owned.Add(id);
+            }
+        }
+        return owned;
     }
 
     internal static Plan InspectFolder(string workingFolder, Release release, Manifest? previous) => Inspect(workingFolder, release, previous, null, []);

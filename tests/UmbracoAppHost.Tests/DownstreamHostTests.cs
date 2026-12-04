@@ -116,7 +116,7 @@ public sealed class DownstreamHostTests
                 var allowed = await AllowedAsync(aliases => aliases.Contains("DownstreamReport"));
                 Assert.Contains("DownstreamReport", allowed);
                 Assert.DoesNotContain("AppBlocks", allowed);
-                Assert.Null(types.Get(PaperReportDefinition.Alias)!.DefaultTemplate);
+                Assert.Equal("TabularPaperReport", types.Get(PaperReportDefinition.Alias)!.DefaultTemplate?.Alias);
 
                 var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
                 using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(address) };

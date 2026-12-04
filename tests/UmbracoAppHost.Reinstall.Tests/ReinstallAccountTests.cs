@@ -326,7 +326,7 @@ public sealed class ReinstallAccountTests
             using var restoredScope = after.CreateScope();
             var restored = restoredScope.ServiceProvider;
             var shipped = ReinstallFiles.Compose(ReferenceFoundation.Assemblies, export.Parent!.FullName, after.USyncFolder, restored.GetServices<ThemeLibrary>().Select(theme => theme.Assembly),
-                folder => ReinstallFiles.Tracker(restored, folder), restored.GetService<ReleaseApplication>()?.Assembly, restored.GetServices<PackageDefinitions>());
+                folder => ReinstallFiles.Tracker(restored, folder), restored.GetService<ReleaseApplication>()?.Assembly, restored.GetRequiredService<AppBlocksDefinitions>());
             Assert.Equal(shipped.Fingerprint, recorded);
             if (corrected)
                 Assert.Equal("Corrected", (await restored.GetRequiredService<IDictionaryItemService>().GetAsync("reinstall-check"))!.Translations.Single(t => t.LanguageIsoCode == "en").Value);

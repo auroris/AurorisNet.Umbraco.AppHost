@@ -48,11 +48,6 @@
       "ExportAtStartup": "None"
     }
   },
-  "AppBlocks": {
-    "Definitions": {
-      "UpdateAtStartup": true
-    }
-  },
   "Attachments": {
     "MaxFileSize": 26214400,
     "AllowedExtensions": [],

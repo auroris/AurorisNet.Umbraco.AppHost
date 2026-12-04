@@ -30,6 +30,8 @@ $runtimePath = Join-Path $InstanceRoot '.apphost/runtime.json'
 if (Test-Path -LiteralPath $runtimePath) {
     $runtime = Read-JsonFile $runtimePath
     if (!$runtime.managedDatabase) { throw 'This instance uses an external database, which this script does not reset.' }
+    $buildOutput = Split-Path -Parent $runtime.uSyncRoot
+    if (Test-Path -LiteralPath $buildOutput -PathType Container) { $script:ExportOwners = Get-ExportOwners $buildOutput '' }
     $projectRoot = $runtime.projectRoot
     # A host built outside this checkout fills its working folder from the export in its build output and its own.
     $checkout = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($PSScriptRoot)) + [IO.Path]::DirectorySeparatorChar
