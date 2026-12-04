@@ -78,6 +78,7 @@
     <BundledProject Include="$(AppBlocksRoot)/components/ConditionsDataTypeComponents/src/AppBlocks.ConditionsDataTypeComponents.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/components/ContentFormComponents/src/AppBlocks.ContentFormComponents.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/components/LayoutFormComponents/src/AppBlocks.LayoutFormComponents.csproj" />
+    <BundledProject Include="$(AppBlocksRoot)/components/TabularFormComponent/src/AppBlocks.TabularFormComponent.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/components/BasicFormComponents/src/AppBlocks.BasicFormComponents.csproj" />
     <BundledProject Include="$(AppBlocksRoot)/components/BasicListFormComponents/src/AppBlocks.BasicListFormComponents.csproj" />
     <AppBlocksPackProject Include="$(AppBlocksRoot)/components/ScheduleFormComponent/src/AppBlocks.ScheduleFormComponent.csproj" />
@@ -156,7 +157,7 @@
            Text="Umbraco.Cms is $(_AppHostUmbracoVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksUmbracoVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
     <Error Condition="'$(_AppHostDevelopmentModeVersion)' != '$(_AppHostUmbracoVersion)'"
            Text="Umbraco.Cms.DevelopmentMode.Backoffice is $(_AppHostDevelopmentModeVersion) but Umbraco.Cms is $(_AppHostUmbracoVersion) in UmbracoAppHost's Directory.Packages.props. Check the shared AppBlocks.Versions.props and project version overrides." />
-    <!-- AppBlocks stopped pinning Microsoft.Data.Sqlite on 2026-11-01 (it comes with Umbraco.Cms); the check applies only while a project still pins it. -->
+    <!-- The Databases layer and AppHost use the SQLite version from AppBlocks.Versions.props. -->
     <Error Condition="'$(_AppBlocksSqliteVersions)' != '' and '$(_AppBlocksSqliteVersions)' != '$(_AppHostSqliteVersion)'"
            Text="Microsoft.Data.Sqlite is $(_AppHostSqliteVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksSqliteVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
     <Error Condition="'$(_AppBlocksEmbeddedVersions)' != '$(_AppHostEmbeddedVersion)'"
