@@ -1,7 +1,4 @@
 using System.Xml.Linq;
-using AurorisNet.AppBlocks;
-using AurorisNet.AppBlocks.Documents;
-using AurorisNet.AppBlocks.InteractiveReports;
 using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;
@@ -25,17 +22,9 @@ public sealed class DefinitionInstallTests
     private static readonly Guid OrdersInteractive = Guid.Parse("dfa6b0e6-ff22-1969-c26c-6526f38715bb");
     private static readonly Guid ApplicationGrid = Guid.Parse("97b36051-4abe-e750-6667-9cb7ee6a9a99");
 
+    /// <summary>Every schema the reference site installs: its AppHost plugins' and each bundled AppBlocks project's.</summary>
     private static IEnumerable<XElement> SchemaDefinitions(string kind) =>
-        new[] { typeof(AppBlocksExtensions).Assembly, typeof(AurorisNet.AppBlocks.BasicDataTypeComponents.BasicDataTypeComponentsExtensions).Assembly,
-            typeof(AurorisNet.AppBlocks.ConditionsDataTypeComponents.ConditionsDataTypeComponentsExtensions).Assembly,
-            typeof(AurorisNet.AppBlocks.ContentFormComponents.ContentFormComponentsExtensions).Assembly,
-            typeof(AurorisNet.AppBlocks.LayoutFormComponents.LayoutFormComponentsExtensions).Assembly,
-            typeof(AurorisNet.AppBlocks.BasicFormComponents.BasicFormComponentsExtensions).Assembly,
-            typeof(AurorisNet.AppBlocks.BasicListFormComponents.BasicListFormComponentsExtensions).Assembly,
-            typeof(AurorisNet.AppBlocks.Tabular.TabularExtensions).Assembly,
-            typeof(AurorisNet.AppBlocks.GroupPickerDataTypeComponent.GroupPickerDataTypeComponentComposer).Assembly, typeof(InteractiveReportsExtensions).Assembly,
-            typeof(AurorisNet.AppBlocks.InteractiveReportsFormComponent.InteractiveReportsFormComponentComposer).Assembly, typeof(AppBlocksDocumentsExtensions).Assembly,
-            typeof(UmbracoAppHost.PeoplePicker.PeoplePickerBlock).Assembly, typeof(UmbracoAppHost.Authentication.SiteVisitor).Assembly, typeof(UmbracoAppHost.Website.SiteMenu).Assembly }
+        ReferenceFoundation.Assemblies.Where(assembly => ReinstallFiles.HasEmbeddedDirectory(assembly, "Schema")).Concat(BundledAppBlocks.Schemas)
             .SelectMany(assembly => new HostPackageDefinitions(assembly).Definitions(kind));
 
     /// <summary>Looks at the site when uSync reaches the first item it imports.</summary>

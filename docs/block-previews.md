@@ -30,6 +30,10 @@ resizing, area creation and validation. The package's preview endpoints need a b
 - **The shared grid partials render previews.** BlockPreviews supplies the
   `Views/Partials/blockgrid/` partials that keep nested areas editable. Pages supplies native
   Umbraco grid rendering as a fallback. Each block's plugin registers its own backoffice preview.
+  The partials carry their spans and column counts in data attributes rather than style attributes.
+  Each editor loads BlockPreviews' `/App_Plugins/BlockPreviews.Host/block-grid.css`, which sets the
+  grid's custom properties from them, ahead of the theme stylesheets. A page links the same rules
+  when it renders the partials, whichever theme it uses.
 
 In a packaged host, disabling `BlockPreviewsPlugin` also removes the community package's MVC
 actions and backoffice entry point from discovery. A host that configures the community package
@@ -92,6 +96,10 @@ site's installed Umbraco modules and check the stylesheet inside its frame. Run 
 ```powershell
 ./tests/test-frontend.ps1 -Plugin BlockPreviews
 ```
+
+After building both themes, `node --test tests/ui/block-grid-geometry.browser.test.mjs` (with
+`npm ci --prefix tests/ui`) lays the grid partials' markup out in Chromium under each theme and
+Umbraco's bare grid rules, and expects the same geometry as the former style attributes.
 
 To check dragging and layout in the backoffice, edit a block without publishing, move a child
 between areas, and confirm that form controls in the preview stay disabled.

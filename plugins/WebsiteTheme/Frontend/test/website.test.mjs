@@ -74,3 +74,8 @@ test('the stylesheets style the shell and every block family, with no borrowed f
   }
   assert.doesNotMatch(stylesheet, /Bootstrap|\.col-md-/);
 });
+
+test('the form title is styled by its class, whatever heading level the page outline gives it', () => {
+  assert.match(stylesheet, /\.app-form>\.app-form-heading\{/);
+  assert.doesNotMatch(stylesheet, /\.app-form>h[2-6]\b/);
+});

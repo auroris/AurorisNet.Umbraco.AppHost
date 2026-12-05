@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AurorisNet.AppBlocks.Documents;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -197,9 +198,14 @@ public sealed class OperationalCareTests
 
         using (var scope = site.CreateScope())
         {
+            // An unreachable Pressroom server is AppBlocks' Documents health line to report; this check must not probe or mention it.
+            await scope.ServiceProvider.GetRequiredService<DocumentSettingsStore>().SaveConfigurationAsync(
+                new SavePressroomConfiguration(null, "Posture probe", "http://127.0.0.1:9/"), TestContext.Current.CancellationToken);
             var check = Assert.Single(scope.ServiceProvider.GetRequiredService<HealthCheckCollection>().OfType<AppHostPostureHealthCheck>());
             var statuses = (await check.GetStatusAsync()).ToArray();
             Assert.NotEmpty(statuses);
+            Assert.DoesNotContain(statuses, s => s.Message.Contains("Pressroom", StringComparison.OrdinalIgnoreCase)
+                || s.Message.Contains("127.0.0.1:9", StringComparison.Ordinal));
 
             // Scrubbing UnattendedUserPassword via HealthCheckAction succeeds cleanly.
             var passwordWarning = statuses.FirstOrDefault(s => s.Actions?.Any(a => a.Alias == "removeUnattendedPassword") == true);

@@ -14,37 +14,12 @@ namespace UmbracoAppHost.Hosting;
 internal static partial class ReinstallFiles
 {
     internal sealed record Item(string Kind, Guid Key, string Alias, string Hash);
-    internal sealed record Manifest(string Fingerprint, Item[] Items, Guid[] RegisteredKeys, string[] RegisteredLanguages)
-    {
-        public bool HostDefinitionsOnly { get; init; }
-    }
+    internal sealed record Manifest(string Fingerprint, Item[] Items, Guid[] RegisteredKeys, string[] RegisteredLanguages);
     internal sealed record Export(string Path, XElement Xml, Item Item);
     internal sealed record Release(Manifest Manifest, Export[] Files, byte[] Marker,
         IReadOnlyDictionary<Guid, Item> Rc1Library, HashSet<string> Rc1TemplateAliases)
     {
         public string Fingerprint => Manifest.Fingerprint;
-
-        // Earlier manifests stored the exports first, followed by every package's schemas.
-        // A host-owned export can share a key with a package definition.
-        internal bool MatchesPreviousHost(Manifest previous, AppBlocksDefinitions definitions, IReadOnlySet<Guid> installedKeys)
-        {
-            if (previous.HostDefinitionsOnly) return false;
-            var hostSchemas = Manifest.Items.Skip(Files.Length).ToArray();
-            var hostSchemaKeys = hostSchemas.Select(i => i.Key).ToHashSet();
-            var packageKeys = definitions.Packages.SelectMany(p => p.Definitions("DataTypes").Concat(p.Definitions("ContentTypes")))
-                .Select(AurorisNet.AppBlocks.Setup.PackageDefinitions.Key).ToHashSet();
-            var registered = Manifest.RegisteredKeys.ToHashSet();
-            bool External(Item item) => item.Kind is ("DataType" or "ContentType") && !hostSchemaKeys.Contains(item.Key) &&
-                (packageKeys.Contains(item.Key) || !registered.Contains(item.Key) && installedKeys.Contains(item.Key));
-            // Ignore stale exports of component-owned definitions, including definitions removed by the incoming package.
-            var oldItems = previous.Items.Where(i => !External(i) || definitions.SiteOwned.ContainsKey(i.Key)).ToArray();
-            if (!oldItems.Take(Files.Length).SequenceEqual(Files.Select(f => f.Item))) return false;
-            var previousSchemas = oldItems.Skip(Files.Length).ToArray();
-            var external = previous.Items.Where(External).Select(i => i.Key).ToHashSet();
-            return previousSchemas.Where(i => !external.Contains(i.Key)).SequenceEqual(hostSchemas)
-                && previous.RegisteredKeys.Where(k => registered.Contains(k) || !external.Contains(k)).SequenceEqual(Manifest.RegisteredKeys)
-                && previous.RegisteredLanguages.SequenceEqual(Manifest.RegisteredLanguages);
-        }
     }
 
     internal static ISyncTrackerBase? Tracker(IServiceProvider services, string folder)
@@ -156,7 +131,7 @@ internal static partial class ReinstallFiles
         var keys = registered.Order().ToArray();
         var isos = languages.Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var fingerprint = Hash(JsonSerializer.Serialize(new { items, keys, isos }));
-        return new Release(new Manifest(fingerprint, items, keys, isos) { HostDefinitionsOnly = true }, effective, markerBytes.ToArray(), rc1, rc1Templates);
+        return new Release(new Manifest(fingerprint, items, keys, isos), effective, markerBytes.ToArray(), rc1, rc1Templates);
     }
 
     private static IFileInfo Marker() => new ManifestEmbeddedFileProvider(typeof(ReinstallFiles).Assembly, "uSync").GetFileInfo("usync.config");

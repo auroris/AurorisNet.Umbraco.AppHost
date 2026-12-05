@@ -2,6 +2,7 @@ using System.Data;
 using System.Data.Common;
 using System.Text.Json.Serialization;
 using System.Xml.Linq;
+using AurorisNet.AppBlocks.Setup;
 using Umbraco.Cms.Core.Models;
 using File = System.IO.File;
 
@@ -55,7 +56,10 @@ internal static partial class ReinstallFiles
         var owned = new HashSet<Guid>();
         await using (var cmd = db.CreateCommand())
         {
-            cmd.CommandText = "SELECT [key] FROM umbracoKeyValue WHERE [key] LIKE 'AppBlocks:OwnedNode:%' OR [key] LIKE 'AppBlocks:Definition:%'";
+            cmd.CommandText = "SELECT [key] FROM umbracoKeyValue WHERE [key] LIKE @ownedNode OR [key] LIKE @definition";
+            // Neither prefix contains a LIKE wildcard, so the patterns match exactly the keys AppBlocks writes.
+            AddPrefix(cmd, "@ownedNode", OwnedNodeInstaller.KeyPrefix);
+            AddPrefix(cmd, "@definition", SchemaInstaller.RecordPrefix);
             await using var rows = await cmd.ExecuteReaderAsync(ct);
             while (await rows.ReadAsync(ct))
             {
@@ -64,6 +68,15 @@ internal static partial class ReinstallFiles
             }
         }
         return owned;
+    }
+
+    private static void AddPrefix(DbCommand cmd, string name, string prefix)
+    {
+        var parameter = cmd.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.DbType = DbType.String;
+        parameter.Value = prefix + "%";
+        cmd.Parameters.Add(parameter);
     }
 
     internal static Plan InspectFolder(string workingFolder, Release release, Manifest? previous) => Inspect(workingFolder, release, previous, null, []);

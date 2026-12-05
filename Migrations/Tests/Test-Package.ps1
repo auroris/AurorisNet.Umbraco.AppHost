@@ -49,7 +49,12 @@ try {
     $packed = @($spec.package.metadata.dependencies.group.dependency | Where-Object id -eq $dependency)
     if ($packed.Count -ne 1 -or $packed[0].version -ne $pin) { throw "$dependency must be packed at its central version $pin." }
     Test-EmbeddedExport $archive $framework 'UmbracoAppHost' (Join-Path $snapshot 'uSync')
-    foreach ($component in 'AppBlocks','AppBlocks.BasicDataTypeComponents','AppBlocks.BasicFormComponents','AppBlocks.BasicListFormComponents','AppBlocks.ConditionsDataTypeComponents','AppBlocks.ContentFormComponents','AppBlocks.Documents','AppBlocks.GroupPickerDataTypeComponent','AppBlocks.InteractiveReports','AppBlocks.InteractiveReportsFormComponent','AppBlocks.LayoutFormComponents','AppBlocks.TabularFormComponent') { Test-EmbeddedExport $archive $framework $component }
+    # Each bundled AppBlocks project with a Schema folder installs its definitions from its embedded files manifest.
+    $bundled = (& dotnet msbuild (Join-Path $repo 'src/UmbracoAppHost/UmbracoAppHost.csproj') -getItem:BundledProject | ConvertFrom-Json).Items.BundledProject
+    if ($LASTEXITCODE) { throw 'Could not read the BundledProject items of UmbracoAppHost.csproj.' }
+    $components = @($bundled | Where-Object { Test-Path -LiteralPath (Join-Path (Split-Path -Parent $_.FullPath) 'Schema') } | ForEach-Object Filename | Sort-Object -Unique)
+    if ('AppBlocks' -notin $components) { throw "Expected AppBlocks among the bundled projects with a schema, found: $($components -join ', ')." }
+    foreach ($component in $components) { Test-EmbeddedExport $archive $framework $component }
     $expected = @{ 'usync.config' = (Get-FileHash -LiteralPath (Join-Path $snapshot 'uSync/usync.config')).Hash }
     foreach ($plugin in $plugins) {
         if (!$archive.GetEntry("lib/$framework/UmbracoAppHost.$plugin.dll")) { throw "$Package is missing $plugin." }
@@ -88,5 +93,5 @@ try {
             if ($hash -ne $expected[$path]) { throw "$prefix$path differs from Current." }
         }
     }
-    Write-Output "Verified $($plugins.Count) plugins and $($expected.Count) uSync files in $Package."
+    Write-Output "Verified $($components.Count) AppBlocks schemas, $($plugins.Count) plugins and $($expected.Count) uSync files in $Package."
 } finally { $archive.Dispose() }

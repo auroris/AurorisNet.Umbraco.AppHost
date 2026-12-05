@@ -12,6 +12,7 @@
     <Compile Include="../Shared/OwnInstallAttribute.cs" />
     <Compile Include="../Shared/ReferenceFoundation.cs" />
     <Compile Include="../Shared/LocalDbFactAttribute.cs" />
+    <Compile Include="../Shared/BundledAppBlocks.cs" />
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="../../src/UmbracoAppHost/UmbracoAppHost.csproj" />
     <ProjectReference Include="../../src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj" />
@@ -20,4 +21,5 @@
     <Using Include="UmbracoAppHost.Testing" />
     <Using Include="AurorisNet.AppBlocks.Testing" />
   </ItemGroup>
+  <Import Project="../Shared/BundledAppBlocks.targets" />
 </Project>

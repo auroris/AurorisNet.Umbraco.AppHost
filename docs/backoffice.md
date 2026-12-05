@@ -28,7 +28,7 @@ The welcome dashboard also displays a concise administrator-only warning banner 
 
 The core package registers a **Site Status** dashboard under **Settings** (administrators only) showing runtime/hosting details, IIS mount info, deployed build ID and source repository commits (flagging builds with uncommitted changes), active plugins and themes, backup usage, and last reinstall notes.
 
-Under **Settings → Health Check → AppHost**, the **Operational posture** check complements **uSync export coverage** by checking for left-on BreakGlass recovery settings, `Upgrade:ReportOnly`, `UnattendedUserPassword` still stored in `instance.json` (with a one-click removal action), unencrypted `.apphost/database-backups/*.sqlite.db` files, IIS/URL mismatches, unexpected DLLs in `app/`, and reachability of registered AppBlocks databases, external IdentityServer, and Pressroom servers.
+Under **Settings → Health Check → AppHost**, the **Operational posture** check complements **uSync export coverage** by checking for left-on BreakGlass recovery settings, `Upgrade:ReportOnly`, `UnattendedUserPassword` still stored in `instance.json` (with a one-click removal action), unencrypted `.apphost/database-backups/*.sqlite.db` files, IIS/URL mismatches, unexpected DLLs in `app/`, whether each correctly configured AppBlocks database opens (3 second timeout), and dependencies contributed by active plugins such as the Authentication plugin's external IdentityServer. Pressroom servers and connection configuration problems are reported by AppBlocks' own check under **Settings → Health Check → AppBlocks → Application blocks** (the **Documents** and **Connections** lines), so the Operational posture check does not repeat them.
 
 ## Brand the login screen
 

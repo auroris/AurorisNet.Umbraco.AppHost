@@ -1,11 +1,14 @@
 ﻿@using Umbraco.Extensions
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridModel>
 @using Umbraco.Community.BlockPreview.Extensions
+@inject AurorisNet.AppBlocks.Blocks.AppPageAssets Assets
 @{
     if (Model?.Any() != true) { return; }
     var gridColumns = Model.GridColumns?.ToString() ?? "12";
+    // block-grid.css sets --umb-block-grid--grid-columns from data-grid-columns, so no style attribute needs 'unsafe-inline'.
+    Assets.AddStylesheet(Url.Content("~/App_Plugins/BlockPreviews.Host/block-grid.css"));
 }
 
-<div class="umb-block-grid" data-grid-columns="@(gridColumns)" style="--umb-block-grid--grid-columns: @(gridColumns);">
+<div class="umb-block-grid" data-grid-columns="@(gridColumns)">
     @await Html.GetPreviewBlockGridItemsHtmlAsync(Model)
 </div>

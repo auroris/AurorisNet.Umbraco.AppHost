@@ -2,9 +2,6 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Xml.Linq;
-using AurorisNet.AppBlocks;
-using AurorisNet.AppBlocks.Documents;
-using AurorisNet.AppBlocks.InteractiveReports;
 using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoAppHost.Authentication;
@@ -22,14 +19,8 @@ public sealed class FoundationFingerprintTests
         var foundation = ReferenceFoundation.Assemblies;
         var app = typeof(Program).Assembly;
         var root = TestSite.FindProjectFolder(app)!;
-        var schemas = foundation.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema"))
-            .Concat([typeof(AppBlocksExtensions).Assembly, typeof(AppBlocksDocumentsExtensions).Assembly,
-                typeof(InteractiveReportsExtensions).Assembly,
-                typeof(AurorisNet.AppBlocks.InteractiveReportsFormComponent.InteractiveReportsFormComponentComposer).Assembly])
-            // The other AppBlocks components the reference site composes. Each ships its own definitions.
-            .Concat(new[] { "ScheduleFormComponent", "PeoplePickerFormComponent", "AntiSpamFormComponent", "AttachmentsFormComponent",
-                "BasicDataTypeComponents", "ConditionsDataTypeComponents", "ContentFormComponents", "LayoutFormComponents", "BasicFormComponents", "BasicListFormComponents", "GroupPickerDataTypeComponent", "TabularFormComponent" }
-                .Select(name => Assembly.Load("AppBlocks." + name)))
+        // Every bundled AppBlocks project that ships its own definitions, as the reference site composes them.
+        var schemas = foundation.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema")).Concat(BundledAppBlocks.Schemas)
             .Select(a => new HostPackageDefinitions(a));
         var siteOwned = new SiteOwnedDefinition[] {
             new(Guid.Parse("97b36051-4abe-e750-6667-9cb7ee6a9a99"), "DataTypes/ApplicationApplicationBlocks.config"),

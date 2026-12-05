@@ -1,21 +1,22 @@
 ﻿@using Umbraco.Cms.Core.Models.Blocks
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<IEnumerable<BlockGridItem>>
+@inject AurorisNet.AppBlocks.Blocks.AppPageAssets Assets
 @{
     if (Model?.Any() != true) { return; }
+    // block-grid.css sets the spans from data-col-span and data-row-span, so no style attribute needs 'unsafe-inline'.
+    Assets.AddStylesheet(Url.Content("~/App_Plugins/Pages/block-grid.css"));
 }
 
 <div class="umb-block-grid__layout-container">
     @foreach (var item in Model)
     {
-        
         <div
             class="umb-block-grid__layout-item"
             data-content-element-type-alias="@item.Content.ContentType.Alias"
             data-content-element-type-key="@item.Content.ContentType.Key"
             data-element-key="@item.ContentKey"
             data-col-span="@item.ColumnSpan"
-            data-row-span="@item.RowSpan"
-            style=" --umb-block-grid--item-column-span: @item.ColumnSpan; --umb-block-grid--item-row-span: @item.RowSpan; ">
+            data-row-span="@item.RowSpan">
             @{
                 var partialViewName = "blockgrid/Components/" + item.Content.ContentType.Alias;
                 try

@@ -26,8 +26,10 @@ public sealed class BlockPreviewThemeTests
         using var provider = services.BuildServiceProvider();
         string[] expected = ["/portal/custom.css", "/portal/second.css"];
         var options = provider.GetRequiredService<IOptions<BlockPreviewOptions>>().Value;
+        // Razor previews also load the grid geometry the shared blockgrid partials need, whatever the theme.
+        string[] razor = ["/portal/App_Plugins/BlockPreviews.Host/block-grid.css", .. expected];
         foreach (var editor in new[] { options.BlockGrid, options.BlockList, options.RichText, options.SingleBlock })
-            Assert.Equal(expected, editor.Stylesheets);
+            Assert.Equal(razor, editor.Stylesheets);
         var reader = provider.GetRequiredService<IPackageManifestReader>();
         var manifest = Assert.Single(await reader.ReadPackageManifestsAsync());
         var entry = Assert.IsType<JsonElement>(Assert.Single(manifest.Extensions));

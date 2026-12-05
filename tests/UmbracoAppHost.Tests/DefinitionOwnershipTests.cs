@@ -2,8 +2,6 @@ using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using AurorisNet.AppBlocks;
 using AurorisNet.AppBlocks.DataSources;
-using AurorisNet.AppBlocks.Documents;
-using AurorisNet.AppBlocks.InteractiveReports;
 using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoAppHost.Hosting;
@@ -24,25 +22,8 @@ public sealed class DefinitionOwnershipTests
 
     private static readonly string Export = Path.Combine(AppContext.BaseDirectory, "uSync");
 
-    private static readonly PackageDefinitions[] Schemas =
-        [
-            new(typeof(AppBlocksExtensions).Assembly),
-            new(typeof(AurorisNet.AppBlocks.BasicDataTypeComponents.BasicDataTypeComponentsExtensions).Assembly),
-            new(typeof(AurorisNet.AppBlocks.ConditionsDataTypeComponents.ConditionsDataTypeComponentsExtensions).Assembly),
-            new(typeof(AurorisNet.AppBlocks.ContentFormComponents.ContentFormComponentsExtensions).Assembly),
-            new(typeof(AurorisNet.AppBlocks.LayoutFormComponents.LayoutFormComponentsExtensions).Assembly),
-            new(typeof(AurorisNet.AppBlocks.BasicFormComponents.BasicFormComponentsExtensions).Assembly),
-            new(typeof(AurorisNet.AppBlocks.BasicListFormComponents.BasicListFormComponentsExtensions).Assembly),
-            new(typeof(AurorisNet.AppBlocks.Tabular.TabularExtensions).Assembly),
-            new(typeof(AurorisNet.AppBlocks.GroupPickerDataTypeComponent.GroupPickerDataTypeComponentComposer).Assembly),
-            new(typeof(AurorisNet.AppBlocks.PeoplePickerFormComponent.PeoplePickerFormComponentComposer).Assembly),
-            new(typeof(AurorisNet.AppBlocks.AntiSpamFormComponent.AntiSpamFormComponentComposer).Assembly),
-            new(typeof(AurorisNet.AppBlocks.AttachmentsFormComponent.AttachmentsFormComponentComposer).Assembly),
-            new(typeof(AurorisNet.AppBlocks.Schedules.SchedulesComposer).Assembly),
-            new(typeof(InteractiveReportsExtensions).Assembly),
-            new(typeof(AurorisNet.AppBlocks.InteractiveReportsFormComponent.InteractiveReportsFormComponentComposer).Assembly),
-            new(typeof(AppBlocksDocumentsExtensions).Assembly),
-        ];
+    /// <summary>The schema of every AppBlocks project the package bundles that ships its own definitions.</summary>
+    private static readonly PackageDefinitions[] Schemas = [.. BundledAppBlocks.Schemas.Select(assembly => new PackageDefinitions(assembly))];
 
     /// <summary>The kinds a schema can ship; the file name in the export is what a stale copy in a working folder would have.</summary>
     private static readonly string[] Kinds = ["ContentTypes", "DataTypes"];

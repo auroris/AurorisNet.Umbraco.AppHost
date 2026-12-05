@@ -80,6 +80,15 @@ The two themes style them in these files:
 | Application | `plugins/ApplicationTheme/Frontend/src/scss/_layouts.scss` | At 48rem and below, where the side menu becomes an overlay. |
 | Website | `plugins/WebsiteTheme/Frontend/src/scss/_blocks.scss` | Below 48rem. |
 
+Umbraco's own block grid partials, which a host template reaches through `Html.GetBlockGridHtmlAsync`, come from
+Pages (or BlockPreviews, when it is selected). Like AppBlocks' views, they write no style attributes, so a nonce-based
+Content Security Policy needs no `'unsafe-inline'`. Each span and column count is a data attribute, and the owning
+plugin links its `block-grid.css` through AppBlocks' page assets to turn them into the `--umb-block-grid--` custom
+properties. A theme only consumes those properties, as both bundled themes do in `site/_blockgridlayout.scss`.
+Counts and spans above 24 and row spans above 12 lay out as AppBlocks' runtime.css does: a wider grid as 12 columns, a
+wider span as a full row and a taller block as one row. The stylesheet reaches the head only when the grid renders before
+its layout, as it does in a template that sets `Layout`.
+
 Twelve grid tracks have eleven gaps whatever the blocks span, so both themes cap the column gap
 at 3% of the grid's width. A fieldset in a narrow column then stays inside it.
 
