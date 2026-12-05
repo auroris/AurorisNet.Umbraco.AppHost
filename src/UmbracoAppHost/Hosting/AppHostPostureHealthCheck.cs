@@ -1,6 +1,5 @@
 using System.Net;
 using AurorisNet.AppBlocks.Connections;
-using AurorisNet.AppBlocks.Documents;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Server.IIS;
 using Microsoft.Data.Sqlite;
@@ -11,7 +10,7 @@ using Umbraco.Cms.Core.HealthChecks;
 namespace UmbracoAppHost.Hosting;
 
 [HealthCheck("6b78d3c2-2d1b-4b6b-9f1a-0c8e7a94e512", "Operational posture", Group = "AppHost",
-    Description = "Checks for active recovery settings, lingering upgrade backups, initial credentials, IIS/URL configuration, stale application DLLs, and external dependencies.")]
+    Description = "Checks for active recovery settings, lingering upgrade backups, initial credentials, IIS/URL configuration, stale application DLLs, whether registered AppBlocks databases open, and dependencies contributed by active plugins. Pressroom servers and connection configuration problems are reported by the AppBlocks \"Application blocks\" check.")]
 public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : HealthCheck
 {
     private const string RemoveUnattendedPasswordAlias = "removeUnattendedPassword";
@@ -79,28 +78,11 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
                 results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"Addresses & hosting — {warning}")) { ResultType = StatusResultType.Warning });
         }
 
-        // Check registered AppBlocks connections (look-only, short timeout).
+        // Open registered AppBlocks connections (look-only, short timeout). Configuration problems and Pressroom
+        // servers are reported by AppBlocks' own "Application blocks" health check, not repeated here.
         var catalog = services.GetService<ConnectionCatalog>();
         if (catalog is not null)
             await CheckConnectionsAsync(catalog, results);
-
-        // Check configured Pressroom PDF servers if any exist.
-        var documents = services.GetService<DocumentSettingsStore>();
-        if (documents is not null)
-        {
-            try
-            {
-                foreach (var config in documents.List().Configurations)
-                    await CheckExternalEndpointAsync($"Pressroom ({config.Name})", config.Url, results);
-            }
-            catch (Exception error)
-            {
-                results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"Pressroom — Could not read document configurations: {error.Message}"))
-                {
-                    ResultType = StatusResultType.Warning,
-                });
-            }
-        }
 
         // Include live dependency probes contributed by active plugins (e.g., Authentication OIDC authority).
         foreach (var probe in posture.Probes)
@@ -158,15 +140,14 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
 
         var checkedCount = 0;
         var problemCount = 0;
+        // A misconfigured connection is not opened; AppBlocks' health check already reports its problem.
+        var skippedCount = 0;
+        var notCreatedCount = 0;
         foreach (var info in connections)
         {
             if (!string.IsNullOrWhiteSpace(info.Problem))
             {
-                problemCount++;
-                results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"Database '{info.Name}' — {info.Problem}"))
-                {
-                    ResultType = StatusResultType.Error,
-                });
+                skippedCount++;
                 continue;
             }
             checkedCount++;
@@ -181,6 +162,7 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
                         && csb.DataSource != ":memory:" && !csb.DataSource.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
                         && !File.Exists(csb.DataSource))
                     {
+                        notCreatedCount++;
                         continue;
                     }
                     csb.Mode = SqliteOpenMode.ReadOnly;
@@ -198,49 +180,20 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
                 });
             }
         }
-        if (problemCount == 0 && checkedCount > 0)
+        var openedCount = checkedCount - problemCount - notCreatedCount;
+        if (problemCount == 0 && openedCount > 0)
         {
-            results.Add(new HealthCheckStatus($"Application databases — All {checkedCount} checked connection(s) responded.")
+            var notOpened = new List<string>();
+            if (skippedCount > 0)
+                notOpened.Add($"{skippedCount} misconfigured connection(s) were not opened; see Connections in the AppBlocks \"Application blocks\" check");
+            if (notCreatedCount > 0)
+                notOpened.Add($"{notCreatedCount} SQLite database file(s) do not exist yet and were not opened");
+            var message = notOpened.Count == 0
+                ? $"Application databases — All {openedCount} configured connection(s) responded."
+                : $"Application databases — {openedCount} connection(s) responded; {string.Join("; ", notOpened)}.";
+            results.Add(new HealthCheckStatus(WebUtility.HtmlEncode(message))
             {
-                ResultType = StatusResultType.Success,
-            });
-        }
-    }
-
-    private static async Task CheckExternalEndpointAsync(string label, string url, List<HealthCheckStatus> results)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
-        {
-            results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"{label} — Configured address is not a valid HTTP/HTTPS URL."))
-            {
-                ResultType = StatusResultType.Warning,
-            });
-            return;
-        }
-        try
-        {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-            using var response = await client.GetAsync(uri);
-            if (response.IsSuccessStatusCode || (int)response.StatusCode < 500)
-            {
-                results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"{label} — Reachable at {uri.GetLeftPart(UriPartial.Authority)}."))
-                {
-                    ResultType = StatusResultType.Success,
-                });
-            }
-            else
-            {
-                results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"{label} — Returned HTTP {(int)response.StatusCode} from {uri.GetLeftPart(UriPartial.Authority)}."))
-                {
-                    ResultType = StatusResultType.Warning,
-                });
-            }
-        }
-        catch (Exception error)
-        {
-            results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"{label} — Could not reach {uri.GetLeftPart(UriPartial.Authority)}: {error.Message}"))
-            {
-                ResultType = StatusResultType.Warning,
+                ResultType = skippedCount == 0 ? StatusResultType.Success : StatusResultType.Info,
             });
         }
     }

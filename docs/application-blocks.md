@@ -262,7 +262,7 @@ the databases a data source can use.
 |---|---|---|---|
 | Attachments | `appAttachments` | Keeps files with a record. Inside a form it follows the form's record; on its own it names the record with **Owner resource** and **Owner key**. | [Business rules](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/docs/business-rules.md) |
 | Tabular form | `appTabular` | Edits the rows of a child data source that belong to one record, such as the lines of an order, saved together. | [Business rules](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/docs/business-rules.md) |
-| Schedule | `appSchedule` | Shows the rows of one source against time, with the bars of another. | [Schedule block](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/docs/schedule.md) |
+| Schedule | `appSchedule` | Shows the rows of one source against time, with the bars of another. | [Schedule block](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/components/ScheduleFormComponent/src/README.md) |
 
 An Attachments block's **Purposes**, one to a line, file each upload under a label such as
 Invoice. **Largest file (MB)** and **Accepted types** narrow the site's limits for the block,
@@ -277,13 +277,13 @@ the **Columns** to show. **Without adding**, **Without editing**, **Without dele
 it lists for one record: 200 unless set, and at most 1000.
 
 The **Anti-spam** block protects a public form; see AppBlocks'
-[Anti-spam guide](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/docs/anti-spam.md).
+[Anti-spam guide](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/plugins/AntiSpam/src/README.md).
 
 ## Paper reports
 
 A **Paper report** node prints the rows of a SQL data source through a Razor template, as a PDF
 from a Pressroom server or as self-contained HTML. AppBlocks' Documents companion supplies the
-engine; its [README](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/src/AppBlocks.Documents/README.md)
+engine; its [README](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/plugins/Documents/src/README.md)
 covers the Pressroom settings in **Settings → AppBlocks → Documents**, access and asset
 embedding.
 

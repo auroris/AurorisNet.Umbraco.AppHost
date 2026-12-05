@@ -126,7 +126,8 @@ public sealed class BlockPreviewTests
         var styles = await admin.GetFromJsonAsync<string[]>(api + $"/preview/grid/stylesheets?nodeKey={page.Key}&documentTypeUnique={pageType.Key}", TestContext.Current.CancellationToken);
         Assert.Equal(prefix + "/css/legacy-preview.css", styles![0]);
         Assert.Contains(prefix + "/preview.css", styles!);
-        foreach (var asset in new[] { prefix + "/App_Plugins/Umbraco.Community.BlockPreview/index.js" })
+        Assert.Contains(prefix + "/App_Plugins/BlockPreviews.Host/block-grid.css", styles!);
+        foreach (var asset in new[] { prefix + "/App_Plugins/Umbraco.Community.BlockPreview/index.js", prefix + "/App_Plugins/BlockPreviews.Host/block-grid.css" })
         {
             using var response = await anonymous.GetAsync(asset, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);

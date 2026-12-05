@@ -21,4 +21,5 @@
     <Using Include="UmbracoAppHost.Testing" />
     <Using Include="AurorisNet.AppBlocks.Testing" />
   </ItemGroup>
+  <Import Project="../Shared/BundledAppBlocks.targets" />
 </Project>

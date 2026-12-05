@@ -155,7 +155,7 @@ discarding them. The comparison leaves out AppBlocks' definitions and
 
 ## A site takes each build's definitions
 
-AppHost records the installed release fingerprint in `appHostInstallation`. Changing the host release’s exports or its own plugin definitions starts the reinstall. Standalone AppBlocks package updates are applied by AppBlocks during normal Umbraco startup. An ordinary restart of the same release skips it.
+AppHost records the installed release fingerprint in `appHostInstallation`. Changing the host release’s exports or its own plugin definitions starts the reinstall. Standalone AppBlocks package updates are applied by AppBlocks during normal Umbraco startup. An ordinary restart of the same release skips it. A site installed by a build whose recorded fingerprint also covered AppBlocks' own definitions has a different fingerprint, so its first start on a newer build upgrades it by reinstall once.
 
 | Item | During reinstall |
 |---|---|

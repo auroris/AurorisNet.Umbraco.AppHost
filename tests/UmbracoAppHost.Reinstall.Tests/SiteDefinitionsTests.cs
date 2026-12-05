@@ -261,29 +261,33 @@ public sealed class SiteDefinitionsTests
             {
                 Assert.Equal("First release", log.Ready[^1]);
                 Assert.True(log.Installed[^1]);
-                using var scope = site.CreateScope();
-                var types = scope.ServiceProvider.GetRequiredService<IContentTypeService>();
-                var text = types.Get("appText")!;
-                text.Name = "Backoffice edit";
-                Assert.True((await types.UpdateAsync(text, Constants.Security.SuperUserKey)).Success);
+                Assert.NotNull(Sql("SELECT release FROM appHostInstallation WHERE id=1"));
             }
             var first = Sql("SELECT release FROM appHostInstallation WHERE id=1");
-            // The old manifest also hashed AppBlocks definitions. Simulate upgrading with a different appText definition.
+            await using (var same = await StartAsync())
+            {
+                Assert.Equal(1, log.Imports);
+                Assert.False(log.Installed[^1]);
+                Assert.Equal(first, Sql("SELECT release FROM appHostInstallation WHERE id=1"));
+            }
+
+            // A site installed by an older build carries a manifest that also hashed AppBlocks' own definitions, and may still
+            // have the HostDefinitionsOnly field in its JSON. It reads, its fingerprint differs, and it upgrades by reinstall.
             var prior = JsonSerializer.Deserialize<ReinstallFiles.Manifest>((string)Sql("SELECT manifest FROM appHostInstallation WHERE id=1")!)!;
             var oldText = new ReinstallFiles.Item("ContentType", Guid.Parse("259a78cc-393e-3fef-881d-219c597f14a6"), "appText", "previous-definition");
             var items = prior.Items.Append(oldText).ToArray();
             var keys = prior.RegisteredKeys.Append(oldText.Key).Distinct().Order().ToArray();
             var isos = prior.RegisteredLanguages;
             var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { items, keys, isos })));
-            var legacy = new ReinstallFiles.Manifest(hash, items, keys, isos);
+            var legacy = JsonSerializer.SerializeToNode(new ReinstallFiles.Manifest(hash, items, keys, isos))!.AsObject();
+            legacy["HostDefinitionsOnly"] = false;
             Sql("UPDATE appHostInstallation SET release=@release, manifest=@manifest WHERE id=1",
-                ("@release", hash), ("@manifest", JsonSerializer.Serialize(legacy)));
-            await using (var same = await StartAsync())
+                ("@release", hash), ("@manifest", legacy.ToJsonString()));
+            await using (var upgraded = await StartAsync())
             {
-                Assert.Equal(1, log.Imports);
-                Assert.False(log.Installed[^1]);
-                using var scope = same.CreateScope();
-                Assert.Equal("Text box", scope.ServiceProvider.GetRequiredService<IContentTypeService>().Get("appText")!.Name);
+                Assert.Equal(2, log.Imports);
+                Assert.True(log.Installed[^1]);
+                Assert.Equal("First release", log.Ready[^1]);
                 Assert.Equal(first, Sql("SELECT release FROM appHostInstallation WHERE id=1"));
             }
 
@@ -309,7 +313,8 @@ public sealed class SiteDefinitionsTests
                 Assert.Equal(1L, Sql("SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId='application-transition'"));
                 Assert.NotEqual(first, Sql("SELECT release FROM appHostInstallation WHERE id=1"));
             }
-            Assert.Single(Directory.GetFiles(Path.Combine(state, "database-backups"), "Umbraco-*.sqlite.db"));
+            // One backup from the old-manifest upgrade, one from the second release.
+            Assert.Equal(2, Directory.GetFiles(Path.Combine(state, "database-backups"), "Umbraco-*.sqlite.db").Length);
             log.ProbeGate = false;
             var imports = log.Imports;
             await using (var same = await StartAsync()) Assert.Equal(imports, log.Imports);

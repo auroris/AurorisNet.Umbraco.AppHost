@@ -172,6 +172,10 @@
 
   <Import Project="../../build/BundleAppBlocks.targets" />
 
+  <!-- The BundledProject list above is the one record of which AppBlocks projects ship. The test projects read it through
+       this target (tests/Shared/BundledAppBlocks.targets), and Migrations/Tests/Test-Package.ps1 reads the same items. -->
+  <Target Name="GetBundledAppBlocksProjects" Returns="@(BundledProject)" />
+
   <!-- uSync's package targets disable output copying for this folder. The shared library
        also supplies the export to referencing hosts and the site-management scripts. -->
   <Target Name="IncludeUSyncExport" BeforeTargets="AssignTargetPaths">

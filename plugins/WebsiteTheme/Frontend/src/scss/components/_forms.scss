@@ -15,7 +15,7 @@
     background: var(--ah-surface);
     color: var(--ah-ink);
 
-    > h2 {
+    > .app-form-heading {
       margin: 0 calc(-1 * var(--ah-form-padding, 1.25rem)) 1.25rem;
       padding: 0 var(--ah-form-padding, 1.25rem) 1rem;
       border-bottom: 1px solid var(--ah-border);

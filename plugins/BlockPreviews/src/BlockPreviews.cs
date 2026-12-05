@@ -21,6 +21,9 @@ namespace UmbracoAppHost.BlockPreviews;
 /// <summary>Razor previews for conventional blocks, alongside AppBlocks' own authoring views.</summary>
 internal static class BlockPreviews
 {
+    /// <summary>Sets the block grid custom properties from the data attributes of the <c>blockgrid/</c> partials.</summary>
+    internal const string GridStylesheet = "/App_Plugins/BlockPreviews.Host/block-grid.css";
+
     public static void Configure(IServiceCollection services)
     {
         services.AddOptions<BlockPreviewOptions>()
@@ -52,7 +55,9 @@ internal static class BlockPreviews
                     if (settings.Stylesheet is { Length: > 0 } stylesheet)
                         settings.Stylesheet = PrefixPath(prefix, stylesheet);
 #pragma warning restore CS0618
-                    var combined = (settings.Stylesheets ?? []).Concat(themeStylesheets).Distinct(StringComparer.OrdinalIgnoreCase);
+                    // The shared grid partials carry their geometry in data attributes; GridStylesheet turns them into
+                    // Umbraco's custom properties in a preview whichever theme, or none, the site registers.
+                    var combined = (settings.Stylesheets ?? []).Append(GridStylesheet).Concat(themeStylesheets).Distinct(StringComparer.OrdinalIgnoreCase);
                     settings.Stylesheets = combined.Select(path => PrefixPath(prefix, path)).ToList();
                 }
             });

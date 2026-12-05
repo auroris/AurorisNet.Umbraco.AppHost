@@ -1,11 +1,13 @@
 @using Umbraco.Extensions
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem>
+@inject AurorisNet.AppBlocks.Blocks.AppPageAssets Assets
 @{
     if (Model?.Areas.Any() != true) { return; }
+    Assets.AddStylesheet(Url.Content("~/App_Plugins/Pages/block-grid.css"));
 }
 
 <div class="umb-block-grid__area-container"
-     style="--umb-block-grid--area-grid-columns: @(Model.AreaGridColumns?.ToString() ?? Model.GridColumns?.ToString() ?? "12");">
+     data-area-grid-columns="@(Model.AreaGridColumns?.ToString() ?? Model.GridColumns?.ToString() ?? "12")">
     @foreach (var area in Model.Areas)
     {
         @await Html.GetBlockGridItemAreaHtmlAsync(area)

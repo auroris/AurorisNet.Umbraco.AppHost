@@ -1,0 +1,151 @@
+/*
+    Umbraco block grid geometry without style attributes, so a nonce-based Content Security Policy needs no
+    'unsafe-inline'. The native grid partials write each value as a data attribute, and these rules set the custom
+    properties Umbraco's umbraco-blockgridlayout.css (and every theme's copy of it) lays the grid out from:
+
+        .umb-block-grid[data-grid-columns]                 --umb-block-grid--grid-columns
+        .umb-block-grid__layout-item[data-col-span]        --umb-block-grid--item-column-span
+        .umb-block-grid__layout-item[data-row-span]        --umb-block-grid--item-row-span
+        .umb-block-grid__area-container[data-area-grid-columns]  --umb-block-grid--area-grid-columns
+        .umb-block-grid__area[data-area-col-span]          --umb-block-grid--area-column-span
+        .umb-block-grid__area[data-area-row-span]          --umb-block-grid--area-row-span
+        .umb-block-grid__area[data-grid-columns]           --umb-block-grid--grid-columns of the grid inside the area,
+                                                           which is as many columns wide as the area spans
+
+    Column counts and spans run from 1 to 24 and row spans from 1 to 12, as in AppBlocks' runtime.css. A value above
+    the cap matches no rule and takes the weightless default instead of inheriting an outer grid's value: a grid of
+    more than 24 columns lays out as 12, a wider span fills its row, and a taller row span is one row.
+
+    Pages and BlockPreviews each ship an identical copy for the partials they own; tests/ui checks that they match.
+*/
+:where(.umb-block-grid[data-grid-columns], .umb-block-grid__area[data-grid-columns]) { --umb-block-grid--grid-columns: 12; }
+:where(.umb-block-grid__layout-item[data-col-span]) { --umb-block-grid--item-column-span: var(--umb-block-grid--grid-columns, 12); }
+:where(.umb-block-grid__layout-item[data-row-span]) { --umb-block-grid--item-row-span: 1; }
+:where(.umb-block-grid__area-container[data-area-grid-columns]) { --umb-block-grid--area-grid-columns: 12; }
+:where(.umb-block-grid__area[data-area-col-span]) { --umb-block-grid--area-column-span: var(--umb-block-grid--area-grid-columns, 12); }
+:where(.umb-block-grid__area[data-area-row-span]) { --umb-block-grid--area-row-span: 1; }
+.umb-block-grid[data-grid-columns="1"], .umb-block-grid__area[data-grid-columns="1"] { --umb-block-grid--grid-columns: 1; }
+.umb-block-grid[data-grid-columns="2"], .umb-block-grid__area[data-grid-columns="2"] { --umb-block-grid--grid-columns: 2; }
+.umb-block-grid[data-grid-columns="3"], .umb-block-grid__area[data-grid-columns="3"] { --umb-block-grid--grid-columns: 3; }
+.umb-block-grid[data-grid-columns="4"], .umb-block-grid__area[data-grid-columns="4"] { --umb-block-grid--grid-columns: 4; }
+.umb-block-grid[data-grid-columns="5"], .umb-block-grid__area[data-grid-columns="5"] { --umb-block-grid--grid-columns: 5; }
+.umb-block-grid[data-grid-columns="6"], .umb-block-grid__area[data-grid-columns="6"] { --umb-block-grid--grid-columns: 6; }
+.umb-block-grid[data-grid-columns="7"], .umb-block-grid__area[data-grid-columns="7"] { --umb-block-grid--grid-columns: 7; }
+.umb-block-grid[data-grid-columns="8"], .umb-block-grid__area[data-grid-columns="8"] { --umb-block-grid--grid-columns: 8; }
+.umb-block-grid[data-grid-columns="9"], .umb-block-grid__area[data-grid-columns="9"] { --umb-block-grid--grid-columns: 9; }
+.umb-block-grid[data-grid-columns="10"], .umb-block-grid__area[data-grid-columns="10"] { --umb-block-grid--grid-columns: 10; }
+.umb-block-grid[data-grid-columns="11"], .umb-block-grid__area[data-grid-columns="11"] { --umb-block-grid--grid-columns: 11; }
+.umb-block-grid[data-grid-columns="12"], .umb-block-grid__area[data-grid-columns="12"] { --umb-block-grid--grid-columns: 12; }
+.umb-block-grid[data-grid-columns="13"], .umb-block-grid__area[data-grid-columns="13"] { --umb-block-grid--grid-columns: 13; }
+.umb-block-grid[data-grid-columns="14"], .umb-block-grid__area[data-grid-columns="14"] { --umb-block-grid--grid-columns: 14; }
+.umb-block-grid[data-grid-columns="15"], .umb-block-grid__area[data-grid-columns="15"] { --umb-block-grid--grid-columns: 15; }
+.umb-block-grid[data-grid-columns="16"], .umb-block-grid__area[data-grid-columns="16"] { --umb-block-grid--grid-columns: 16; }
+.umb-block-grid[data-grid-columns="17"], .umb-block-grid__area[data-grid-columns="17"] { --umb-block-grid--grid-columns: 17; }
+.umb-block-grid[data-grid-columns="18"], .umb-block-grid__area[data-grid-columns="18"] { --umb-block-grid--grid-columns: 18; }
+.umb-block-grid[data-grid-columns="19"], .umb-block-grid__area[data-grid-columns="19"] { --umb-block-grid--grid-columns: 19; }
+.umb-block-grid[data-grid-columns="20"], .umb-block-grid__area[data-grid-columns="20"] { --umb-block-grid--grid-columns: 20; }
+.umb-block-grid[data-grid-columns="21"], .umb-block-grid__area[data-grid-columns="21"] { --umb-block-grid--grid-columns: 21; }
+.umb-block-grid[data-grid-columns="22"], .umb-block-grid__area[data-grid-columns="22"] { --umb-block-grid--grid-columns: 22; }
+.umb-block-grid[data-grid-columns="23"], .umb-block-grid__area[data-grid-columns="23"] { --umb-block-grid--grid-columns: 23; }
+.umb-block-grid[data-grid-columns="24"], .umb-block-grid__area[data-grid-columns="24"] { --umb-block-grid--grid-columns: 24; }
+
+.umb-block-grid__layout-item[data-col-span="1"] { --umb-block-grid--item-column-span: 1; }
+.umb-block-grid__layout-item[data-col-span="2"] { --umb-block-grid--item-column-span: 2; }
+.umb-block-grid__layout-item[data-col-span="3"] { --umb-block-grid--item-column-span: 3; }
+.umb-block-grid__layout-item[data-col-span="4"] { --umb-block-grid--item-column-span: 4; }
+.umb-block-grid__layout-item[data-col-span="5"] { --umb-block-grid--item-column-span: 5; }
+.umb-block-grid__layout-item[data-col-span="6"] { --umb-block-grid--item-column-span: 6; }
+.umb-block-grid__layout-item[data-col-span="7"] { --umb-block-grid--item-column-span: 7; }
+.umb-block-grid__layout-item[data-col-span="8"] { --umb-block-grid--item-column-span: 8; }
+.umb-block-grid__layout-item[data-col-span="9"] { --umb-block-grid--item-column-span: 9; }
+.umb-block-grid__layout-item[data-col-span="10"] { --umb-block-grid--item-column-span: 10; }
+.umb-block-grid__layout-item[data-col-span="11"] { --umb-block-grid--item-column-span: 11; }
+.umb-block-grid__layout-item[data-col-span="12"] { --umb-block-grid--item-column-span: 12; }
+.umb-block-grid__layout-item[data-col-span="13"] { --umb-block-grid--item-column-span: 13; }
+.umb-block-grid__layout-item[data-col-span="14"] { --umb-block-grid--item-column-span: 14; }
+.umb-block-grid__layout-item[data-col-span="15"] { --umb-block-grid--item-column-span: 15; }
+.umb-block-grid__layout-item[data-col-span="16"] { --umb-block-grid--item-column-span: 16; }
+.umb-block-grid__layout-item[data-col-span="17"] { --umb-block-grid--item-column-span: 17; }
+.umb-block-grid__layout-item[data-col-span="18"] { --umb-block-grid--item-column-span: 18; }
+.umb-block-grid__layout-item[data-col-span="19"] { --umb-block-grid--item-column-span: 19; }
+.umb-block-grid__layout-item[data-col-span="20"] { --umb-block-grid--item-column-span: 20; }
+.umb-block-grid__layout-item[data-col-span="21"] { --umb-block-grid--item-column-span: 21; }
+.umb-block-grid__layout-item[data-col-span="22"] { --umb-block-grid--item-column-span: 22; }
+.umb-block-grid__layout-item[data-col-span="23"] { --umb-block-grid--item-column-span: 23; }
+.umb-block-grid__layout-item[data-col-span="24"] { --umb-block-grid--item-column-span: 24; }
+
+.umb-block-grid__layout-item[data-row-span="1"] { --umb-block-grid--item-row-span: 1; }
+.umb-block-grid__layout-item[data-row-span="2"] { --umb-block-grid--item-row-span: 2; }
+.umb-block-grid__layout-item[data-row-span="3"] { --umb-block-grid--item-row-span: 3; }
+.umb-block-grid__layout-item[data-row-span="4"] { --umb-block-grid--item-row-span: 4; }
+.umb-block-grid__layout-item[data-row-span="5"] { --umb-block-grid--item-row-span: 5; }
+.umb-block-grid__layout-item[data-row-span="6"] { --umb-block-grid--item-row-span: 6; }
+.umb-block-grid__layout-item[data-row-span="7"] { --umb-block-grid--item-row-span: 7; }
+.umb-block-grid__layout-item[data-row-span="8"] { --umb-block-grid--item-row-span: 8; }
+.umb-block-grid__layout-item[data-row-span="9"] { --umb-block-grid--item-row-span: 9; }
+.umb-block-grid__layout-item[data-row-span="10"] { --umb-block-grid--item-row-span: 10; }
+.umb-block-grid__layout-item[data-row-span="11"] { --umb-block-grid--item-row-span: 11; }
+.umb-block-grid__layout-item[data-row-span="12"] { --umb-block-grid--item-row-span: 12; }
+
+.umb-block-grid__area-container[data-area-grid-columns="1"] { --umb-block-grid--area-grid-columns: 1; }
+.umb-block-grid__area-container[data-area-grid-columns="2"] { --umb-block-grid--area-grid-columns: 2; }
+.umb-block-grid__area-container[data-area-grid-columns="3"] { --umb-block-grid--area-grid-columns: 3; }
+.umb-block-grid__area-container[data-area-grid-columns="4"] { --umb-block-grid--area-grid-columns: 4; }
+.umb-block-grid__area-container[data-area-grid-columns="5"] { --umb-block-grid--area-grid-columns: 5; }
+.umb-block-grid__area-container[data-area-grid-columns="6"] { --umb-block-grid--area-grid-columns: 6; }
+.umb-block-grid__area-container[data-area-grid-columns="7"] { --umb-block-grid--area-grid-columns: 7; }
+.umb-block-grid__area-container[data-area-grid-columns="8"] { --umb-block-grid--area-grid-columns: 8; }
+.umb-block-grid__area-container[data-area-grid-columns="9"] { --umb-block-grid--area-grid-columns: 9; }
+.umb-block-grid__area-container[data-area-grid-columns="10"] { --umb-block-grid--area-grid-columns: 10; }
+.umb-block-grid__area-container[data-area-grid-columns="11"] { --umb-block-grid--area-grid-columns: 11; }
+.umb-block-grid__area-container[data-area-grid-columns="12"] { --umb-block-grid--area-grid-columns: 12; }
+.umb-block-grid__area-container[data-area-grid-columns="13"] { --umb-block-grid--area-grid-columns: 13; }
+.umb-block-grid__area-container[data-area-grid-columns="14"] { --umb-block-grid--area-grid-columns: 14; }
+.umb-block-grid__area-container[data-area-grid-columns="15"] { --umb-block-grid--area-grid-columns: 15; }
+.umb-block-grid__area-container[data-area-grid-columns="16"] { --umb-block-grid--area-grid-columns: 16; }
+.umb-block-grid__area-container[data-area-grid-columns="17"] { --umb-block-grid--area-grid-columns: 17; }
+.umb-block-grid__area-container[data-area-grid-columns="18"] { --umb-block-grid--area-grid-columns: 18; }
+.umb-block-grid__area-container[data-area-grid-columns="19"] { --umb-block-grid--area-grid-columns: 19; }
+.umb-block-grid__area-container[data-area-grid-columns="20"] { --umb-block-grid--area-grid-columns: 20; }
+.umb-block-grid__area-container[data-area-grid-columns="21"] { --umb-block-grid--area-grid-columns: 21; }
+.umb-block-grid__area-container[data-area-grid-columns="22"] { --umb-block-grid--area-grid-columns: 22; }
+.umb-block-grid__area-container[data-area-grid-columns="23"] { --umb-block-grid--area-grid-columns: 23; }
+.umb-block-grid__area-container[data-area-grid-columns="24"] { --umb-block-grid--area-grid-columns: 24; }
+
+.umb-block-grid__area[data-area-col-span="1"] { --umb-block-grid--area-column-span: 1; }
+.umb-block-grid__area[data-area-col-span="2"] { --umb-block-grid--area-column-span: 2; }
+.umb-block-grid__area[data-area-col-span="3"] { --umb-block-grid--area-column-span: 3; }
+.umb-block-grid__area[data-area-col-span="4"] { --umb-block-grid--area-column-span: 4; }
+.umb-block-grid__area[data-area-col-span="5"] { --umb-block-grid--area-column-span: 5; }
+.umb-block-grid__area[data-area-col-span="6"] { --umb-block-grid--area-column-span: 6; }
+.umb-block-grid__area[data-area-col-span="7"] { --umb-block-grid--area-column-span: 7; }
+.umb-block-grid__area[data-area-col-span="8"] { --umb-block-grid--area-column-span: 8; }
+.umb-block-grid__area[data-area-col-span="9"] { --umb-block-grid--area-column-span: 9; }
+.umb-block-grid__area[data-area-col-span="10"] { --umb-block-grid--area-column-span: 10; }
+.umb-block-grid__area[data-area-col-span="11"] { --umb-block-grid--area-column-span: 11; }
+.umb-block-grid__area[data-area-col-span="12"] { --umb-block-grid--area-column-span: 12; }
+.umb-block-grid__area[data-area-col-span="13"] { --umb-block-grid--area-column-span: 13; }
+.umb-block-grid__area[data-area-col-span="14"] { --umb-block-grid--area-column-span: 14; }
+.umb-block-grid__area[data-area-col-span="15"] { --umb-block-grid--area-column-span: 15; }
+.umb-block-grid__area[data-area-col-span="16"] { --umb-block-grid--area-column-span: 16; }
+.umb-block-grid__area[data-area-col-span="17"] { --umb-block-grid--area-column-span: 17; }
+.umb-block-grid__area[data-area-col-span="18"] { --umb-block-grid--area-column-span: 18; }
+.umb-block-grid__area[data-area-col-span="19"] { --umb-block-grid--area-column-span: 19; }
+.umb-block-grid__area[data-area-col-span="20"] { --umb-block-grid--area-column-span: 20; }
+.umb-block-grid__area[data-area-col-span="21"] { --umb-block-grid--area-column-span: 21; }
+.umb-block-grid__area[data-area-col-span="22"] { --umb-block-grid--area-column-span: 22; }
+.umb-block-grid__area[data-area-col-span="23"] { --umb-block-grid--area-column-span: 23; }
+.umb-block-grid__area[data-area-col-span="24"] { --umb-block-grid--area-column-span: 24; }
+
+.umb-block-grid__area[data-area-row-span="1"] { --umb-block-grid--area-row-span: 1; }
+.umb-block-grid__area[data-area-row-span="2"] { --umb-block-grid--area-row-span: 2; }
+.umb-block-grid__area[data-area-row-span="3"] { --umb-block-grid--area-row-span: 3; }
+.umb-block-grid__area[data-area-row-span="4"] { --umb-block-grid--area-row-span: 4; }
+.umb-block-grid__area[data-area-row-span="5"] { --umb-block-grid--area-row-span: 5; }
+.umb-block-grid__area[data-area-row-span="6"] { --umb-block-grid--area-row-span: 6; }
+.umb-block-grid__area[data-area-row-span="7"] { --umb-block-grid--area-row-span: 7; }
+.umb-block-grid__area[data-area-row-span="8"] { --umb-block-grid--area-row-span: 8; }
+.umb-block-grid__area[data-area-row-span="9"] { --umb-block-grid--area-row-span: 9; }
+.umb-block-grid__area[data-area-row-span="10"] { --umb-block-grid--area-row-span: 10; }
+.umb-block-grid__area[data-area-row-span="11"] { --umb-block-grid--area-row-span: 11; }
+.umb-block-grid__area[data-area-row-span="12"] { --umb-block-grid--area-row-span: 12; }

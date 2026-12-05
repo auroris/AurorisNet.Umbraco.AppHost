@@ -14,6 +14,8 @@ Building requires the .NET 10 SDK, PowerShell 7, and Node.js 20.19 or later in 2
 
 Pass `-p:UseBreakGlassSource=false` (etc.) to use the NuGet versions pinned in `Directory.Packages.props`. The build verifies that `AppBlocks` pins the same `Umbraco.Cms`, `Microsoft.Data.Sqlite`, and `Microsoft.Extensions.FileProviders.Embedded` versions as AppHost.
 
+To bundle or drop an AppBlocks project, edit its `BundledProject` (or `AppBlocksPackProject`) item in `src/UmbracoAppHost/UmbracoAppHost.csproj`. The tests and `Migrations/Tests/Test-Package.ps1` read that list and check every bundled project with a `Schema` folder. The reference site must reference the project. The release fingerprint covers host-owned definitions only, so bundling an AppBlocks project leaves the values in `FoundationFingerprintTests` unchanged.
+
 ## Build, test, and pack
 
 The reference site composes the seven AppHost plugins. Each plugin project builds against core and declares its own dependencies. Core owns the reinstall implementation and SQL script. Its integration tests run in the separate reinstall project. See [Plugin contracts](plugins.md).

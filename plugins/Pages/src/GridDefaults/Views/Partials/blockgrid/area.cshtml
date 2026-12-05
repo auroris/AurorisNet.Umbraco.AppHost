@@ -1,10 +1,16 @@
 @using Umbraco.Extensions
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridArea>
+@inject AurorisNet.AppBlocks.Blocks.AppPageAssets Assets
+@{
+    // block-grid.css sets the custom properties from the data attributes. The grid inside the area is as many columns
+    // wide as the area spans, so data-grid-columns repeats the span for it.
+    Assets.AddStylesheet(Url.Content("~/App_Plugins/Pages/block-grid.css"));
+}
 
 <div class="umb-block-grid__area"
      data-area-col-span="@Model.ColumnSpan"
      data-area-row-span="@Model.RowSpan"
      data-area-alias="@Model.Alias"
-     style="--umb-block-grid--grid-columns: @Model.ColumnSpan;--umb-block-grid--area-column-span: @Model.ColumnSpan; --umb-block-grid--area-row-span: @Model.RowSpan;">
+     data-grid-columns="@Model.ColumnSpan">
     @await Html.GetBlockGridItemsHtmlAsync(Model)
 </div>
