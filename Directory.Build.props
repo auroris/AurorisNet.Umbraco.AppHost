@@ -11,6 +11,8 @@
     <UseIdentityServerDirectorySource Condition="'$(UseIdentityServerDirectorySource)' == ''">true</UseIdentityServerDirectorySource>
     <IdentityServerRoot Condition="'$(IdentityServerRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.IdentityServer'))</IdentityServerRoot>
     <UseIdentityServerSource Condition="'$(UseIdentityServerSource)' == ''">$(UseIdentityServerDirectorySource)</UseIdentityServerSource>
+    <!-- A missing sibling checkout is otherwise only a warning, and the build silently ships without that feature. -->
+    <MSBuildWarningsAsErrors>$(MSBuildWarningsAsErrors);MSB9008</MSBuildWarningsAsErrors>
   </PropertyGroup>
   <!-- Package metadata for the two packages this repository ships: AurorisNet.Umbraco.AppHost and
        AurorisNet.Umbraco.AppHost.Testing. They always carry the same version, because the testing package
