@@ -61,7 +61,8 @@ public sealed partial class NativeGridTests
 
         // AppBlocks' page assets write the stylesheet into whatever layout renders the page.
         var head = html[..html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase)];
-        Assert.Single(Regex.Matches(head, "<link rel=\"stylesheet\" href=\"/App_Plugins/Pages/block-grid.css\""));
+        var link = Assert.Single(Regex.Matches(head, "<link [^>]*href=\"/App_Plugins/Pages/block-grid.css\"[^>]*>"));
+        Assert.Contains("rel=\"stylesheet\"", link.Value);
         using var css = await client.GetAsync("/App_Plugins/Pages/block-grid.css", cancellation);
         Assert.Equal(HttpStatusCode.OK, css.StatusCode);
         var rules = await css.Content.ReadAsStringAsync(cancellation);
