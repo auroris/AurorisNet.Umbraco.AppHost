@@ -11,6 +11,7 @@ PeoplePicker uses the `AurorisNet.IdentityServer.Directory` library directly. Th
 With both group lists empty, signed-in visitors who can access the page and form can search and select people. To grant the same access to visitors who have not signed in, turn on **Allow anonymous access**. It defaults to off. When either list contains groups, visitors must belong to an allowed member or backoffice group. Group membership works without a linked Windows SID.
 
 - **Attribute mapping:** one `attribute=formField` pair per line. Each picker owns distinct writable text fields. Optional `mappedField=readOnlyMirrorField` allows manual fallback when the directory returns no value (the form resource must load the mirror with the directory value). Compact-uppercase fields strip whitespace and uppercase input; manual entry can be disabled per picker.
+- **Show a Use my details button:** adds a button after the search button that selects the signed-in visitor's own directory entry, found by the SID their sign-in carries, as choosing it in the search window would. A visitor with no SID, or one outside the picker's scope, is told their account is not available in this picker. The button shows only while the picker can be used.
 - **Prefill editable fields:** e.g. `mail=contactEmail` fills the address on selection, clears it if the selected person has no directory email, and saves requester edits.
 
 ## Endpoints, validation, and caching

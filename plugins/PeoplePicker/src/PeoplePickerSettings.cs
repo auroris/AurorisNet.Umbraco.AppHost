@@ -18,6 +18,8 @@ public sealed record PeoplePickerSettings : AccountPickerSettings
     // The directory cache and selection observers keep each picker's page and block.
     public override IAccountPickerScope Scope(Guid pageKey, Guid blockKey) => new PeoplePickerDefinition(pageKey, blockKey, this);
     public bool AllowAnonymous { get; init; }
+    /// <summary>The visitor's own entry is the one their sign-in names by SID, the key this picker's selections use.</summary>
+    public override string? OwnKey(DataSourceUser user) => string.IsNullOrWhiteSpace(user.Sid) ? null : user.Sid;
     public override bool Permits(DataSourceUser? user)
     {
         if (user is null or { IsAnonymous: true })
@@ -74,7 +76,7 @@ public sealed record PeoplePickerSettings : AccountPickerSettings
             EnabledOnly = Flag("enabledOnly", true), AdditionalFilter = Text("additionalFilter"), ExcludedAccountPattern = Text("excludedAccountPattern"),
             MinTermLength = Number("minTermLength", 2), MaxResults = Number("maxResults", 20), TimeoutSeconds = Number("timeoutSeconds", 5),
             AllowManualEntry = Flag("allowManualEntry", true), AllowAnonymous = Flag("allowAnonymous"), AllowCachedSelection = Flag("allowCachedSelection"), CacheMinutes = Number("cacheMinutes", 15),
-            SavePerson = Flag("savePerson"),
+            SavePerson = Flag("savePerson"), UseMyDetails = Flag("useMyDetails"),
             IdentityField = Text("identityField"), NameField = Text("nameField"), FieldMappings = Pairs(Text("fieldMappings")),
             PrefillMappings = Pairs(Text("prefillMappings")),
             FallbackFields = Pairs(Text("fallbackFields")), CompactUpperFields = List("compactUpperFields"),

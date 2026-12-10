@@ -28,12 +28,15 @@
         fallbackFields = settings.FallbackFields, compactUpperFields = settings.CompactUpperFields,
         allowManualEntry = settings.AllowManualEntry, minTermLength = settings.MinTermLength, maxResults = settings.MaxResults,
     });
+    // Use my details selects the signed-in visitor's own entry, so only someone signed in is offered it.
+    var useMyDetails = settings.UseMyDetails && !Model.Anonymous;
     Assets.AddStylesheet(Url.Content("~/App_Plugins/PeoplePicker/people-picker.css"));
 }
 <div id="@id" class="app-people" data-app-account-picker data-block-alias="appPeoplePicker"
     data-popup="@Url.Content("~/App_Plugins/PeoplePicker/people-picker.html")" data-key-parameter="sid" data-endpoint="@endpoint" data-settings="@options">
     @if (showCurrentName) { <input type="text" data-current-name readonly aria-label="@Text["pickerSelectedAccount", "Selected account"]" /> }
     <button type="button" data-find>@label</button>
+    @if (useMyDetails) { <button type="button" data-use-my-details>@Text["pickerUseMyDetails", "Use my details"]</button> }
     <button type="button" data-manual hidden>@(settings.AllowManualEntry ? Text["pickerManual", "Enter manually"] : Text["pickerClear", "Clear selection"])</button>
     <span data-status role="status" aria-live="polite"></span>
 </div>

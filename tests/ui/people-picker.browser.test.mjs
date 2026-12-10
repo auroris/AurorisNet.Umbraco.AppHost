@@ -30,6 +30,8 @@ async function mount(t, search = async () => ({ items: people }), apiRoot = "/po
     const settings = {...options, ...extra.settings};
     const markup = markupTemplate.replace("@endpoint", apiRoot+"/people-picker/test-page/test-picker").replace("@options", JSON.stringify(settings).replaceAll('"', "&quot;")).replace("@label", "Find person")
         .replace(/@if \(showCurrentName\) \{ (.*?) \}/, extra.hiddenName ? "$1" : "")
+        .replace(/@if \(useMyDetails\) \{ (.*?) \}/, extra.useMyDetails ? "$1" : "")
+        .replace('@Text["pickerUseMyDetails", "Use my details"]', "Use my details")
         .replace('@Text["pickerSelectedAccount", "Selected account"]', "Selected account")
         .replace(/@\(settings.AllowManualEntry.*?\)/, settings.allowManualEntry ? "Enter manually" : "Clear selection");
     const known = new Map();
@@ -41,6 +43,10 @@ async function mount(t, search = async () => ({ items: people }), apiRoot = "/po
     await context.route("**/*", async route => {
         const url = new URL(route.request().url());
         if (url.pathname === `${apiRoot}/people-picker/test-page/test-picker`) {
+            if(url.searchParams.get('own')==='1') {
+                const body=extra.own ?? {person:{...people[0],attributes:{employeeNumber:people[0].badgeNumber, mail:people[0].email}}};
+                return route.fulfill({status:body.status||200,contentType:'application/json',body:JSON.stringify(body)});
+            }
             if(url.searchParams.has('sid')) {
                 const person=known.get(url.searchParams.get('sid'));
                 const body=extra.select ? await extra.select(person) : person ? {person:{...person,attributes:{employeeNumber:person.badgeNumber || null, mail:person.email}}} : {status:422};
@@ -342,4 +348,25 @@ test("two pickers in one form retain independent fields and popup ownership", as
     await expect(page.locator('[data-field="secondSid"]')).toHaveValue('sid-1');
     await expect(page.locator('[data-field="employeeSid"]')).toHaveValue('');
     assert.equal(first.isClosed(), false);
+});
+
+test("Use my details selects the signed-in person's own entry and fills the form as a search choice does", async t => {
+    const { page, searches } = await mount(t, undefined, undefined, { useMyDetails: true });
+    await page.getByRole("button", { name: "Use my details" }).click();
+    await expect(page.locator('[data-field="employeeSid"]')).toHaveValue("sid-1");
+    await expect(page.getByLabel("Employee", { exact: true })).toHaveValue("Example A (Finance)");
+    await expect(page.getByLabel("Employee number")).toHaveValue("E12345678");
+    assert.deepEqual(searches, []);
+});
+
+test("Use my details says so when the person has no entry in the picker's scope", async t => {
+    const { page } = await mount(t, undefined, undefined, { useMyDetails: true, own: { status: 422, message: "Your account is not available in this picker." } });
+    await page.getByRole("button", { name: "Use my details" }).click();
+    await expect(page.locator("[data-status]")).toHaveText("Your account is not available in this picker.");
+    await expect(page.locator('[data-field="employeeSid"]')).toHaveValue("");
+});
+
+test("a picker without Use my details offers no such button", async t => {
+    const { page } = await mount(t);
+    await expect(page.getByRole("button", { name: "Use my details" })).toHaveCount(0);
 });

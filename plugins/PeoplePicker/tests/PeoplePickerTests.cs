@@ -60,6 +60,19 @@ public sealed class PeoplePickerTests
     }
 
     [Fact]
+    public void Use_my_details_is_read_from_the_block_and_selects_the_visitors_own_SID()
+    {
+        string Value(string key) => key switch {
+            "entireDomain" or "useMyDetails" => "1", "identityField" => "personSid", "nameField" => "personName", _ => "" };
+        var settings = PeoplePickerSettings.Read(Value);
+        Assert.True(settings.UseMyDetails);
+        Assert.False(PeoplePickerSettings.Read(key => key == "useMyDetails" ? "" : Value(key)).UseMyDetails);
+        var member = new DataSourceUser("member-key", "S-1-5-21-1-2-3-1001", "Example Person", null, [], false);
+        Assert.Equal("S-1-5-21-1-2-3-1001", settings.OwnKey(member));
+        Assert.Null(settings.OwnKey(member with { Sid = null }));
+    }
+
+    [Fact]
     public void Ldap_terms_are_escaped_and_enabled_and_editor_filters_both_apply()
     {
         var filter = PeoplePickerDirectory.Filter(Settings with { AdditionalFilter = "(givenName=*)" }, ["A*)(mail=*)"]);

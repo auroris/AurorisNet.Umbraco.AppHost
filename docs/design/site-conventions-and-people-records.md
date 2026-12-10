@@ -219,7 +219,7 @@ The endpoint and its checks are AppBlocks'. The portal turns it on for the incum
 | `plugins/PeoplePicker/src/Views/Partials/PeoplePicker.cshtml` | The button. |
 | `plugins/PeoplePicker/src/wwwroot/App_Plugins/PeoplePicker/people-preview.js` | The preview. |
 | `docs/people-picker.md` | One sentence. |
-| Tests | `plugins/PeoplePicker/tests`: the button is drawn only with the property on; `own=1` selects the signed-in member's directory entry; a member with no SID gets 422. `tests/ui/people-picker.browser.test.mjs`: the button fills the fields. |
+| Tests | `plugins/PeoplePicker/tests/PeoplePickerTests`: the property is read, and `OwnKey` is the visitor's SID, or null without one, which the endpoint answers with 422. `tests/ui/people-picker.browser.test.mjs`, on the view's own markup: the button selects and fills the fields, a 422 shows its message, and a picker without the property has no button. AppBlocks' `AccountPickerHttpTests` cover the endpoint. |
 
 ## Order and checks
 
