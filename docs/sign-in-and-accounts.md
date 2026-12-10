@@ -144,6 +144,14 @@ sign-in alone.
 | `DataPath` | Empty, which the host resolves to `data/keys/identity-server/` in the instance folder. `reset.ps1` deletes it with the rest of `data/`. |
 | `AccessTokenLifetime`, `IdentityTokenLifetime`, `AuthorizationCodeLifetime` | `01:00:00`, `01:00:00`, `00:05:00` |
 
+On Linux the identity server can store persistent keys only under a protection password
+(`IdentityServer:KeyProtectionPassword`). The single sign-on package (1.0.3) does not pass that setting
+to the embedded server. A site whose embedded server persists keys therefore stops at startup on Linux
+with "Persistent keys on Linux require IdentityServer:KeyProtectionPassword". AppHost's site tests stop
+in the same way on Linux. The only setting that lets these sites start is `EmbeddedIdentityServer:PersistKeys` set to `false`. The
+server then creates new keys at each start, and tokens issued before a restart stop validating. Keep
+`PersistKeys` on for a site in production. Run it on Windows until the package can pass the password.
+
 Under IIS, enable **Windows Authentication** and **Anonymous Authentication** for the
 application and run the package's helper script, as
 [Deployment](deployment.md#host-a-site-in-iis) describes. With Anonymous Authentication alone,
