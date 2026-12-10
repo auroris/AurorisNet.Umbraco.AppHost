@@ -7,8 +7,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
+using AurorisNet.AppBlocks.Attachments;
 using AurorisNet.AppBlocks.Connections;
 using AurorisNet.AppBlocks.Databases;
 using UmbracoAppHost.Hosting;
@@ -64,14 +66,24 @@ public sealed class DownstreamProjectTests
             Assert.Equal(["Application: Application blocks", "Website: Page blocks"], reportGrids);
         }
 
-        // The host's services, with the project's path, and its database with the project's schema.
+        // The host's services, with the project's path, and its database with the project's schema: the Schema folder, applied to
+        // the connection its settings name, with no code. The tables come after the attachment tables and the views after both,
+        // and the only application database keeps the attachments.
         Assert.Equal(project, site.Services.GetRequiredService<DownstreamProjectRoot>().Path);
+        Assert.Equal("DownstreamDb", site.Services.GetRequiredService<IOptions<AttachmentSettings>>().Value.Connection);
         await using (var connection = site.Services.GetRequiredService<IReportConnectionFactory>().CreateConnection("DownstreamDb"))
         {
             await connection.OpenAsync(TestContext.Current.CancellationToken);
-            await using var command = connection.CreateCommand();
-            command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'DOWNSTREAM_ROWS'";
-            Assert.Equal(1L, await command.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+            async Task<object?> Scalar(string sql)
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = sql;
+                return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+            }
+            Assert.Equal(1L, await Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'DOWNSTREAM_ROWS'"));
+            Assert.Equal(0L, await Scalar("SELECT COUNT(*) FROM DOWNSTREAM_ROW_FILES"));
+            Assert.Equal(1L, await Scalar("SELECT COUNT(*) FROM APP_SCHEMA WHERE SCRIPT = 'Schema/migrations/0001-rows.sql'"));
+            Assert.Equal(1L, await Scalar("SELECT COUNT(*) FROM APP_SCHEMA WHERE SCRIPT = 'Views/010-row-files.sql'"));
         }
 
         // Settings -> AppBlocks -> Connections and the report source picker offer the host's database, read-only, and read its tables.
@@ -106,6 +118,41 @@ public sealed class DownstreamProjectTests
         var print = await paper.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.True(paper.IsSuccessStatusCode, print);
         Assert.Contains("<h1>Downstream report</h1>", print);
+    }
+
+    [Fact]
+    public async Task A_projects_Schema_folder_creates_its_tables_after_the_attachment_tables_and_its_views_after_both()
+    {
+        var project = Directory.CreateTempSubdirectory("schema-project-").FullName;
+        WriteProject(project);
+        var file = Path.Combine(project, "site.db");
+        await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={file};Pooling=False"))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await ApplicationDatabase.EnsureAsync(connection, AppHostProject.SiteSchema(project)!, TestContext.Current.CancellationToken);
+            async Task<object?> Scalar(string sql)
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = sql;
+                return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+            }
+            Assert.Equal(0L, await Scalar("SELECT COUNT(*) FROM DOWNSTREAM_ROW_FILES"));
+            Assert.Equal(1L, await Scalar("SELECT COUNT(*) FROM APP_SCHEMA WHERE SCRIPT = 'Schema/migrations/0001-rows.sql'"));
+            Assert.Equal(1L, await Scalar("SELECT COUNT(*) FROM APP_SCHEMA WHERE SCRIPT = 'Views/010-row-files.sql'"));
+        }
+        // Without a views folder the tables still come after the attachment tables.
+        Directory.Delete(Path.Combine(project, "Schema", "Views"), recursive: true);
+        Assert.Equal("Schema", AppHostProject.SiteSchema(project)!.Name);
+    }
+
+    [Fact]
+    public void A_project_without_a_Schema_folder_has_no_site_schema_and_the_schema_connection_defaults_to_AppBlocksDb()
+    {
+        var project = Directory.CreateTempSubdirectory("schema-less-project-").FullName;
+        Assert.Null(AppHostProject.SiteSchema(project));
+        Assert.Equal(ConnectionCatalog.ApplicationConnection, AppHostProject.SchemaConnection(new ConfigurationBuilder().Build()));
+        Assert.Equal("SiteDb", AppHostProject.SchemaConnection(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [AppHostProject.SchemaConnectionSetting] = " SiteDb " }).Build()));
     }
 
     [Fact]
@@ -147,14 +194,20 @@ public sealed class DownstreamProjectTests
         File.WriteAllText(Path.Combine(project, "appsettings.json"), JsonSerializer.Serialize(new
         {
             InstanceRoot = "instance-not-for-tests",
-            UmbracoAppHost = new { AdminPassword = ProjectPassword },
+            UmbracoAppHost = new { AdminPassword = ProjectPassword, SchemaConnection = "DownstreamDb" },
             Downstream = new { Greeting = "from appsettings.json", Environment = "Production" },
         }));
         File.WriteAllText(Path.Combine(project, "appsettings.Development.json"), """{ "Downstream": { "Environment": "Development" } }""");
         DownstreamHostTests.WriteHostExport(Path.Combine(project, "uSync"));
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(project, "Views")).FullName, "DownstreamReport.cshtml"), DownstreamHostTests.ReportView);
-        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(project, "Schema", "sqlite")).FullName, "001-rows.sql"),
-            "CREATE TABLE IF NOT EXISTS DOWNSTREAM_ROWS (ID INTEGER PRIMARY KEY);");
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(project, "Schema", "sqlite", "migrations")).FullName, "0001-rows.sql"),
+            "CREATE TABLE DOWNSTREAM_ROWS (ID INTEGER PRIMARY KEY);");
+        // A view that reads both the project's table and AppBlocks' attachment links.
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(project, "Schema", "Views", "sqlite")).FullName, "010-row-files.sql"), """
+            DROP VIEW IF EXISTS DOWNSTREAM_ROW_FILES;
+            CREATE VIEW DOWNSTREAM_ROW_FILES AS
+            SELECT r.ID, (SELECT COUNT(*) FROM APP_ATTACHMENT_LINK f WHERE f.OWNER_KEY = CAST(r.ID AS TEXT)) AS FILES FROM DOWNSTREAM_ROWS r;
+            """);
     }
 
     private static string Repository()
@@ -170,9 +223,6 @@ public sealed class DownstreamProgram : IUmbracoAppHost
 {
     public static void ConfigureServices(WebApplicationBuilder builder)
         => builder.Services.AddSingleton(new DownstreamProjectRoot(builder.ProjectRoot()));
-
-    public static void ConfigureConnections(WebApplicationBuilder builder, AppBlocksBuilder connections)
-        => connections.AddApplicationDatabase("DownstreamDb", ApplicationSchema.FromDirectory(Path.Combine(builder.ProjectRoot(), "Schema")));
 
     public static void ConfigureEndpoints(IUmbracoEndpointBuilderContext umbraco)
         => umbraco.EndpointRouteBuilder.MapGet("/downstream-settings", (IConfiguration configuration)

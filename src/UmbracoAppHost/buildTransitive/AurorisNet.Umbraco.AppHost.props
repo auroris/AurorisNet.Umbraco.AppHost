@@ -5,5 +5,14 @@
     <RazorCompileOnPublish Condition="'$(RazorCompileOnPublish)' == ''">false</RazorCompileOnPublish>
     <CopyRazorGenerateFilesToPublishDirectory Condition="'$(CopyRazorGenerateFilesToPublishDirectory)' == ''">true</CopyRazorGenerateFilesToPublishDirectory>
   </PropertyGroup>
+  <!-- A site's schema scripts, which AppHost applies from its Schema folder, are published with it. The default items are
+       defined after this file, so they are taken in again, with the publish setting, just before their paths are assigned. -->
+  <Target Name="PublishAppHostSiteSchema" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <_AppHostSiteSchema Include="Schema/**/*.sql" />
+      <None Remove="@(_AppHostSiteSchema)" />
+      <None Include="@(_AppHostSiteSchema)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
   <Import Project="..\buildMultiTargeting\AurorisNet.Umbraco.AppHost.props" Condition="Exists('..\buildMultiTargeting\AurorisNet.Umbraco.AppHost.props')" />
 </Project>

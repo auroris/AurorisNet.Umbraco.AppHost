@@ -67,8 +67,50 @@ While it cannot, reports still load, query and export, and saving views is not o
 
 ## A database of your own
 
-A project with tables of its own registers its database from the connections callback, with a
-folder of schema scripts:
+A project with tables of its own puts their scripts in a `Schema` folder beside its project file.
+AppHost finds it at startup and registers the site's application database with no code:
+
+```text
+Schema/
+  sqlite/                 scripts run at every start, such as indexes
+    migrations/           run-once scripts, such as 0001-tables.sql
+  sqlserver/
+    migrations/
+  Views/                  optional: views and triggers that read the tables
+    sqlite/
+    sqlserver/
+```
+
+- **The connection.** `UmbracoAppHost:SchemaConnection`, set beside the connection strings, names
+  it. Without the setting it is `AppBlocksDb`, AppBlocks' default application database, which data
+  sources that name no connection use. A site that names another connection sets it on its data
+  sources, and a Cases plugin's `Cases:Connection` names the same one.
+- **The connection string** is `ConnectionStrings:<name>` with `ConnectionStrings:<name>_ProviderName`.
+  With none, the database is a SQLite file in the instance's `data/` folder: `AppBlocks.sqlite.db`
+  for `AppBlocksDb`, `<name>.sqlite.db` for any other name.
+- **The order.** AppBlocks' attachment tables, then the tables of `Schema/<dialect>/`, then the
+  views of `Schema/Views/<dialect>/`, which may read both. Views have a folder of their own because
+  a schema's every-start scripts run before its run-once scripts, so on a new database views beside
+  the tables would run before the tables exist.
+- **The version table.** Rows in `APP_SCHEMA` begin with the folder's name: `Schema/migrations/0001-tables.sql`,
+  `Views/010-list.sql`.
+- **Attachments.** Being the site's only application database, it also keeps record attachments.
+- **Code wins.** A site whose `ConfigureConnections` registers the same connection name replaces
+  the convention's registration.
+- `builder.ProjectRoot()` is the project folder: the content root, unless
+  `UmbracoAppHost:ProjectRoot` names another folder, as a test site does.
+
+The scripts are not content files. A site that references the AppHost package publishes them with
+nothing in its project file. A site that references AppHost's projects from source adds this to an
+`ItemGroup` of its project file:
+
+```xml
+<None Update="Schema\**\*.sql" CopyToPublishDirectory="PreserveNewest" />
+```
+
+### A second database
+
+A further database registers from the connections callback, with a folder of its own:
 
 ```csharp
 using AurorisNet.AppBlocks.Connections;
@@ -85,30 +127,24 @@ await app.RunAsync();
 public partial class Program : IUmbracoAppHost
 {
     public static void ConfigureConnections(WebApplicationBuilder builder, AppBlocksBuilder connections)
-        => connections.AddApplicationDatabase("MyHostDb",
-            ApplicationSchema.FromDirectory(Path.Combine(builder.ProjectRoot(), "Schema")));
+        => connections.AddApplicationDatabase("ArchiveDb",
+            ApplicationSchema.FromDirectory(Path.Combine(builder.ProjectRoot(), "ArchiveSchema")));
 }
 ```
 
 - The connection is registered with AppBlocks under its name. Forms, data sources and reports
   use it like any other, and **Settings → AppBlocks → Connections** lists it as read-only.
-- Its connection string is `ConnectionStrings:MyHostDb` with `ConnectionStrings:MyHostDb_ProviderName`.
-  With no connection string, the database is the SQLite file `MyHostDb.sqlite.db` in the
+- Its connection string is `ConnectionStrings:ArchiveDb` with `ConnectionStrings:ArchiveDb_ProviderName`.
+  With no connection string, the database is the SQLite file `ArchiveDb.sqlite.db` in the
   instance's `data/` folder. A third argument to `AddApplicationDatabase` names another file.
-- The schema has one folder for each database type, such as `Schema/sqlite/` and
-  `Schema/sqlserver/`, whose `.sql` files run in file-name order the first time the process
-  opens the connection. Write them so they are safe to run again, for example with
-  `CREATE TABLE IF NOT EXISTS`. `ApplicationSchema.FromEmbedded(assembly, "Schema")` reads the
-  same layout from embedded resources.
-- `builder.ProjectRoot()` is the project folder: the content root, unless
-  `UmbracoAppHost:ProjectRoot` names another folder, as a test site does.
-
-The scripts are not content files. Add this to an `ItemGroup` of the project file so a published
-site carries them:
-
-```xml
-<None Update="Schema\**\*.sql" CopyToPublishDirectory="PreserveNewest" />
-```
+- The folder has the same layout as `Schema`, one folder for each database type, whose `.sql`
+  files run in file-name order the first time the process opens the connection. Write them so
+  they are safe to run again, for example with `CREATE TABLE IF NOT EXISTS`.
+  `ApplicationSchema.FromEmbedded(assembly, "ArchiveSchema")` reads the same layout from embedded
+  resources.
+- With two application databases, attachments go to `AttachmentsDb` unless
+  `Attachments:Connection` names one.
+- Publish its scripts with the same `None Update` line, naming its folder.
 
 AppBlocks' [Connections guide](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks/blob/main/docs/connections.md#application-databases)
 describes the version table, run-once scripts, C# steps and what happens when a script fails.

@@ -137,7 +137,7 @@ The `Program` class holds the host's registrations as static members of `IUmbrac
 | Member | Use |
 |---|---|
 | `ConfigureServices(WebApplicationBuilder)` | Registers the host's services, before the library's. |
-| `ConfigureConnections(WebApplicationBuilder, AppBlocksBuilder)` | Registers the host's connections, such as [a database of its own](databases.md#a-database-of-your-own). |
+| `ConfigureConnections(WebApplicationBuilder, AppBlocksBuilder)` | Registers the host's further connections, such as [a second database](databases.md#a-second-database). A `Schema` folder needs none ([a database of your own](databases.md#a-database-of-your-own)). |
 | `ConfigureMiddleware(IUmbracoApplicationBuilderContext)` | Adds middleware inside Umbraco's pipeline, after Umbraco's own. |
 | `ConfigureEndpoints(IUmbracoEndpointBuilderContext)` | Maps the host's endpoints after Umbraco's. |
 | `CheckNewInstallation(WebApplicationBuilder, AppHostStartupReport)` | Checks settings before the instance data has been initialized. It can report missing settings even when the site account cannot create its files. |

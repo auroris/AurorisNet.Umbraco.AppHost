@@ -41,7 +41,17 @@ public static class UmbracoAppHostExtensions
                 .AddBackOffice()
                 .AddWebsite()
                 .AddComposers()
-                .AddUmbracoAppHost(builder.Configuration, configureConnections)
+                .AddUmbracoAppHost(builder.Configuration, connections =>
+                {
+                    // The site's Schema folder, if it has one, before the site's own registrations, which may replace it.
+                    if (AppHostProject.SiteSchema(builder.ProjectRoot()) is { } schema)
+                    {
+                        var name = AppHostProject.SchemaConnection(builder.Configuration);
+                        connections.AddApplicationDatabase(name, schema,
+                            name.Equals(ConnectionCatalog.ApplicationConnection, StringComparison.OrdinalIgnoreCase) ? ConnectionCatalog.ApplicationDatabaseFile : null);
+                    }
+                    configureConnections?.Invoke(connections);
+                })
                 .Build();
             InstanceConfiguration.WriteCaptureState(builder, instance);
             return builder;

@@ -44,7 +44,7 @@ AppHost builds AppBlocks from source at `$(AppBlocksRoot)`, which defaults to `.
 - **Where in the code.** `AddManagedSite` in `UmbracoAppHostExtensions.cs` registers it before the site's own connections callback (`THost.ConfigureConnections` or the callback given to `AddUmbracoAppHost`), so a site that registers the same name in code replaces it.
 - **Without a `Schema` folder** nothing changes, and the setting is ignored.
 - **Schema names.** `FromDirectory` names the schemas after their folders, `Schema` and `Views`, so their rows in `APP_SCHEMA` read `Schema/migrations/…` and `Views/…`. Whether an existing portal database's rows match is not checked: nothing from before the next deployment is kept, so installations are created afresh.
-- **Publishing the site.** The package's `buildTransitive` gains `AurorisNet.Umbraco.AppHost.targets` with `<None Update="Schema\**\*.sql" CopyToPublishDirectory="PreserveNewest" />`, so a site that references the package publishes its scripts with nothing in its project file. A site that references AppHost's projects from source adds that line itself; the guide says so.
+- **Publishing the site.** The package's `buildTransitive/AurorisNet.Umbraco.AppHost.props` gains a target that marks `Schema/**/*.sql` for publishing, so a site that references the package publishes its scripts with nothing in its project file. It is a target because the SDK's default items come after the props file, and the props file because the bundling script writes the package's `.targets` itself. A site that references AppHost's projects from source adds `<None Update="Schema\**\*.sql" CopyToPublishDirectory="PreserveNewest" />` itself; the guide says so.
 - **A site still has a host class.** `AppHostStartup.RunAsync<Program>` needs a `Program : IUmbracoAppHost`, so a site with no registrations of its own keeps an empty one. The portal also keeps its `ConfigureEndpoints` redirect and its `AllowInBlockGrid` calls for its remaining blocks.
 
 ### What publishing refuses
@@ -61,10 +61,10 @@ Moves its tables to `Schema/sqlite/migrations/` and `Schema/sqlserver/migrations
 |---|---|
 | `src/UmbracoAppHost/UmbracoAppHostExtensions.cs` | The registration in `AddManagedSite`. |
 | `src/UmbracoAppHost/AppHostProject.cs` | `SchemaConnectionSetting` and `SiteSchema(string projectRoot)`, which builds the schema or returns null. |
-| `src/UmbracoAppHost/buildTransitive/AurorisNet.Umbraco.AppHost.targets` (new), `UmbracoAppHost.csproj` | The publish rule, packed beside the props. |
+| `src/UmbracoAppHost/buildTransitive/AurorisNet.Umbraco.AppHost.props` | The publish rule. |
 | `docs/databases.md` | **A database of your own** opens with the convention: the folders, the order, the connection and its setting, and the publish line for source references. The code route stays for a second database. |
 | `src/UmbracoAppHost.Web` | Nothing: the reference site keeps its sample database in code. |
-| Tests | `tests/UmbracoAppHost.Tests`: a site whose `UmbracoAppHost:ProjectRoot` holds `Schema/sqlite/migrations/0001-a.sql` and `Schema/Views/sqlite/010-v.sql` creates the table and a view that joins an attachment table on first open, records `Schema/migrations/0001-a.sql`, and keeps its attachments in the same database; once under `AppBlocksDb` and once under a named connection set by the setting. A site without the folder registers no schema. SQLite only; LocalDB is not available here, and SQL Server is reasoned about from the SQLite case. |
+| Tests | `tests/UmbracoAppHost.Tests/DownstreamProjectTests`: the downstream project drops its `ConfigureConnections` and sets `UmbracoAppHost:SchemaConnection`; its `Schema/sqlite/migrations/0001-rows.sql` and `Schema/Views/sqlite/010-row-files.sql` create the table and a view that joins an attachment table on first open, record `Schema/migrations/0001-rows.sql` and `Views/010-row-files.sql`, and keep the attachments in the same database. A project without the folder has no site schema, and the connection defaults to `AppBlocksDb`. SQLite only; LocalDB is not available here, and SQL Server is reasoned about from the SQLite case. |
 
 ## H2. Members-only pages
 
