@@ -92,7 +92,7 @@ Turns on **Members only** on **Staff**, which covers **Delete submissions** bene
 | `plugins/Authentication/src/EditorPageAdmission.cs`, `SignedInMemberAccess.cs` | Read the property; remove the key list and its extension method. |
 | `docs/sign-in-and-accounts.md` | A section **Who a protected page admits**, which `application-blocks.md` already links to and which does not exist: members in the page's groups; backoffice editors with Update permission; not those editors on a members-only branch, and who can turn that off; the signed-in-member rule type. |
 | `docs/application-blocks.md` | One sentence in **Protect a branch** pointing at **Members only**. |
-| Tests | `plugins/Authentication/tests`: an editor with Update permission is admitted to a protected page, refused on a page whose parent has **Members only**, and a member in the group is admitted to both. `FoundationFingerprintTests` values change with the definition. |
+| Tests | `tests/UmbracoAppHost.Tests/MembersOnlyPageTests`, on the reference site, which has both Pages and Authentication: an editor with Update permission is admitted to a protected page, refused on a page whose parent has **Members only**, and a member in the group is admitted to both. `FoundationFingerprintTests` values change with the definition. |
 
 ## H4. Page link card
 

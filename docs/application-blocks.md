@@ -94,7 +94,8 @@ login page and the access-denied page. Its pages inherit the protection, and the
 stays open. Keep the login and access-denied pages outside the protected branch. uSync does not
 export Public Access rules, so set them in each installation.
 [Who a protected page admits](sign-in-and-accounts.md#who-a-protected-page-admits) describes how
-backoffice editors reach a protected page.
+backoffice editors reach a protected page. Turn on **Members only** on a Web Page to keep them out of
+its branch unless they sign in as a member it admits.
 
 **On a page without Public Access, a C# form class decides for an anonymous visitor**, so a
 class with no check of its own is public. Report blocks need an account in this host unless
