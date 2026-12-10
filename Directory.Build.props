@@ -3,6 +3,8 @@
     <AppBlocksRoot Condition="'$(AppBlocksRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.AppBlocks'))</AppBlocksRoot>
     <CultureFallbackRoot Condition="'$(CultureFallbackRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.CultureFallback'))</CultureFallbackRoot>
     <UseCultureFallbackSource Condition="'$(UseCultureFallbackSource)' == ''">true</UseCultureFallbackSource>
+    <DisableTelemetryRoot Condition="'$(DisableTelemetryRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.DisableTelemetry'))</DisableTelemetryRoot>
+    <UseDisableTelemetrySource Condition="'$(UseDisableTelemetrySource)' == ''">true</UseDisableTelemetrySource>
     <BreakGlassRoot Condition="'$(BreakGlassRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.BreakGlass'))</BreakGlassRoot>
     <UseBreakGlassSource Condition="'$(UseBreakGlassSource)' == ''">true</UseBreakGlassSource>
     <IdentityServerSsoRoot Condition="'$(IdentityServerSsoRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.IdentityServer.SSO'))</IdentityServerSsoRoot>

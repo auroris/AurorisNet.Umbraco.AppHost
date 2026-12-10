@@ -7,12 +7,13 @@ Building requires the .NET 10 SDK, PowerShell 7, and Node.js 20.19 or later in 2
 | `../AurorisNet.Umbraco.AppBlocks` | `AppBlocksRoot` | Always built from source |
 | `../AurorisNet.Umbraco.ApplicationVirtualPathFix` | `ApplicationVirtualPathFixRoot` | `UseApplicationVirtualPathFixSource` |
 | `../AurorisNet.Umbraco.CultureFallback` | `CultureFallbackRoot` | `UseCultureFallbackSource` |
+| `../AurorisNet.Umbraco.DisableTelemetry` | `DisableTelemetryRoot` | `UseDisableTelemetrySource` |
 | `../AurorisNet.Umbraco.BreakGlass` | `BreakGlassRoot` | `UseBreakGlassSource` |
 | `../AurorisNet.Umbraco.IdentityServer.SSO` | `IdentityServerSsoRoot` | `UseIdentityServerSsoSource` |
 | `../AurorisNet.Umbraco.IdentityServer.Directory` | `IdentityServerDirectoryRoot` | `UseIdentityServerDirectorySource` |
 | `../AurorisNet.IdentityServer` | `IdentityServerRoot` | `UseIdentityServerSource` (defaults to `UseIdentityServerDirectorySource` for PeoplePicker) |
 
-Pass `-p:UseBreakGlassSource=false` (etc.) to use the NuGet versions pinned in `Directory.Packages.props`. The build verifies that `AppBlocks` pins the same `Umbraco.Cms`, `Microsoft.Data.Sqlite`, and `Microsoft.Extensions.FileProviders.Embedded` versions as AppHost.
+Pass `-p:UseBreakGlassSource=false` (etc.) to use the NuGet versions listed in `Directory.Packages.props` instead. The build verifies that `AppBlocks` uses the same `Microsoft.Data.Sqlite` and `Microsoft.Extensions.FileProviders.Embedded` versions as AppHost.
 
 To bundle or drop an AppBlocks project, edit its `BundledProject` (or `AppBlocksPackProject`) item in `src/UmbracoAppHost/UmbracoAppHost.csproj`. The tests and `Migrations/Tests/Test-Package.ps1` read that list and check every bundled project with a `Schema` folder. The reference site must reference the project. The release fingerprint covers host-owned definitions only, so bundling an AppBlocks project leaves the values in `FoundationFingerprintTests` unchanged.
 
