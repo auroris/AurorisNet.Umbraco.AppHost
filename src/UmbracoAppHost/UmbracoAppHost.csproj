@@ -132,31 +132,25 @@
              RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained" />
   </Target>
 
-  <!-- AppBlocks pins the packages it shares with this library itself so that it builds alone; Directory.Packages.props
-       pins them here. A difference would quietly compile AppBlocks against one version and run it on another, so it
-       stops the build. The check lives only here, because AppBlocks must not need this repository. -->
+  <!-- AppBlocks sets the versions of the packages it shares with this library itself so that it builds alone, and
+       Directory.Packages.props sets them here. Umbraco's version comes to both from AppBlocks.Versions.props, which
+       Directory.Packages.props imports, so it needs no check. A difference in the others would quietly compile AppBlocks
+       against one version and run it on another, so it stops the build. The check lives only here, because AppBlocks
+       must not need this repository. -->
   <Target Name="CheckAppBlocksPackageVersions" BeforeTargets="CollectPackageReferences;ResolveProjectReferences"
           Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Condition="!Exists('$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj')" Text="Clone AurorisNet.Umbraco.AppBlocks beside the AppHost checkout or set AppBlocksRoot to its location. Expected project under $(AppBlocksRoot)/src/AppBlocks." />
-    <!-- Read the evaluated references that NuGet uses, whether a version is literal or comes from a property.
-         AppBlocksUmbracoVersion in Directory.Build.props may no longer be used by those references. -->
+    <!-- Read the evaluated references that NuGet uses, whether a version is literal or comes from a property. -->
     <MSBuild Projects="@(BundledProject)" Targets="CollectPackageReferences"
              Properties="Configuration=$(Configuration)" RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained">
       <Output TaskParameter="TargetOutputs" ItemName="_AppBlocksPackageReference" />
     </MSBuild>
     <PropertyGroup>
-      <_AppHostUmbracoVersion>@(PackageVersion->WithMetadataValue('Identity', 'Umbraco.Cms')->Metadata('Version'))</_AppHostUmbracoVersion>
-      <_AppHostDevelopmentModeVersion>@(PackageVersion->WithMetadataValue('Identity', 'Umbraco.Cms.DevelopmentMode.Backoffice')->Metadata('Version'))</_AppHostDevelopmentModeVersion>
       <_AppHostSqliteVersion>@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Data.Sqlite')->Metadata('Version'))</_AppHostSqliteVersion>
       <_AppHostEmbeddedVersion>@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Extensions.FileProviders.Embedded')->Metadata('Version'))</_AppHostEmbeddedVersion>
-      <_AppBlocksUmbracoVersions>@(_AppBlocksPackageReference->WithMetadataValue('Identity', 'Umbraco.Cms')->Metadata('Version')->Distinct())</_AppBlocksUmbracoVersions>
       <_AppBlocksSqliteVersions>@(_AppBlocksPackageReference->WithMetadataValue('Identity', 'Microsoft.Data.Sqlite')->Metadata('Version')->Distinct())</_AppBlocksSqliteVersions>
       <_AppBlocksEmbeddedVersions>@(_AppBlocksPackageReference->WithMetadataValue('Identity', 'Microsoft.Extensions.FileProviders.Embedded')->Metadata('Version')->Distinct())</_AppBlocksEmbeddedVersions>
     </PropertyGroup>
-    <Error Condition="'$(_AppBlocksUmbracoVersions)' != '$(_AppHostUmbracoVersion)'"
-           Text="Umbraco.Cms is $(_AppHostUmbracoVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksUmbracoVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
-    <Error Condition="'$(_AppHostDevelopmentModeVersion)' != '$(_AppHostUmbracoVersion)'"
-           Text="Umbraco.Cms.DevelopmentMode.Backoffice is $(_AppHostDevelopmentModeVersion) but Umbraco.Cms is $(_AppHostUmbracoVersion) in UmbracoAppHost's Directory.Packages.props. Check the shared AppBlocks.Versions.props and project version overrides." />
     <!-- The Databases layer and AppHost use the SQLite version from AppBlocks.Versions.props. -->
     <Error Condition="'$(_AppBlocksSqliteVersions)' != '' and '$(_AppBlocksSqliteVersions)' != '$(_AppHostSqliteVersion)'"
            Text="Microsoft.Data.Sqlite is $(_AppHostSqliteVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksSqliteVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
