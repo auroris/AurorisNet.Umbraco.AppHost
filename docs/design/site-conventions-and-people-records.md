@@ -103,14 +103,14 @@ Turns on **Members only** on **Staff**, which covers **Delete submissions** bene
 ### Behaviour
 
 - **The block.** **Page link card** (`appPageLinkCard`) in Pages, beside **Child page links** (`appChildPageLinks`), offered to both page grids as Child page links is (`PageGridBlock`). Properties:
-  - **Page** (`page`, required, Pages' content picker data type);
+  - **Page** (`page`, required, AppBlocks' page picker data type, which exists before Pages' own definitions are imported);
   - **Label** (`label`, optional): replaces the page's navigation title;
   - **Description** (`description`, optional);
   - **Query string** (`query`, optional): name and value pairs such as `action=transfer`, added to the link.
 - **Column spans.** In the twelve-column page grids it takes 4 columns by default, so three cards fit a row as the portal's do, and an editor can choose 4, 6 or 12. `PageGridBlock` gains the column span and its options, which Pages passes to both grids' allowances.
 - **What it renders.** One card in the child-page cards' markup and stylesheet (`page-cards.css`): `<div class="app-cards app-cards--single"><div class="app-card"><a href="…"><span class="app-card-title">…</span><span class="app-card-description">…</span></a></div></div>`. The stylesheet gains `.app-cards--single` (no grid, no bottom margin) and `.app-card-description`. No kind label: the card names its destination.
 - **The link.** `ISiteNavigation.Url(page)` plus each pair of the query string, added with `QueryHelpers.AddQueryString`.
-- **When it renders nothing.** When the page is not published, or the visitor cannot open it, decided as the child-page cards decide (`AppPageAccess.NavigationPagesAsync`). Like them it varies by visitor.
+- **When it renders nothing.** When the page is not published, or the visitor cannot open it: Public Access lets them in, or the host's page admission does, as the child-page cards decide. Unlike them it also links to a page hidden from navigation, since an editor chose it. Like them it varies by visitor.
 - **Both grids.** An AppBlocks block (`IAppBlockPlugin`, view `Views/Partials/ApplicationBlocks/PageLinkCard.cshtml`) for the Application grid, and a native grid view (`Views/Partials/blockgrid/Components/appPageLinkCard.cshtml`) for the Website grid, which renders natively. Both render one shared partial `Views/Partials/Pages/Card.cshtml`, as Child page links does with `Pages/Cards`.
 
 ### What publishing refuses
@@ -121,13 +121,13 @@ Through the block's `Validate`: a **Query string** that starts with `?`, contain
 
 | File | Change |
 |---|---|
-| `Migrations/1.0.0-Current/Pages/Schema/ContentTypes/appPageLinkCard.config` (new), and Base | The element type, beside `appChildPageLinks.config`. |
+| `Migrations/1.0.0-Current/Pages/Schema/ContentTypes/appPageLinkCard.config` (new), and Base; `plugins/Pages/src/usync-ledger.jsonl` | The element type, beside `appChildPageLinks.config`, and its ledger line. |
 | `plugins/Pages/src/Application/PageLinkCardBlock.cs` (new), `PagesPlugin.cs`, `src/UmbracoAppHost/PageGridBlock.cs` | The block, its registrations and its column spans. |
 | The three views above (new) | Rendering. |
 | `plugins/Pages/src/wwwroot/App_Plugins/Pages/page-cards.css` | The two rules. |
 | `plugins/Pages/src/wwwroot/App_Plugins/Pages/page-link-card.js` (new), `umbraco-package.json` | The backoffice preview, built like `child-page-links.js`: the label, or "Page link card", the description and the query string. It must match the Razor card. |
 | `docs/application-blocks.md` | A row in the content blocks table. |
-| Tests | `plugins/Pages/tests`: the card renders with the page title, with a label, with a description, with a query string (`?action=transfer`, and two pairs), and nothing for a page the visitor cannot open; the refusal; the allowance's column span. `DefinitionOwnershipTests` lists the new block with Child page links. |
+| Tests | `plugins/Pages/tests/WebPagesHttpTests`: the card renders with the page title, with a label and description, with a query string of two pairs, and nothing for a page the visitor cannot open; the refusals; the allowance's column spans. `DefinitionOwnershipTests` lists the new block with Child page links. |
 
 ## H5. Saving chosen people
 

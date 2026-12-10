@@ -285,7 +285,7 @@ public sealed class DefinitionOwnershipTests
         var offered = (JsonNode.Parse(Configuration(dataType))?["blocks"]?.AsArray() ?? []).Select(block => block!["contentElementTypeKey"]!.GetValue<string>()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (Alias(dataType) is "Website: Page blocks" or "Application: Application blocks")
         {
-            foreach (var alias in new[] { UmbracoAppHost.Authentication.MemberSignInBlock.BlockAlias, UmbracoAppHost.Application.ChildPageLinksBlock.BlockAlias,
+            foreach (var alias in new[] { UmbracoAppHost.Authentication.MemberSignInBlock.BlockAlias, UmbracoAppHost.Application.ChildPageLinksBlock.BlockAlias, UmbracoAppHost.Application.PageLinkCardBlock.BlockAlias,
                 AurorisNet.AppBlocks.InteractiveReports.Blocks.ReportBlocks.Alias })
                 if (installed.Types.TryGetValue(alias, out var allowedType)) offered.Add(Key(allowedType).ToString());
         }

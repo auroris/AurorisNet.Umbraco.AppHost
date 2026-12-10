@@ -22,6 +22,9 @@ public sealed class PagesPlugin : IComposer, IAppHostPlugin
         builder.Services.AddSingleton(new SiteOwnedDefinition(new Guid("97b36051-4abe-e750-6667-9cb7ee6a9a99"), "DataTypes/ApplicationApplicationBlocks.config"));
         builder.Services.AddSingleton<IAppBlockPlugin, ChildPageLinksBlock>();
         builder.Services.AddSingleton(new PageGridBlock(ChildPageLinksBlock.BlockAlias));
+        builder.Services.AddSingleton<IAppBlockPlugin, PageLinkCardBlock>();
+        // Three cards to a row by default, as a site's link cards usually stand.
+        builder.Services.AddSingleton(new PageGridBlock(PageLinkCardBlock.BlockAlias) { ColumnSpan = 4, ColumnSpanOptions = [4, 6, 12] });
     }
 
     public void ConfigureServices(IUmbracoBuilder builder, IConfiguration configuration)
@@ -35,8 +38,8 @@ public sealed class PagesPlugin : IComposer, IAppHostPlugin
         var blocks = builder.Services.Select(service => service.ImplementationInstance).OfType<PageGridBlock>().ToArray();
         foreach (var block in blocks)
         {
-            var allowance = new BlockGridAllowance("Website: Page blocks", block.ElementType,
-                Group: block.FormField ? "Form fields" : "Page blocks", RestrictToGroupAreas: block.FormField)
+            var allowance = new BlockGridAllowance("Website: Page blocks", block.ElementType, ColumnSpan: block.ColumnSpan,
+                Group: block.FormField ? "Form fields" : "Page blocks", RestrictToGroupAreas: block.FormField, ColumnSpanOptions: block.ColumnSpanOptions)
                 { GridConfiguration = block.GridConfiguration };
             builder.Services.AddSingleton(allowance);
             if (!block.FormField)

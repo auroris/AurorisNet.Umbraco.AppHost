@@ -163,6 +163,7 @@ area spans 4. The split changes the two areas on the page, while the backoffice 
 | HTML | `appHtml` | As written, where it sits. Inside a form it cannot contain a form of its own, and a button in it needs `type="button"` or it submits the form. |
 | CSS | `appCss` | Once in the page's `<head>`, however many blocks carry the same code. It applies to the whole page. |
 | JavaScript | `appScript` | Once at the end of the page's `<body>`. |
+| Page link card | `appPageLinkCard` | One card linking to the chosen **Page**, with an optional **Label** in place of its navigation title, a **Description**, and a **Query string** such as `action=transfer` added to the link. It takes four of the grid's twelve columns, or six or twelve, and shows nothing to a visitor who cannot open the page. |
 
 CSS and JavaScript blocks take no cell of the grid.
 

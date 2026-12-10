@@ -16,6 +16,20 @@
       "alias": "UmbracoAppHost.ChildPageLinks.NestedPreview",
       "name": "Nested child page links preview",
       "js": "/App_Plugins/Pages/child-page-links.js"
+    },
+    {
+      "type": "blockEditorCustomView",
+      "alias": "UmbracoAppHost.PageLinkCard.Preview",
+      "name": "Page link card preview",
+      "element": "/App_Plugins/Pages/page-link-card.js",
+      "forContentTypeAlias": "appPageLinkCard",
+      "forBlockEditor": "block-grid"
+    },
+    {
+      "type": "appEntryPoint",
+      "alias": "UmbracoAppHost.PageLinkCard.NestedPreview",
+      "name": "Nested page link card preview",
+      "js": "/App_Plugins/Pages/page-link-card.js"
     }
   ]
 }

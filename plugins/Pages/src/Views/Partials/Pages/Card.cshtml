@@ -1,0 +1,21 @@
+@using UmbracoAppHost.Application
+@using UmbracoAppHost.Website
+@model Umbraco.Cms.Core.Models.PublishedContent.IPublishedElement
+@inject ISiteNavigation Navigation
+@inject AurorisNet.AppBlocks.Blocks.AppPageAccess PageAccess
+@inject AurorisNet.AppBlocks.Blocks.AppPageAssets Assets
+@{
+    // A Page link card: one card in the child-page cards' look, for a page this visitor may open.
+    var target = Model.Value<IPublishedContent>("page");
+    if (target is null || (!PageAccess.IsOpen(target) && await PageAccess.UserAsync(target) is null)) { return; }
+    var url = Navigation.Url(target);
+    foreach (var (name, value) in PageLinkCardBlock.Pairs(Model.Value<string>("query")) ?? [])
+        url = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(url, name, value);
+    var label = Model.Value<string>("label")?.Trim();
+    var description = Model.Value<string>("description")?.Trim();
+    Assets.AddStylesheet(Url.Content("~/App_Plugins/Pages/page-cards.css"));
+}
+<div class="app-cards app-cards--single"><div class="app-card"><a href="@url"><span class="app-card-title">@(string.IsNullOrEmpty(label) ? target.NavigationTitle() : label)</span>@if (!string.IsNullOrEmpty(description))
+{
+    <span class="app-card-description">@description</span>
+}</a></div></div>
