@@ -51,7 +51,7 @@ public sealed class UsernameLoginTests
             [TestSite.RunnerAssemblyExclusionSetting] = "xunit.",
             ["Directory:GlobalSearchMinLength"] = "5",
             ["uSync:Settings:ExportOnSave"] = "None",
-            ["uSync:Settings:RootFolder"] = Path.Combine(root, "uSync"),
+            ["uSync:Settings:RootFolder"] = "uSync/",
             ["uSync:Settings:FirstBootGroup"] = "Settings",
         });
         if (useWebBuilder)

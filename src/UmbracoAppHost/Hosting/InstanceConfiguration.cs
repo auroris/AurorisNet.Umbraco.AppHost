@@ -87,7 +87,7 @@ internal static class InstanceConfiguration
                 // AppBlocks keeps its files here too. A host that configured its own folder keeps it.
                 ["AppBlocks:DataRoot"] = builder.Configuration["AppBlocks:DataRoot"] ?? data,
                 ["Umbraco:CMS:Global:UmbracoMediaPhysicalRootPath"] = media,
-                ["uSync:Settings:RootFolder"] = working,
+                ["uSync:Settings:RootFolder"] = USyncRootFolder(working, builder.Environment.ContentRootPath),
             });
             var database = Path.Combine(data, "Umbraco.sqlite.db");
             var managedDatabase = string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("umbracoDbDSN"));
@@ -142,6 +142,14 @@ internal static class InstanceConfiguration
             throw StartupFailure.Storage("the instance state folder (.apphost)", state, error);
         }
     }
+
+    /// <summary>
+    /// uSync reads its folders relative to the content root and trims a leading <c>/</c>, so an absolute Unix path
+    /// would name an empty folder under the content root. A relative path works on every platform. On Windows a
+    /// folder on another drive stays absolute, and uSync accepts that there.
+    /// </summary>
+    internal static string USyncRootFolder(string folder, string contentRoot)
+        => Path.GetRelativePath(contentRoot, folder).Replace(Path.DirectorySeparatorChar, '/').TrimEnd('/') + "/";
 
     internal static string ResolveInstanceRoot(string? configured, string contentRoot)
     {

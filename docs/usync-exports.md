@@ -12,7 +12,11 @@ how to deliver it to sites that already exist.
 | `<instance>/uSync/` | The working folder of one instance: `reference/uSync/` for the reference website, `uSync/` in a site folder. uSync imports from it and exports every backoffice save to it. |
 
 The host sets uSync's root folder to `<InstanceRoot>/uSync` after it has read the settings
-files, so `uSync:Settings:RootFolder` in `appsettings.json` has no effect.
+files, so `uSync:Settings:RootFolder` in `appsettings.json` has no effect. uSync reads its folders
+relative to the content root, so the host writes that path relative to the content root, for example
+`App_Data/UmbracoAppHost/uSync/` or `../uSync/`. A host that runs without a managed instance and sets
+`RootFolder` itself must also give a relative path: uSync removes the leading `/` from an absolute
+Linux path and then finds no files.
 
 The library's defaults for uSync are:
 
