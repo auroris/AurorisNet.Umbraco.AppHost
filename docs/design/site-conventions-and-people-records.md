@@ -1,29 +1,30 @@
 # Plan: site conventions and people records
 
-This plan covers the AppHost changes that let the RDAO Service Portal drop its startup and rendering code: `Program.cs` and `HostConfiguration.cs`'s schema and access registrations, `PortalPageContext`, the **Page link card** (`rdaoPageCard`), and the directory cache (`RequestPeopleSelection`, `DirectoryCache`, `UnitChoices`). The aim is a site that is uSync files, media and Office documents, with no C# of its own. AppBlocks' own part, pattern conditions and form actions, is in AppBlocks' `docs/design/condition-patterns-and-form-actions.md`.
+This plan covers the AppHost changes that let the RDAO Service Portal drop most of its startup and rendering code: `Program.cs` and `HostConfiguration.cs`'s schema and access registrations, the **Page link card** (`rdaoPageCard`), and the directory cache's writer (`RequestPeopleSelection`, `DirectoryCache.StoreAsync`, `UnitChoices`). The aim is a site that is uSync files, media and Office documents, with as little C# of its own as possible. AppBlocks' own part, the save shortcut, the return address and **Use my details**, is in AppBlocks' `docs/design/form-actions.md`.
 
-- **Site schema by convention (H1).** A `Schema/<dialect>/` folder in the site project becomes the schema of the AppBlocks database, with no code.
+- **Site schema by convention (H1).** A `Schema/<dialect>/` folder in the site project becomes the schema of the site's application database, with no code. A setting names the connection.
 - **Members-only pages (H2).** A Web Page setting that keeps backoffice editors from bypassing Public Access on a branch.
-- **Site stylesheet and script (H3).** Two pickers on the Web Site whose files are added to every page for signed-in visitors.
 - **Page link card (H4).** One card that links to a chosen page, beside the existing child-page cards.
-- **Saving chosen people (H5).** A People picker option that writes the chosen person to a table. Unit suggestions need no new code.
+- **Saving chosen people (H5).** Configuration beside the directory settings names a table; a People picker switch writes the chosen person to it. Unit suggestions need no new code.
 - **Use my details on the People picker (H6).** AppHost's half of AppBlocks' Q4.
 
-AppHost keeps no backward compatibility before 1.0.0: no migrations, shims or fallbacks for older content or code. `Migrations/1.0.0-Base` mirrors `1.0.0-Current` for every definition change, as `Migrations/README.md` requires.
+The items keep the letters they had in the first draft; H3, a site stylesheet and script, is dropped (see "Not in this plan"). AppHost keeps no backward compatibility before 1.0.0: no migrations, shims or fallbacks for older content or code. `Migrations/1.0.0-Base` mirrors `1.0.0-Current` for every definition change, as `Migrations/README.md` requires.
 
 ## Building against current AppBlocks
 
 AppHost builds AppBlocks from source at `$(AppBlocksRoot)`, which defaults to `../AurorisNet.Umbraco.AppBlocks` (`Directory.Build.props`); `Directory.Packages.props` imports that checkout's `AppBlocks.Versions.props` for the Umbraco version. Nothing machine-specific is committed. In this container:
 
 - `AppBlocksRoot` is set in the environment to a separate AppBlocks clone, which follows AppBlocks' `claude/fervent-bardeen-y7e9a2` branch, so AppHost builds do not share `bin` and `obj` with the AppBlocks checkout being edited. A symbolic link at the default path does not work: Razor's source generator then names `Html.cshtml`'s class `Html` and the build fails.
-- `UseBreakGlassSource`, `UseIdentityServerSsoSource` and `UseIdentityServerDirectorySource` are `false`, as in CI. CultureFallback and ApplicationVirtualPathFix are cloned beside AppHost, as CI clones CultureFallback; CultureFallback has no NuGet package.
-- **The build only restores with `-p:UmbracoVersion=18.3.2`.** AppBlocks main pins Umbraco 18.3.3, but `AurorisNet.Umbraco.DisableTelemetry` 18.3.2.2, the newest on NuGet, and ApplicationVirtualPathFix's `main` both cap Umbraco at 18.3.2, so restore fails with NU1107. With the override the whole solution builds with no errors or warnings. AppHost's `main` has the same problem; it needs releases of those two packages for 18.3.3, which are outside this plan.
+- `UseBreakGlassSource`, `UseIdentityServerSsoSource` and `UseIdentityServerDirectorySource` are `false`, as in CI.
+- **Restore against NuGet fails with NU1107 on Umbraco 18.3.3** until the owner re-releases ApplicationVirtualPathFix, CultureFallback and DisableTelemetry without their Umbraco caps. Here they are packed from source into a local folder feed, named by a `nuget.config` outside the repository.
 
 ## Not in this plan
 
+- **A site stylesheet and script (the first draft's H3).** Dropped. The portal uses the Web Site's existing **Code** tab: its CSS and JavaScript apply to every page under the site and travel in uSync. What remains of `portal.css` once the `rdao-*` blocks go is a few rules, and `form-ux.js` goes entirely with AppBlocks' form actions, so no site script is needed. The rules style portal blocks that anonymous visitors never see, so they need no signed-in condition.
+- **Refreshing directory contacts on a staff request, and linking old submissions to a requester's sign-in.** Dropped: there will be no requests from before the next deployment (owner, 2026-12-10). A new picker selection rewrites the person's row (H5).
 - **Records that span several tables in one save.** Deferred.
 - **InteractiveReports parameters**, and the portal's report blocks (`rdaoReportFilter`, `rdaoManagementReport`, `rdaoCsvDownload`, `reporting.js`).
-- **The Cases plugin's** server-side work: case workflow, contact refresh on staff request (`CaseWorkflow.RefreshDirectoryContactsAsync`), deletion, and linking old submissions at sign-in (`LinkDirectoryRequests`).
+- **The Cases plugin's** server-side work: case workflow and deletion.
 - The portal's other blocks (`rdaoDoaDetails`, `rdaoDeletionMode`, the DRMIS notice, the shared notice).
 - The portal's own migration to these features. Each section ends with what the portal changes, so the plan can be checked against it, but those changes belong to the portal.
 
@@ -39,11 +40,12 @@ AppHost builds AppBlocks from source at `$(AppBlocksRoot)`, which defaults to `.
   - `Schema/<dialect>/`, read with `ApplicationSchema.FromDirectory(Schema)`: the tables, as ensure scripts and run-once scripts under `migrations/`, following AppBlocks' rules for schema scripts.
   - Optionally `Schema/Views/<dialect>/`, read with `ApplicationSchema.FromDirectory(Schema/Views)`: views and triggers, as ensure scripts. `Views` is not a dialect name, so it cannot be mistaken for one.
 - **The order.** The attachment tables (`AttachmentStore.Schema`), then the tables, then the views: the registered schema is `views.DependsOn(tables).DependsOn(AttachmentStore.Schema)`, or `tables.DependsOn(AttachmentStore.Schema)` without a views folder. This is the portal's order.
-- **The connection.** `AppBlocksDb`, AppBlocks' default application connection (`ConnectionCatalog.ApplicationConnection`), registered with `AddApplicationDatabase(AppBlocksDb, schema, ConnectionCatalog.ApplicationDatabaseFile)`, so it keeps the same SQLite file and connection string rules. Data sources that name no connection already use it. Being the only application database, it also becomes the attachment store under AppHost's existing rule (`AppHostServices.SingleApplicationDatabase`).
-- **Where in the code.** `AddManagedSite<THost>` in `UmbracoAppHostExtensions.cs` registers it before it calls `THost.ConfigureConnections`, so a site that still registers `AppBlocksDb` in code replaces it. `AppHostStartup.RunAsync` and `AddUmbracoAppHost<THost>` both take this path.
-- **Without a `Schema` folder** nothing changes.
-- **Schema names.** `FromDirectory` names the schemas after their folders, `Schema` and `Views`, so their rows in `APP_SCHEMA` read `Schema/migrations/…` and `Views/…`.
+- **The connection.** `UmbracoAppHost:SchemaConnection`, a setting in the instance configuration beside the connection strings, names it. Without the setting it is `AppBlocksDb`, AppBlocks' default application connection (`ConnectionCatalog.ApplicationConnection`). AppHost registers `AddApplicationDatabase(name, schema)`; the `AppBlocks.sqlite.db` default file applies only to `AppBlocksDb`, and any other name without a connection string gets `<name>.sqlite.db`, as `AddApplicationDatabase` always does. Being the only application database, it also becomes the attachment store under AppHost's existing rule (`AppHostServices.SingleApplicationDatabase`). Data sources that name no connection use `AppBlocksDb`, so a site with another name sets the connection on its data sources, and `Cases:Connection` must name the same connection.
+- **Where in the code.** `AddManagedSite` in `UmbracoAppHostExtensions.cs` registers it before the site's own connections callback (`THost.ConfigureConnections` or the callback given to `AddUmbracoAppHost`), so a site that registers the same name in code replaces it.
+- **Without a `Schema` folder** nothing changes, and the setting is ignored.
+- **Schema names.** `FromDirectory` names the schemas after their folders, `Schema` and `Views`, so their rows in `APP_SCHEMA` read `Schema/migrations/…` and `Views/…`. Whether an existing portal database's rows match is not checked: nothing from before the next deployment is kept, so installations are created afresh.
 - **Publishing the site.** The package's `buildTransitive` gains `AurorisNet.Umbraco.AppHost.targets` with `<None Update="Schema\**\*.sql" CopyToPublishDirectory="PreserveNewest" />`, so a site that references the package publishes its scripts with nothing in its project file. A site that references AppHost's projects from source adds that line itself; the guide says so.
+- **A site still has a host class.** `AppHostStartup.RunAsync<Program>` needs a `Program : IUmbracoAppHost`, so a site with no registrations of its own keeps an empty one. The portal also keeps its `ConfigureEndpoints` redirect and its `AllowInBlockGrid` calls for its remaining blocks.
 
 ### What publishing refuses
 
@@ -51,18 +53,18 @@ Nothing new. A failed or changed script stops the first open of the connection, 
 
 ### What the portal changes
 
-Moves its tables to `Schema/sqlite/migrations/` and `Schema/sqlserver/migrations/`, its report views and trigger to `Schema/Views/<dialect>/`, sets `ConnectionStrings:AppBlocksDb` in each installation in place of `WComptDoADb`, clears the connection name on its data sources, and deletes `ConfigureConnections` and `DatabaseSchema()`.
+Moves its tables to `Schema/sqlite/migrations/` and `Schema/sqlserver/migrations/`, its report views and trigger to `Schema/Views/<dialect>/`, sets `UmbracoAppHost:SchemaConnection` to `WComptDoADb` in each installation, and deletes its `AddApplicationDatabase` call and `DatabaseSchema()`. Its connection string and its data sources' connection names stay as they are.
 
 ### Files
 
 | File | Change |
 |---|---|
-| `src/UmbracoAppHost/UmbracoAppHostExtensions.cs` | The registration in `AddManagedSite<THost>`. |
-| `src/UmbracoAppHost/AppHostProject.cs` | `SiteSchema(string projectRoot)`, which builds the schema or returns null. |
+| `src/UmbracoAppHost/UmbracoAppHostExtensions.cs` | The registration in `AddManagedSite`. |
+| `src/UmbracoAppHost/AppHostProject.cs` | `SchemaConnectionSetting` and `SiteSchema(string projectRoot)`, which builds the schema or returns null. |
 | `src/UmbracoAppHost/buildTransitive/AurorisNet.Umbraco.AppHost.targets` (new), `UmbracoAppHost.csproj` | The publish rule, packed beside the props. |
-| `docs/databases.md` | **A database of your own** opens with the convention: the folders, the order, the connection, and the publish line for source references. The code route stays for a second database. |
+| `docs/databases.md` | **A database of your own** opens with the convention: the folders, the order, the connection and its setting, and the publish line for source references. The code route stays for a second database. |
 | `src/UmbracoAppHost.Web` | Nothing: the reference site keeps its sample database in code. |
-| Tests | `tests/UmbracoAppHost.Tests`: a site whose `UmbracoAppHost:ProjectRoot` holds `Schema/sqlite/migrations/0001-a.sql` and `Schema/Views/sqlite/010-v.sql` creates the table and a view that joins an attachment table on first open, records `Schema/migrations/0001-a.sql`, and uses `AppBlocksDb` for attachments; a site without the folder registers no schema. SQLite only; LocalDB is not available here, and SQL Server is reasoned about from the SQLite case. |
+| Tests | `tests/UmbracoAppHost.Tests`: a site whose `UmbracoAppHost:ProjectRoot` holds `Schema/sqlite/migrations/0001-a.sql` and `Schema/Views/sqlite/010-v.sql` creates the table and a view that joins an attachment table on first open, records `Schema/migrations/0001-a.sql`, and keeps its attachments in the same database; once under `AppBlocksDb` and once under a named connection set by the setting. A site without the folder registers no schema. SQLite only; LocalDB is not available here, and SQL Server is reasoned about from the SQLite case. |
 
 ## H2. Members-only pages
 
@@ -76,10 +78,11 @@ Moves its tables to `Schema/sqlite/migrations/` and `Schema/sqlserver/migrations
 - **What it does.** `EditorPageAdmission.IsMemberOnly` answers true when the page or any published ancestor has **Members only** on, read from the published content cache along the page's path. It still answers true for a page whose Public Access admits any signed-in member, as now.
 - **Removed.** `RequireMemberOnlyAccess`, `ProtectedPageAdmissionOptions.MemberOnlyPageKeys` and the key walk in `IsMemberOnly`.
 - **Only Web Pages carry it**, so a branch is marked at a Web Page. A Paper report can sit under a Web Page (Reports allows it), so it is covered by its parent's setting.
+- **The trust change.** Today the member-only list is in code. As a page property, any editor with Update and Publish permission on the branch can turn **Members only** off, publish, and then reach the branch as an editor: the bypass the setting exists to stop. The guide says so and names the mitigations: Umbraco's property permissions, which can hide or lock the property for a user group, or no Publish permission on the branch for editors who are not trusted with it. The owner accepted this on 2026-12-10.
 
 ### What the portal changes
 
-Turns on **Members only** on **Staff** and **Delete submissions**, moves the **DoA assignment record** paper report from the root to under **Staff**, and deletes the `RequireMemberOnlyAccess` call.
+Turns on **Members only** on **Staff**, which covers **Delete submissions** beneath it, moves the **DoA assignment record** paper report from the root to under **Staff** (it has its own Public Access entry with the same groups), and deletes the `RequireMemberOnlyAccess` call.
 
 ### Files
 
@@ -87,42 +90,9 @@ Turns on **Members only** on **Staff** and **Delete submissions**, moves the **D
 |---|---|
 | `Migrations/1.0.0-Current/Pages/uSync/ContentTypes/webpage.config`, and Base | The property and the tab. |
 | `plugins/Authentication/src/EditorPageAdmission.cs`, `SignedInMemberAccess.cs` | Read the property; remove the key list and its extension method. |
-| `docs/sign-in-and-accounts.md` | A section **Who a protected page admits**, which `application-blocks.md` already links to and which does not exist: members in the page's groups; backoffice editors with Update permission; not those editors on a members-only branch; the signed-in-member rule type. |
+| `docs/sign-in-and-accounts.md` | A section **Who a protected page admits**, which `application-blocks.md` already links to and which does not exist: members in the page's groups; backoffice editors with Update permission; not those editors on a members-only branch, and who can turn that off; the signed-in-member rule type. |
 | `docs/application-blocks.md` | One sentence in **Protect a branch** pointing at **Members only**. |
 | Tests | `plugins/Authentication/tests`: an editor with Update permission is admitted to a protected page, refused on a page whose parent has **Members only**, and a member in the group is admitted to both. `FoundationFingerprintTests` values change with the definition. |
-
-## H3. Site stylesheet and script
-
-### What the portal does today
-
-`PortalPageContext`, a tag helper component ordered after AppBlocks' page assets, adds `portal.css` at the end of the head and `form-ux.js` (deferred) at the end of the body, both with the request's CSP nonce. It does so only on a published page Umbraco routed, rendered for a signed-in visitor; the backoffice, paper reports and anonymous visitors get neither. AppBlocks' form actions replace `form-ux.js` and its hidden context element; the stylesheet remains, and a site may still want one script.
-
-### Behaviour
-
-- **The settings.** The **Site Presentation** composition (`sitePresentation`, Appearance tab), which only the Web Site uses, gains:
-  - **Site stylesheet** (`siteStylesheet`) and **Site script** (`siteScript`), each a single media item of the **File** media type, through a new data type **Pages: Site file** (`Umbraco.MediaPicker3`, single, File only).
-- **When they are added.** On a page whose nearest Web Site sets them, rendered as a published page Umbraco routed (the view's model is `IPublishedContent` and the request has `UmbracoRouteValues`), for a signed-in visitor (`User.Identity.IsAuthenticated`). These are `PortalPageContext`'s conditions.
-- **How.** A tag helper component in Pages, `SiteFiles`, with `Order` 1 so it follows AppBlocks' component (order 0):
-  - in the head: `<link rel="stylesheet" href="{media url}" nonce="…">`;
-  - at the end of the body: `<script src="{media url}" defer nonce="…"></script>`;
-  - each once per request. The nonce is `AppPageAssets.Nonce`. Media URLs change with each upload, so no version query is added.
-- **File types.** The stylesheet is added only when the file ends in `.css`, the script only when it ends in `.js`; otherwise nothing is added. A media picker cannot be limited by extension, so the guide says this.
-- **Deployment.** The files are media, so they travel with the site's media folder, as the office's Office documents do; uSync carries the media records.
-- **Trust.** Whoever can edit the Web Site can run script for every signed-in visitor, which is already true of its Code tab. The guide says so beside the existing note on page code.
-
-### What the portal changes
-
-Uploads `portal.css` as a File and picks it; deletes `PortalPageContext`, its registration and `form-ux.js` once AppBlocks' form actions are in.
-
-### Files
-
-| File | Change |
-|---|---|
-| `Migrations/1.0.0-Current/Pages/uSync/ContentTypes/sitepresentation.config`, and Base | The two properties. |
-| `Migrations/1.0.0-Current/Pages/uSync/DataTypes/PagesSiteFile.config` (new), and Base; `plugins/Pages/src/usync-ledger.jsonl` | The data type and its ledger entry. |
-| `plugins/Pages/src/SiteFiles.cs` (new), `PagesPlugin.cs` | The component and its transient registration, as AppBlocks registers its own. |
-| `docs/application-blocks.md` | A short section **Site stylesheet and script** after **Page CSS and JavaScript**: what they are for, signed-in visitors only, the extensions, and how they differ from the Code tab (a cached file; signed-in only). |
-| Tests | `plugins/Pages/tests/WebPagesHttpTests`: a signed-in visitor gets both tags with the nonce, after AppBlocks' stylesheet links; an anonymous visitor gets neither; a `.txt` file adds nothing; a page under a site without the settings adds nothing. `FoundationFingerprintTests` values change. |
 
 ## H4. Page link card
 
@@ -137,10 +107,11 @@ Uploads `portal.css` as a File and picks it; deletes `PortalPageContext`, its re
   - **Label** (`label`, optional): replaces the page's navigation title;
   - **Description** (`description`, optional);
   - **Query string** (`query`, optional): name and value pairs such as `action=transfer`, added to the link.
+- **Column spans.** In the twelve-column page grids it takes 4 columns by default, so three cards fit a row as the portal's do, and an editor can choose 4, 6 or 12. `PageGridBlock` gains the column span and its options, which Pages passes to both grids' allowances.
 - **What it renders.** One card in the child-page cards' markup and stylesheet (`page-cards.css`): `<div class="app-cards app-cards--single"><div class="app-card"><a href="…"><span class="app-card-title">…</span><span class="app-card-description">…</span></a></div></div>`. The stylesheet gains `.app-cards--single` (no grid, no bottom margin) and `.app-card-description`. No kind label: the card names its destination.
 - **The link.** `ISiteNavigation.Url(page)` plus each pair of the query string, added with `QueryHelpers.AddQueryString`.
 - **When it renders nothing.** When the page is not published, or the visitor cannot open it, decided as the child-page cards decide (`AppPageAccess.NavigationPagesAsync`). Like them it varies by visitor.
-- **Both grids.** An AppBlocks block (`IAppBlockPlugin`, view `Views/Partials/ApplicationBlocks/PageLinkCard.cshtml`) and a native grid view (`Views/Partials/blockgrid/Components/appPageLinkCard.cshtml`), both rendering one shared partial `Views/Partials/Pages/Card.cshtml`, as Child page links does with `Pages/Cards`.
+- **Both grids.** An AppBlocks block (`IAppBlockPlugin`, view `Views/Partials/ApplicationBlocks/PageLinkCard.cshtml`) for the Application grid, and a native grid view (`Views/Partials/blockgrid/Components/appPageLinkCard.cshtml`) for the Website grid, which renders natively. Both render one shared partial `Views/Partials/Pages/Card.cshtml`, as Child page links does with `Pages/Cards`.
 
 ### What publishing refuses
 
@@ -151,20 +122,19 @@ Through the block's `Validate`: a **Query string** that starts with `?`, contain
 | File | Change |
 |---|---|
 | `Migrations/1.0.0-Current/Pages/Schema/ContentTypes/appPageLinkCard.config` (new), and Base | The element type, beside `appChildPageLinks.config`. |
-| `plugins/Pages/src/Application/PageLinkCardBlock.cs` (new), `PagesPlugin.cs` | The block and its registrations. |
+| `plugins/Pages/src/Application/PageLinkCardBlock.cs` (new), `PagesPlugin.cs`, `src/UmbracoAppHost/PageGridBlock.cs` | The block, its registrations and its column spans. |
 | The three views above (new) | Rendering. |
 | `plugins/Pages/src/wwwroot/App_Plugins/Pages/page-cards.css` | The two rules. |
 | `plugins/Pages/src/wwwroot/App_Plugins/Pages/page-link-card.js` (new), `umbraco-package.json` | The backoffice preview, built like `child-page-links.js`: the label, or "Page link card", the description and the query string. It must match the Razor card. |
 | `docs/application-blocks.md` | A row in the content blocks table. |
-| Tests | `plugins/Pages/tests`: the card renders with the page title, with a label, with a description, with a query string (`?action=transfer`, and two pairs), and nothing for a page the visitor cannot open; the refusal. `DefinitionOwnershipTests` lists the new block with Child page links. |
+| Tests | `plugins/Pages/tests`: the card renders with the page title, with a label, with a description, with a query string (`?action=transfer`, and two pairs), and nothing for a page the visitor cannot open; the refusal; the allowance's column span. `DefinitionOwnershipTests` lists the new block with Child page links. |
 
 ## H5. Saving chosen people
 
 ### What the portal does today
 
-- `RequestPeopleSelection`, an `IPeoplePickerSelectionObserver`, runs when a People picker's new selection passes save-time validation. For the picker whose identity field is `incumbentSid` it calls `DirectoryCache.StoreAsync`.
+- `RequestPeopleSelection`, an `IPeoplePickerSelectionObserver`, runs when a People picker's new selection passes save-time validation. For the picker whose identity field is `incumbentSid` it calls `DirectoryCache.StoreAsync`. The manager and previous-member pickers save nothing.
 - `DirectoryCache.StoreAsync` writes the person to `ACTIVE_DIRECTORY` (`SID`, `DISPLAY_NAME`, `EMAIL`, `SN_PRI`, `TELEPHONE`, `CACHED_AT`): an `UPDATE` by SID, then an `INSERT` when no row changed, and the `UPDATE` again if the insert loses a race on the key. The service number is cleaned: spaces removed, upper-cased. The portal's forms and reports join this table for current names and numbers.
-- `DirectoryCache` also reads the signed-in person for **Use my details** and refreshes contacts for staff (the Cases plugin's part).
 - `UnitChoices` serves the `requests.units` list: units parsed from the table's display names (`name@unit@service`), units filed on live cases, and an editor-maintained list in a data type, cached for a minute.
 
 ### Where it belongs
@@ -173,29 +143,35 @@ In AppHost's PeoplePicker plugin. The selection is a directory person with direc
 
 ### Behaviour
 
-- **The settings.** The **People picker** block (`appPeoplePicker`) gains a **Saved people** group:
-  - **Connection** (`contactConnection`): the connection name, such as `AppBlocksDb`;
-  - **Table** (`contactTable`): such as `ACTIVE_DIRECTORY`, or `dbo.ACTIVE_DIRECTORY`;
-  - **Columns** (`contactColumns`): one `attribute=COLUMN` pair per line, such as `objectSid=SID`, `displayName=DISPLAY_NAME`, `mail=EMAIL`, `extensionAttribute10=SN_PRI` and `telephoneNumber=TELEPHONE`.
-  
-  All three empty turns saving off. It is per picker, as the portal saves only the incumbent.
+- **The settings.** In configuration, beside the other directory settings:
+  - `Directory:SavedPeople:Connection`: the connection name, such as `WComptDoADb`;
+  - `Directory:SavedPeople:Table`: such as `ACTIVE_DIRECTORY`, or `dbo.ACTIVE_DIRECTORY`;
+  - `Directory:SavedPeople:Columns`: attribute to column, such as `"objectSid": "SID"`, `"displayName": "DISPLAY_NAME"`, `"mail": "EMAIL"`, `"extensionAttribute10": "SN_PRI"` and `"telephoneNumber": "TELEPHONE"`.
+
+  All absent turns saving off for the site.
+- **Checked at startup.** An AppHost startup check stops the site, with a message that names the setting, when:
+  - some of the three are set and not all;
+  - the table or a column is not a plain name (`[A-Za-z_][A-Za-z0-9_]{0,127}`, and for the table at most one schema prefix);
+  - the columns do not map `objectSid` exactly once, or name a column twice;
+  - the connection is not an application database (`ConnectionCatalog.IsApplicationDatabase`: registered with a schema, as H1 registers the site's connection), such as the Umbraco or attachments connection.
+
+  The table and its columns are not checked against the database; a missing one fails the first write, below.
+- **Which pickers save.** The **People picker** block (`appPeoplePicker`) gains **Save the chosen person** (`savePerson`, true/false), off by default. Only pickers with it on save, so the portal turns it on for the incumbent and leaves its manager and previous-member pickers off. Publishing refuses it on a site without the settings: "Saving chosen people is not set up on this site. Ask an administrator to set Directory:SavedPeople."
 - **When it writes.** When a new or changed selection passes save-time validation, at the moment `IPeoplePickerSelectionObserver`s run, which is before the form's own save. A built-in observer, `PeoplePickerContactTable`, does it. A form save that then fails leaves the row written, as the portal's did; the row describes a real directory person either way.
-- **What it writes.** The person's attribute values, trimmed, with an empty value written as NULL. The `objectSid` column is the key. A column whose attribute is also mapped to a form field listed under **Normalize fields** gets the same spaces-removed, upper-cased value, so the portal's service number stays clean without another setting.
+- **What it writes.** The key column gets the person's SID. Each other column whose attribute is among the picker's **Returned attributes** gets the person's value for it, trimmed, with an empty value written as NULL. A column whose attribute the picker did not return is left unchanged on update and omitted on insert, so a picker that returns fewer attributes never blanks what another wrote.
+- **Service numbers** are written as the directory gives them, trimmed. The portal's views compact them where they compare or show them (`REPLACE(UPPER(SN_PRI), ' ', '')`). The picker's **Normalize fields** still applies to the form's own fields and plays no part here.
 - **How.** On the connection, as one statement each, with every value a parameter and every name quoted by the connection's dialect (`SqlDialect.Quote`): `UPDATE` by key; when it changes no row, `INSERT`; when the insert fails on a duplicate key, the `UPDATE` once more. This is `DirectoryCache.StoreAsync`.
 - **When the write fails,** the save is refused with "The chosen person could not be recorded. Try again in a moment." on the picker's identity field (an unavailable `AccountPickerException`), and the cause is logged.
 - **No timestamp column.** `CACHED_AT` has no reader in the portal; the portal drops it or gives it a default.
-- **Trust.** Whoever can edit the page chooses the table. That is the same trust boundary as the page's HTML and script, which the guide already states; the values written are always the directory's values for the chosen person, keyed by their SID.
 
-### What publishing refuses
+### What remains of the portal's directory cache
 
-Through `PeoplePickerSettings.Validate` and the block's `ReadSettings`, with the picker's existing message style:
+`DirectoryCache` cannot be deleted entirely. After this plan and H6 the portal still has, with no planned replacement:
 
-- one or two of the three settings set without the others: "Enter a connection, a table and columns to save chosen people, or leave all three empty.";
-- a table or column that is not a plain name (`[A-Za-z_][A-Za-z0-9_]{0,127}`, and for the table at most one schema prefix): "Use plain table and column names.";
-- columns without exactly one `objectSid=` line, a column named twice, or an attribute other than `objectSid` that is not among **Returned attributes**: "Map objectSid to the key column once, and map only returned attributes.";
-- a connection that is not an application database (`ConnectionCatalog.IsApplicationDatabase`: registered with a schema, as H1 registers `AppBlocksDb` when the site has a `Schema` folder), such as the Umbraco or attachments connection: "Save chosen people to an application database." `PeoplePickerBlock` receives the connection catalog through its registration for this check.
+- `ReadBySidAsync`, with which its form classes read the saved incumbent's name, service number and unit at save;
+- `GetAsync`, with which its intake reads the signed-in requester by SID for the default unit and the case's requester contact, storing the requester's row when it is missing.
 
-The table and its columns are not checked at publish; a missing one fails the first write, as above.
+`StoreAsync` shrinks to that one caller. `RequestPeopleSelection`, `UnitChoices` and `RecordedUnits` go, and so does `CaseWorkflow.RefreshDirectoryContactsAsync`, with the staff action that calls it.
 
 ### Unit suggestions
 
@@ -207,51 +183,60 @@ They need no AppHost or AppBlocks code. A **List of values** with a SQL query on
 - the units filed on live cases, as `UnitChoices.ReadRecordedAsync` selects them;
 - the editor-maintained units, which move from the **RDAO: Additional units** data type to a table of the portal's.
 
-`SELECT DISTINCT` and the list's row limit replace the in-memory set and its one-minute cache. These queries belong to the portal's content; the plan names them only to show that nothing more is needed. The tests below check the two expressions against the portal's sample names.
+`SELECT DISTINCT` and the list's row limit replace the in-memory set and its one-minute cache. `DISTINCT` is case-sensitive on SQLite, where `UnitChoices` merged spellings case-insensitively, so the SQLite query adds `COLLATE NOCASE` and an `ORDER BY`. These queries belong to the portal's content; the plan names them only to show that nothing more is needed. The tests below check the two expressions against the portal's sample names.
 
 ### What the portal changes
 
-Sets the three settings on the incumbent picker, replaces the `requests.units` handler with a List of values, and deletes `RequestPeopleSelection`, `UnitChoices`, `RecordedUnits` and the parts of `DirectoryCache` that only they and `PortalPageContext` use. What the Cases plugin takes over is its own concern.
+Sets `Directory:SavedPeople` in each installation, turns on **Save the chosen person** on the incumbent picker, compacts service numbers in its views, replaces the `requests.units` handler with a List of values, and deletes `RequestPeopleSelection`, `UnitChoices`, `RecordedUnits`, the contact refresh and `LinkDirectoryRequests`.
 
 ### Files
 
 | File | Change |
 |---|---|
-| `Migrations/1.0.0-Current/PeoplePicker/Schema/ContentTypes/appPeoplePicker.config`, and Base | The group and its three properties. |
-| `plugins/PeoplePicker/src/PeoplePickerSettings.cs` | The settings, their parsing and the refusals. |
-| `plugins/PeoplePicker/src/PeoplePickerBlock.cs`, `PeoplePickerPlugin.cs` | The catalog check; register `PeoplePickerContactTable`. |
+| `Migrations/1.0.0-Current/PeoplePicker/Schema/ContentTypes/appPeoplePicker.config`, and Base | **Save the chosen person**. |
+| `plugins/PeoplePicker/src/PeoplePickerSavedPeople.cs` (new) | The settings, their reading and the startup check. |
+| `plugins/PeoplePicker/src/PeoplePickerSettings.cs`, `PeoplePickerBlock.cs`, `PeoplePickerPlugin.cs` | The switch and its refusal; register the check and `PeoplePickerContactTable`. |
 | `plugins/PeoplePicker/src/PeoplePickerContactTable.cs` (new) | The observer and its statements. |
+| `plugins/PeoplePicker/src/defaults.json` | Nothing: the settings have no defaults. |
 | `docs/people-picker.md` | A section **Saving chosen people**, and the unit-suggestions note. |
-| Tests | `plugins/PeoplePicker/tests` with the fake directory and a SQLite application database: a first save inserts, a second with changed attributes updates, a normalized attribute is compacted, an empty attribute writes NULL, a write to a missing table refuses the save with the message, an unchanged selection writes nothing, and each refusal. The two unit expressions against `Example J@4 WING HQ@CAF` and a name with no unit, on SQLite. |
+| Tests | `plugins/PeoplePicker/tests` with the fake directory and a SQLite application database: a first save inserts, a second with changed attributes updates, an attribute the picker does not return leaves its column alone, an empty attribute writes NULL, a write to a missing table refuses the save with the message, an unchanged selection writes nothing, a picker with the switch off writes nothing; each startup refusal and the publishing refusal. The two unit expressions against `Example J@4 WING HQ@CAF` and a name with no unit, on SQLite. |
 
 ## H6. Use my details on the People picker
 
-AppBlocks' Q4 adds **Show a Use my details button** to account pickers and a virtual `AccountPickerBlock.OwnKey`. AppHost's People picker:
+AppBlocks' Q4 adds **Show a Use my details button** to account pickers, `AccountPickerSettings.UseMyDetails` and a virtual `AccountPickerSettings.OwnKey`. AppHost's People picker renders its own view, `Views/Partials/PeoplePicker.cshtml`, not AppBlocks' `AccountPickerBody.cshtml`, so it draws the button itself:
 
-- gains the property `useMyDetails` (true/false) in its **Button and form fields** group;
-- overrides `OwnKey` to return `user.Sid`, the key its selections use.
+- the property `useMyDetails` (true/false) in its **Button and form fields** group, read by `PeoplePickerSettings.Read`;
+- `PeoplePickerSettings` overrides `OwnKey` to return `user.Sid`, the key its selections use;
+- `PeoplePicker.cshtml` draws `<button type="button" data-use-my-details>` after **Find** for a signed-in visitor when the property is on, in the picker's row and style. AppBlocks' `account-picker.js` handles it and hides it while the picker is not editable;
+- the backoffice preview (`people-preview.js`) shows the button when the property is on, as the page does.
 
-The rest, the button, the endpoint and the checks, is AppBlocks'. The portal turns it on for the incumbent picker on its intake forms.
+The endpoint and its checks are AppBlocks'. The portal turns it on for the incumbent picker on its intake forms.
 
 | File | Change |
 |---|---|
 | `appPeoplePicker.config`, and Base | The property. |
-| `plugins/PeoplePicker/src/PeoplePickerBlock.cs` | `OwnKey`. |
+| `plugins/PeoplePicker/src/PeoplePickerSettings.cs` | `UseMyDetails` and `OwnKey`. |
+| `plugins/PeoplePicker/src/Views/Partials/PeoplePicker.cshtml` | The button. |
+| `plugins/PeoplePicker/src/wwwroot/App_Plugins/PeoplePicker/people-preview.js` | The preview. |
 | `docs/people-picker.md` | One sentence. |
-| Tests | `plugins/PeoplePicker/tests`: `own=1` selects the signed-in member's directory entry; a member with no SID gets 422. `tests/ui/people-picker.browser.test.mjs`: the button fills the fields. |
+| Tests | `plugins/PeoplePicker/tests`: the button is drawn only with the property on; `own=1` selects the signed-in member's directory entry; a member with no SID gets 422. `tests/ui/people-picker.browser.test.mjs`: the button fills the fields. |
 
 ## Order and checks
 
-1. H1, H2, H3, H4, H5, H6. Each is one commit on `claude/fervent-bardeen-y7e9a2`, created from `origin/main`.
+1. H1, H2, H4, H5, H6. Each is one commit on `claude/fervent-bardeen-y7e9a2`.
 2. H6 needs AppBlocks' Q4. The AppBlocks clone that `AppBlocksRoot` names is moved to AppBlocks' branch before H6 is built.
-3. Before each commit, with the environment above:
-   - `dotnet build UmbracoAppHost.slnx -p:UmbracoVersion=18.3.2`;
+3. Before each commit:
+   - `dotnet build UmbracoAppHost.slnx` with the environment above;
    - the changed plugin's test project and `tests/UmbracoAppHost.Tests` with the filters `docs/developing.md` describes, and `tests/UmbracoAppHost.Reinstall.Tests` for fingerprint changes;
    - `tests/ui/people-picker.browser.test.mjs` for H6.
 4. This container has no PowerShell, so `tests/test-changed.ps1`, `test-parallel.ps1` and `Update-USyncLedger.ps1` are replaced by the named projects and a hand-written ledger line. LocalDB is not available, so SQL Server suites are not run; both dialects' SQL is kept in step by reading.
 
-## Decisions for the owner
+## Decisions
 
-1. **The site database is `AppBlocksDb`.** Recommended: data sources that name no connection already use it, and AppHost already makes the only application database the attachment store. The portal then renames its connection string from `WComptDoADb` in each installation. The alternative is a setting that names the connection, which the portal would set to `WComptDoADb`.
-2. **Saving chosen people is set on the picker block**, so page editors choose the table, limited to application databases. Recommended, as it is consistent with AppHost's stated trust boundary for page code. The alternative is a site setting in `appsettings.json` naming the connection, table and columns, with only an on/off switch on the block.
-3. **The site stylesheet and script are media files**, deployed with the media folder. Recommended, as the brief asks for pickers. The alternative, which needs no change, is the Web Site's existing Code tab, whose CSS and JavaScript are carried by uSync but are added inline for every visitor, signed in or not.
+The owner decided on 2026-12-10, adopting the review's recommendations:
+
+1. **The site database is named by a setting** beside the connection strings, `UmbracoAppHost:SchemaConnection`, defaulting to `AppBlocksDb`.
+2. **Members only is an editor-settable Web Page property**, with the trust change documented.
+3. **No site stylesheet or script feature.** The portal uses the Web Site's Code tab.
+4. **Saved people are configured beside the directory settings** and validated at startup, with a per-picker switch.
+5. **Directory contact refresh and linking old submissions at sign-in are dropped.**
