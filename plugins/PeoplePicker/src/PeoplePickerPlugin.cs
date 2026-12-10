@@ -14,7 +14,10 @@ public sealed class PeoplePickerPlugin : IComposer, IAppHostPlugin
     {
         builder.AddAppHostPlugin(this);
         builder.Services.AddSingleton<IAppBlockPlugin>(services =>
-            new PeoplePickerBlock(services.GetRequiredService<IConfiguration>()["Directory:UserRoot"] ?? ""));
+        {
+            var configuration = services.GetRequiredService<IConfiguration>();
+            return new PeoplePickerBlock(configuration["Directory:UserRoot"] ?? "", PeoplePickerSavedPeople.Read(configuration).IsSet);
+        });
         // A host may replace AppBlocks' default grid with its own selection of form fields.
         builder.Services.AddSingleton(new BlockGridAllowance("AppBlocks: Forms container", PeoplePickerBlock.AliasName,
             Group: "Form fields", RestrictToGroupAreas: true));
@@ -30,5 +33,8 @@ public sealed class PeoplePickerPlugin : IComposer, IAppHostPlugin
         builder.Services.AddScoped<PeoplePickerService>();
         builder.Services.AddKeyedScoped<IAccountPickerProvider>(PeoplePickerBlock.AliasName,
             (services, _) => services.GetRequiredService<PeoplePickerService>());
+        // Pickers with Save the chosen person on write to the table Directory:SavedPeople names, which startup checks.
+        builder.Services.AddScoped<IPeoplePickerSelectionObserver, PeoplePickerContactTable>();
+        builder.Services.AddAppHostStartupCheck<PeoplePickerSavedPeopleCheck>();
     }
 }

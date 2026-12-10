@@ -41,6 +41,8 @@ public sealed record PeoplePickerSettings : AccountPickerSettings
     public int TimeoutSeconds { get; init; } = 5;
     public bool AllowCachedSelection { get; init; }
     public int CacheMinutes { get; init; } = 15;
+    /// <summary>Whether a new selection is written to the table <c>Directory:SavedPeople</c> names (<see cref="PeoplePickerContactTable"/>).</summary>
+    public bool SavePerson { get; init; }
 
     private static readonly Regex AttributeName = new("^[A-Za-z][A-Za-z0-9-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex FieldName = new("^[A-Za-z][A-Za-z0-9_]{0,99}$", RegexOptions.CultureInvariant);
@@ -72,6 +74,7 @@ public sealed record PeoplePickerSettings : AccountPickerSettings
             EnabledOnly = Flag("enabledOnly", true), AdditionalFilter = Text("additionalFilter"), ExcludedAccountPattern = Text("excludedAccountPattern"),
             MinTermLength = Number("minTermLength", 2), MaxResults = Number("maxResults", 20), TimeoutSeconds = Number("timeoutSeconds", 5),
             AllowManualEntry = Flag("allowManualEntry", true), AllowAnonymous = Flag("allowAnonymous"), AllowCachedSelection = Flag("allowCachedSelection"), CacheMinutes = Number("cacheMinutes", 15),
+            SavePerson = Flag("savePerson"),
             IdentityField = Text("identityField"), NameField = Text("nameField"), FieldMappings = Pairs(Text("fieldMappings")),
             PrefillMappings = Pairs(Text("prefillMappings")),
             FallbackFields = Pairs(Text("fallbackFields")), CompactUpperFields = List("compactUpperFields"),

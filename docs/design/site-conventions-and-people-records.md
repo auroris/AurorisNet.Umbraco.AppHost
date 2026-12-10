@@ -199,7 +199,7 @@ Sets `Directory:SavedPeople` in each installation, turns on **Save the chosen pe
 | `plugins/PeoplePicker/src/PeoplePickerContactTable.cs` (new) | The observer and its statements. |
 | `plugins/PeoplePicker/src/defaults.json` | Nothing: the settings have no defaults. |
 | `docs/people-picker.md` | A section **Saving chosen people**, and the unit-suggestions note. |
-| Tests | `plugins/PeoplePicker/tests` with the fake directory and a SQLite application database: a first save inserts, a second with changed attributes updates, an attribute the picker does not return leaves its column alone, an empty attribute writes NULL, a write to a missing table refuses the save with the message, an unchanged selection writes nothing, a picker with the switch off writes nothing; each startup refusal and the publishing refusal. The two unit expressions against `Example J@4 WING HQ@CAF` and a name with no unit, on SQLite. |
+| Tests | `plugins/PeoplePicker/tests/PeoplePickerContactTableTests`, on a SQLite file behind an application connection factory: a first selection inserts, a second updates, a column whose attribute the picker does not return keeps its value, an empty attribute writes NULL, a picker with the switch off writes nothing, and a write to a missing table refuses the selection with the message; each startup refusal and the publishing refusal; the SQLite unit expression against `Example J@4 WING HQ@CAF`, another unit and a name with no unit. |
 
 ## H6. Use my details on the People picker
 
