@@ -29,10 +29,11 @@ public sealed class MembersOnlyPageTests
         var notes = Publish("Notes", ApplicationStarter.BlockPageAlias, staff.Id, "notes-marker");
         var desk = Publish("Desk", ApplicationStarter.BlockPageAlias, home.Id, "desk-marker");
         var reader = site.CreateMember("staff-reader", "staff-reader@example.invalid", "Staff reader", "Staff");
-        var role = new PublicAccessRule { RuleType = Constants.Conventions.PublicAccess.MemberRoleRuleType, RuleValue = "Staff" };
+        // Each entry needs its own rule: a saved rule keeps its key, and a second entry would store it again.
+        PublicAccessRule Role() => new() { RuleType = Constants.Conventions.PublicAccess.MemberRoleRuleType, RuleValue = "Staff" };
         var access = services.GetRequiredService<IPublicAccessService>();
-        Assert.True(access.Save(new PublicAccessEntry(staff, home, home, [role])).Success);
-        Assert.True(access.Save(new PublicAccessEntry(desk, home, home, [role])).Success);
+        Assert.True(access.Save(new PublicAccessEntry(staff, home, home, [Role()])).Success);
+        Assert.True(access.Save(new PublicAccessEntry(desk, home, home, [Role()])).Success);
         await site.WaitForPublishedAsync(notes.Key);
         await site.WaitForPublishedAsync(desk.Key);
 
