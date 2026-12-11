@@ -201,6 +201,11 @@ try {
         }
     }
 
+    $appLocation = $IisSite + $normalizedAppPath.TrimEnd('/')
+    if ($PSCmdlet.ShouldProcess($appLocation, 'Pass application error responses through IIS')) {
+        $config = $manager.GetApplicationHostConfiguration()
+        $config.GetSection('system.webServer/httpErrors', $appLocation)['existingResponse'] = 'PassThrough'
+    }
     if ($PSCmdlet.ShouldProcess('IIS configuration', 'Commit app pool and application changes')) {
         $manager.CommitChanges()
     }

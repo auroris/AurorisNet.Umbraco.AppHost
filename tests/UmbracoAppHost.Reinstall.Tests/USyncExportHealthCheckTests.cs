@@ -75,7 +75,7 @@ public sealed class USyncExportHealthCheckTests
         originalMedia.Save(mediaFile);
         Assert.All(await check.GetStatusAsync(), status => Assert.True(status.ResultType == StatusResultType.Success, status.Message));
 
-        var shipped = USyncExportLedger.Read(typeof(UmbracoAppHost.Reports.ReportAccessPolicy).Assembly).Single(entry => entry.Kind == "Content" && entry.Alias == "Recently changed pages report");
+        var shipped = USyncExportLedger.Read(typeof(UmbracoAppHost.Reports.ReportAccessPolicy).Assembly).Single(entry => entry.Kind == "Content" && entry.Alias == "Data sources");
         foreach (var file in ExportFiles("Content", shipped.Key)) System.IO.File.Delete(file);
         var missingShipped = Assert.Single(await check.GetStatusAsync(), s => s.Message?.StartsWith("Pages") == true);
         Assert.Equal(StatusResultType.Success, missingShipped.ResultType);

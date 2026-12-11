@@ -53,7 +53,7 @@ needs no editing.
 - **Languages.** English (`en`, the default) and French (`fr`, falling back to English).
 - **Dictionary.** The 15 keys the templates use, each with an English and a French value.
   `Search URI` is `#` in both languages until a site supplies its search address.
-- **Content.** The Data sources root with the **Recently changed pages report** definition. The
+- **Content.** The Data sources root. The Reports plugin supplies **Recently changed pages** through its built-in report configuration. The
   samples (the Sample Application, the Website theme demo, and the Orders data sources, report
   definitions and lists) are in the reference launcher's own export,
   `src/UmbracoAppHost.Web/uSync/`. [Websites, pages and blocks](application-blocks.md#sample-pages)

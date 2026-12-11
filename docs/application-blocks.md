@@ -329,5 +329,4 @@ them use the sample orders database, which its `Program.cs` registers.
 | Website authoring | A public page with inherited navigation, two-column content, and page CSS and JavaScript. |
 | **Data sources** | `orders`, `orders.lines`, `paper.orders`, `orders.schedule-rows` and `orders.schedule-bars`, all on `ReportsSampleDb` with **Not public** access; the report definitions `orders` and `orders-schedule`; and the lists `order-region` and `order-status`. `orders` and `orders.lines` use **Checksum** concurrency, so a save of a row that changed since it was loaded is refused. |
 
-The Data sources root also holds the report definition `umbraco-recent-pages`, which every site
-gets.
+The Reports plugin supplies `umbraco-recent-pages` through its built-in report configuration.

@@ -138,7 +138,7 @@ sign-in alone.
 
 | `EmbeddedIdentityServer` setting | This host's default |
 |---|---|
-| `Enabled` | `true` |
+| `Enabled` | Runs when this site uses embedded SSO or `Clients` lists another application. An explicit value overrides that default. |
 | `Clients`, `Groups` | Empty: no other applications sign in here, and tokens carry no roles. |
 | `PersistKeys` | `true` |
 | `DataPath` | Empty, which the host resolves to `data/keys/identity-server/` in the instance folder. `reset.ps1` deletes it with the rest of `data/`. |

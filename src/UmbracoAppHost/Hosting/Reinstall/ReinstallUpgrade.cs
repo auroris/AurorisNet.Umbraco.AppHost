@@ -191,7 +191,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             working!, release.Manifest, report, ct, logger);
         foreach (var (name, entries) in report.Lists())
             foreach (var entry in entries) logger.LogWarning("{Category}: {Entry}", name, entry);
-        if (verifyFirstImport) RebuildContentRelations(services, ct);
+        if (verifyFirstImport) await RebuildContentRelationsAsync(services, ct);
         var hook = services.GetService<ReinstallTestHook>();
         if (hook is not null) await hook.ReachedAsync("BeforeRecord");
         await using var scope = services.CreateAsyncScope();
@@ -209,21 +209,36 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         verifyFirstImport = false;
     }
 
-    private static void RebuildContentRelations(IServiceProvider services, CancellationToken ct)
+    private static async Task RebuildContentRelationsAsync(IServiceProvider services, CancellationToken ct)
     {
         // An imported page can link to a page that did not yet exist when Umbraco saved
         // its properties. Run Umbraco 18's own relation writer after all targets exist.
         // It exposes only the notification-handler contract. Calling that handler directly
         // avoids a second content version and avoids invoking unrelated save subscribers.
-        var writer = services.GetServices<INotificationHandler<ContentSavedNotification>>().Single(handler =>
-            handler.GetType().FullName == "Umbraco.Cms.Infrastructure.Persistence.Relations.ContentRelationsUpdate");
+        static bool IsRelationWriter(object handler)
+        {
+            var type = handler.GetType();
+            return type.Assembly == typeof(Umbraco.Cms.Infrastructure.Migrations.Install.DatabaseSchemaCreator).Assembly
+                && type.GetConstructors().SelectMany(constructor => constructor.GetParameters())
+                    .Any(parameter => parameter.ParameterType == typeof(Umbraco.Cms.Core.Persistence.Repositories.IRelationRepository));
+        }
+        var asyncWriter = services.GetServices<INotificationAsyncHandler<ContentSavedNotification>>().SingleOrDefault(IsRelationWriter);
+        var writer = asyncWriter is null
+            ? services.GetServices<INotificationHandler<ContentSavedNotification>>().SingleOrDefault(IsRelationWriter) : null;
+        if (asyncWriter is null && writer is null)
+            throw new InvalidOperationException("Cannot identify Umbraco's content relation writer for this version.");
         var content = services.GetRequiredService<IContentService>();
         const int pageSize = 200;
         for (var page = 0; ; page++)
         {
             ct.ThrowIfCancellationRequested();
             var items = content.GetPagedDescendants(Constants.System.Root, page, pageSize, out var total).ToArray();
-            if (items.Length != 0) writer.Handle(new ContentSavedNotification(items, new EventMessages()));
+            if (items.Length != 0)
+            {
+                var notification = new ContentSavedNotification(items, new EventMessages());
+                if (asyncWriter is not null) await asyncWriter.HandleAsync(notification, ct);
+                else writer!.Handle(notification);
+            }
             if (items.Length == 0 || (page + 1L) * pageSize >= total) return;
         }
     }

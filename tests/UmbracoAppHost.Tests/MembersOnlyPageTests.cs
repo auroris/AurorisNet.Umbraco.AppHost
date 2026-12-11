@@ -28,6 +28,8 @@ public sealed class MembersOnlyPageTests
         var staff = Publish("Staff", ApplicationStarter.BlockPageAlias, home.Id, "staff-marker");
         var notes = Publish("Notes", ApplicationStarter.BlockPageAlias, staff.Id, "notes-marker");
         var desk = Publish("Desk", ApplicationStarter.BlockPageAlias, home.Id, "desk-marker");
+        var gated = Publish("Member form", ApplicationStarter.BlockPageAlias, home.Id, "private-form-marker",
+            (await services.GetRequiredService<ITemplateService>().GetAsync("AppMemberPage"))!.Id);
         var reader = site.CreateMember("staff-reader", "staff-reader@example.invalid", "Staff reader", "Staff");
         // Each entry needs its own rule: a saved rule keeps its key, and a second entry would store it again.
         PublicAccessRule Role() => new() { RuleType = Constants.Conventions.PublicAccess.MemberRoleRuleType, RuleValue = "Staff" };
@@ -36,9 +38,16 @@ public sealed class MembersOnlyPageTests
         Assert.True(access.Save(new PublicAccessEntry(desk, home, home, [Role()])).Success);
         await site.WaitForPublishedAsync(notes.Key);
         await site.WaitForPublishedAsync(desk.Key);
+        await site.WaitForPublishedAsync(gated.Key);
 
         using var editor = await site.SignInBackOfficeAsync(site.AdminUserName, site.AdminPassword);
         using var member = await site.SignInMemberAsync(reader);
+        using var anonymous = site.CreateClient();
+        using var login = await site.GetPageAsync(anonymous, "/member-form/");
+        Assert.Equal(System.Net.HttpStatusCode.OK, login.StatusCode);
+        Assert.DoesNotContain("private-form-marker", await login.Content.ReadAsStringAsync(cancellation));
+        using var denied = await site.GetPageAsync(member, "/member-form/");
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, denied.StatusCode);
         async Task<string> Page(HttpClient client, string path)
             => await (await site.GetPageAsync(client, path)).Content.ReadAsStringAsync(cancellation);
 
@@ -61,10 +70,10 @@ public sealed class MembersOnlyPageTests
         Assert.Contains("notes-marker", await Page(member, "/staff/notes/"));
         Assert.Contains("desk-marker", await Page(member, "/desk/"));
 
-        IContent Publish(string name, string alias, int parent, string marker)
+        IContent Publish(string name, string alias, int parent, string marker, int? template = null)
         {
             var page = contents.Create(name, parent, alias);
-            page.TemplateId = types.Get(alias)!.DefaultTemplate!.Id;
+            page.TemplateId = template ?? types.Get(alias)!.DefaultTemplate!.Id;
             page.SetCultureName(name, "en");
             var blocks = new AppBlockValues();
             blocks.Place(blocks.Add(BlockDefinitionKeys.HtmlAlias, new { html = $"<p>{marker}</p>" }));

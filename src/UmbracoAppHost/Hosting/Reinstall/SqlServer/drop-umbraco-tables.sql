@@ -1,5 +1,5 @@
--- Umbraco 18.3.2. Execute as the site account on a dedicated connection to its CMS database.
--- The caller has finished inspection and export and holds the instance lease.
+-- Umbraco 18.3.2 table drop. ReinstallDatabase holds the instance lease and
+-- clears this provider's EF migration history in the same transaction.
 SET XACT_ABORT ON;
 
 DECLARE @schema sysname = SCHEMA_NAME();
@@ -93,20 +93,3 @@ SELECT @dropTables = N'DROP TABLE IF EXISTS ' +
     WITHIN GROUP (ORDER BY dropOrder)
 FROM @tables;
 EXEC sys.sp_executesql @dropTables;
-
--- Other DbContexts can share this table. Remove only the migrations of Umbraco's SQL Server provider.
-DECLARE @history nvarchar(517) = QUOTENAME(@schema) + N'.[__EFMigrationsHistory]';
-IF OBJECT_ID(@history, N'U') IS NOT NULL
-BEGIN
-    DECLARE @deleteHistory nvarchar(max) = N'DELETE FROM ' + @history + N'
-        WHERE [MigrationId] IN (
-            N''20230622184303_InitialCreate'',
-            N''20230807654321_AddOpenIddict'',
-            N''20240403140654_UpdateOpenIddictToV5'',
-            N''20251006140751_UpdateOpenIddictToV7'');';
-    EXEC sys.sp_executesql @deleteHistory;
-END;
-
-IF EXISTS (SELECT 1 FROM @tables
-           WHERE OBJECT_ID(QUOTENAME(@schema) + N'.' + QUOTENAME(tableName), N'U') IS NOT NULL)
-    THROW 50001, 'Umbraco tables remain after the schema drop.', 1;

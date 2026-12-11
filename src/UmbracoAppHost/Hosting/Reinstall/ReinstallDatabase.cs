@@ -1,10 +1,16 @@
 using System.Data.Common;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Configuration.Models;
+using Umbraco.Cms.Persistence.EFCore;
+using Umbraco.Cms.Persistence.EFCore.Sqlite;
+using Umbraco.Cms.Persistence.EFCore.SqlServer;
 
 namespace UmbracoAppHost.Hosting;
 
@@ -12,10 +18,8 @@ namespace UmbracoAppHost.Hosting;
 internal sealed class ReinstallDatabase(IOptionsMonitor<ConnectionStrings> settings)
 {
     private static readonly string DropSql = ReadDropScript();
-    private static readonly string[] Tables = Regex.Matches(DropSql, @"\(\d+, N'([A-Za-z0-9]+)'\)")
+    internal static IReadOnlyList<string> Tables { get; } = Regex.Matches(DropSql, @"\(\d+, N'([A-Za-z0-9]+)'\)")
         .Select(match => match.Groups[1].Value).ToArray();
-    private static readonly string[] SqliteMigrations = ["20230622183638_InitialCreate", "20230708123456_AddOpenIddict",
-        "20240403141051_UpdateOpenIddictToV5", "20251006140958_UpdateOpenIddictToV7"];
 
     internal async Task<DbConnection?> OpenAsync(CancellationToken ct)
     {
@@ -219,18 +223,28 @@ internal sealed class ReinstallDatabase(IOptionsMonitor<ConnectionStrings> setti
                     command.CommandText = $"DROP TABLE IF EXISTS [{table}]";
                     await command.ExecuteNonQueryAsync(ct);
                 }
-                var tables = await TableNamesAsync(db, ct, tx);
-                if (tables.Contains("__EFMigrationsHistory"))
-                {
-                    command.CommandText = "DELETE FROM __EFMigrationsHistory WHERE MigrationId IN (" + string.Join(",", SqliteMigrations.Select(m => $"'{m}'")) + ")";
-                    await command.ExecuteNonQueryAsync(ct);
-                }
-                if (HasCms(tables)) throw new InvalidDataException("Umbraco tables remain after the schema drop.");
                 command.CommandText = "PRAGMA foreign_key_check";
                 await using var rows = await command.ExecuteReaderAsync(ct);
                 while (await rows.ReadAsync(ct))
                     if (Tables.Contains(rows.GetString(2), StringComparer.OrdinalIgnoreCase))
                         throw new InvalidDataException($"Table '{rows.GetString(0)}' references a CMS table.");
+            }
+            var tables = await TableNamesAsync(db, ct, tx);
+            if (HasCms(tables)) throw new InvalidDataException("Umbraco tables remain after the schema drop.");
+            if (tables.Contains("__EFMigrationsHistory", StringComparer.OrdinalIgnoreCase))
+            {
+                // Use the same migration assembly as Umbraco's installed provider. Other contexts share this table.
+                var assembly = db is SqliteConnection ? typeof(SqliteMigrationProviderSetup).Assembly : typeof(SqlServerMigrationProviderSetup).Assembly;
+                var migrations = assembly.DefinedTypes
+                    .Where(type => !type.IsAbstract && type.IsSubclassOf(typeof(Migration))
+                        && type.GetCustomAttribute<DbContextAttribute>()?.ContextType == typeof(UmbracoDbContext))
+                    .Select(type => type.GetCustomAttribute<MigrationAttribute>()!.Id).ToArray();
+                if (migrations.Length == 0) throw new InvalidDataException("Umbraco's migration assembly contains no migrations.");
+                var names = migrations.Select((_, i) => $"@migration{i}").ToArray();
+                for (var i = 0; i < names.Length; i++)
+                    Add(command, names[i], migrations[i], System.Data.DbType.String);
+                command.CommandText = $"DELETE FROM [__EFMigrationsHistory] WHERE [MigrationId] IN ({string.Join(",", names)})";
+                await command.ExecuteNonQueryAsync(ct);
             }
             if (hook is not null) await hook.ReachedAsync("BeforeCommit");
             await tx.CommitAsync(ct);

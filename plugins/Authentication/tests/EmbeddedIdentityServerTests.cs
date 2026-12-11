@@ -386,15 +386,17 @@ public sealed class EmbeddedIdentityServerTests
         Assert.Equal(WindowsIdentity.GetCurrent().User!.Value, idToken.Subject);
     }
 
-    [Fact]
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, "https://identity.example.invalid")]
     [OwnInstall]
-    public async Task Switched_off_it_leaves_Umbracos_server_as_it_was()
+    public async Task A_site_without_an_embedded_client_leaves_Umbracos_server_as_it_was(bool sso, string authority)
     {
         var root = Directory.CreateTempSubdirectory("embedded-idsrv-disabled-").FullName;
         await using var site = await StartAsync(root, new Dictionary<string, string?>
         {
-            ["IdentityServer:Enabled"] = "false",
-            ["EmbeddedIdentityServer:Enabled"] = "false",
+            ["IdentityServer:Enabled"] = sso.ToString(),
+            ["IdentityServer:Authority"] = authority,
         });
         using var anonymous = site.CreateClient();
         var discovery = await GetJsonAsync(anonymous, "/.well-known/openid-configuration");

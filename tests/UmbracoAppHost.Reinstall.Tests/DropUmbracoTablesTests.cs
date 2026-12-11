@@ -1,21 +1,36 @@
 using UmbracoAppHost.Hosting;
 using Microsoft.Data.SqlClient;
+using System.Reflection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Umbraco.Cms.Infrastructure.Migrations.Install;
+using Umbraco.Cms.Persistence.EFCore;
+using Umbraco.Cms.Persistence.EFCore.Sqlite;
 
 namespace UmbracoAppHost.Reinstall.Tests;
 
 [Collection("Umbraco hosts")]
 public sealed class DropUmbracoTablesTests
 {
+    [Fact]
+    public void Drop_list_covers_the_installed_Umbraco_schema_in_dependency_order()
+    {
+        // Umbraco exposes no public list. Check the reviewed drop list against its own installation DTOs on every bump.
+        var field = typeof(DatabaseSchemaCreator).GetField("_orderedTables", BindingFlags.Static | BindingFlags.NonPublic);
+        var dtos = Assert.IsAssignableFrom<IEnumerable<Type>>(field?.GetValue(null));
+        var cms = dtos.Reverse().Select(type => type.GetCustomAttribute<NPoco.TableNameAttribute>()!.Value);
+        var snapshotType = typeof(SqliteMigrationProviderSetup).Assembly.DefinedTypes.Single(type =>
+            type.IsSubclassOf(typeof(ModelSnapshot)) && type.GetCustomAttribute<DbContextAttribute>()?.ContextType == typeof(UmbracoDbContext));
+        var snapshot = Assert.IsAssignableFrom<ModelSnapshot>(Activator.CreateInstance(snapshotType));
+        var efTables = snapshot.Model.GetEntityTypes().Select(type => type.GetTableName()!).ToHashSet();
+        Assert.Equal(cms, ReinstallDatabase.Tables.Where(name => !efTables.Contains(name)));
+        Assert.Subset(ReinstallDatabase.Tables.ToHashSet(), efTables);
+    }
+
     [LocalDbFact]
     [OwnInstall]
     public async Task Drop_removes_a_fresh_install_in_one_schema_and_can_be_retried()
     {
-        using var source = typeof(ReinstallDatabase).Assembly.GetManifestResourceStream(
-            "UmbracoAppHost.Hosting.SqlServer.drop-umbraco-tables.sql");
-        Assert.NotNull(source);
-        using var sqlReader = new StreamReader(source);
-        var drop = await sqlReader.ReadToEndAsync(TestContext.Current.CancellationToken);
-
         const string server = @"Server=(localdb)\MSSQLLocalDB;Integrated Security=true;Connect Timeout=90;TrustServerCertificate=true;Pooling=false";
         using var master = new SqlConnection(server + ";Database=master");
         master.Open();
@@ -39,15 +54,7 @@ public sealed class DropUmbracoTablesTests
             await using (await TestSite.StartAsync(options, TestContext.Current.CancellationToken)) { }
             using var db = new SqlConnection(connectionString);
             db.Open();
-            void Drop()
-            {
-                using var tx = db.BeginTransaction();
-                using var command = db.CreateCommand();
-                command.Transaction = tx;
-                command.CommandText = drop;
-                command.ExecuteNonQuery();
-                tx.Commit();
-            }
+            Task Drop() => ReinstallDatabase.DropAsync(db, null, null, TestContext.Current.CancellationToken);
             var installedTables = Count(db, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')");
             var installedMigrations = Count(db, "SELECT COUNT(*) FROM dbo.__EFMigrationsHistory");
             Assert.True(installedTables > 1);
@@ -58,7 +65,7 @@ public sealed class DropUmbracoTablesTests
             Execute(db, "CREATE SCHEMA tenant AUTHORIZATION tenant");
             Execute(db, "CREATE TABLE tenant.umbracoUser (id int PRIMARY KEY)");
             Execute(db, "EXECUTE AS USER = 'tenant'");
-            Drop();
+            await Drop();
             Execute(db, "REVERT");
             Assert.Equal(0, Count(db, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('tenant')"));
 
@@ -68,13 +75,14 @@ public sealed class DropUmbracoTablesTests
                 INSERT dbo.__EFMigrationsHistory (MigrationId, ProductVersion) VALUES ('site_migration', '1.0');
                 """);
             // A dependent table outside the drop set makes the entire drop roll back.
-            Assert.Throws<SqlException>(() => Drop());
+            var failure = await Assert.ThrowsAsync<ReinstallFailure>(Drop);
+            Assert.IsType<SqlException>(failure.InnerException);
             Assert.Equal(installedTables + 1, Count(db, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')"));
             Assert.Equal(installedMigrations + 1, Count(db, "SELECT COUNT(*) FROM dbo.__EFMigrationsHistory"));
 
             Execute(db, "ALTER TABLE dbo.SiteTable DROP CONSTRAINT FK_Site_User");
-            Drop();
-            Drop();
+            await Drop();
+            await Drop();
             Assert.Equal(3, Count(db, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')"));
             Assert.Equal(1, Count(db, "SELECT COUNT(*) FROM dbo.SiteTable WHERE UserId = -1"));
             Assert.Equal(1, Count(db, "SELECT COUNT(*) FROM dbo.__EFMigrationsHistory"));
