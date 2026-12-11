@@ -12,6 +12,11 @@ updates:
       interval: weekly
       day: friday
     ignore:
+      # Patch and minor updates only. A new major version is rarely compatible (a package's next major usually needs the
+      # next .NET), so it waits for a deliberate upgrade.
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
       # These packages follow the .NET version the projects target, so a new major version waits for that upgrade.
       - dependency-name: "Microsoft.Extensions.*"
         update-types:
@@ -45,6 +50,12 @@ updates:
     schedule:
       interval: weekly
       day: friday
+    ignore:
+      # Patch and minor updates only. A new major version is rarely compatible (a package's next major usually needs the
+      # next .NET), so it waits for a deliberate upgrade.
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
     groups:
       github-actions:
         patterns:
