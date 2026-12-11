@@ -168,7 +168,7 @@ public static class AppHostStartup
                 sb.AppendLine();
                 sb.AppendLine("Quick IIS Permission Commands (run elevated if storage/key access failed):");
                 foreach (var folder in new[] { Path.Combine(instanceRoot, "data"), Path.Combine(instanceRoot, "media"),
-                    Path.Combine(instanceRoot, "uSync"), state, Path.Combine(contentRoot, "umbraco"), Path.Combine(contentRoot, "Views") })
+                    Path.Combine(instanceRoot, "uSync"), state, Path.Combine(contentRoot, "umbraco") })
                     sb.AppendLine($"  icacls \"{folder}\" /grant \"{identity}:(OI)(CI)M\" /T");
             }
             sb.AppendLine();

@@ -4,7 +4,7 @@ param()
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $pluginRoot = Join-Path $repo 'plugins'
-$projects = Get-ChildItem "$pluginRoot/*/src/AppHost.*.csproj" -File
+$projects = Get-ChildItem "$pluginRoot/*/src/*Plugin.cs" -File
 $viewOwners = @{}
 $views = @()
 $assets = @{}
@@ -30,33 +30,16 @@ $coreContent = ($coreItems -join [Environment]::NewLine | ConvertFrom-Json).Item
 $assetSources += @(Register-WebRootAssets (Join-Path $core.DirectoryName 'wwwroot') $coreContent $core.BaseName)
 foreach ($project in $projects) {
     $owner = $project.Directory.Parent.Name
-    $items = dotnet msbuild $project.FullName -nologo -getItem:ProjectReference,FrontendSource,FrontendOutput,Compile,Content
-    if ($LASTEXITCODE) { throw "Could not evaluate $($project.FullName)." }
-    $evaluated = ($items -join [Environment]::NewLine | ConvertFrom-Json).Items
     $frontend = Join-Path $project.Directory.Parent.FullName 'Frontend'
-    foreach ($file in $evaluated.Compile) {
-        if (Test-Path -LiteralPath $file.FullPath) { $assetSources += [pscustomobject]@{ Owner=$owner; File=$file.FullPath } }
-    }
-    foreach ($file in $evaluated.FrontendOutput) {
-        $url = '/' + [IO.Path]::GetRelativePath($frontend, $file.FullPath).Replace('\','/')
-        Register-Asset $url $owner
-    }
-    $assetSources += @(Register-WebRootAssets (Join-Path $project.DirectoryName 'wwwroot') $evaluated.Content $owner)
-    foreach ($inputFile in $evaluated.FrontendSource) {
-        $path = [IO.Path]::GetRelativePath($frontend, $inputFile.FullPath).Replace('\','/')
-        if ($path.StartsWith('src/') -and $inputFile.Extension -in '.js','.mjs','.ts','.css','.scss') {
-            $assetSources += [pscustomobject]@{ Owner=$owner; File=$inputFile.FullPath }
+    $webRoot = Join-Path $project.DirectoryName 'wwwroot'
+    $assetSources += @(Register-WebRootAssets $webRoot $coreContent $owner)
+    if (Test-Path -LiteralPath $frontend) {
+        foreach ($file in Get-ChildItem (Join-Path $frontend 'dist') -File -Recurse | Where-Object Name -ne '.build-stamp') {
+            Register-Asset ('/' + [IO.Path]::GetRelativePath($frontend, $file.FullName).Replace('\','/')) $owner
         }
-        if ($path -eq '..' -or $path.StartsWith('../') -or [IO.Path]::IsPathRooted($path)) {
-            throw "$owner's frontend build reads $($inputFile.FullPath) outside its workspace."
-        }
+        $assetSources += @(Get-ChildItem (Join-Path $frontend 'src') -File -Recurse | ForEach-Object { [pscustomobject]@{ Owner=$owner; File=$_.FullName } })
     }
-    foreach ($ref in $evaluated.ProjectReference) {
-        $path = [IO.Path]::GetRelativePath($pluginRoot, $ref.FullPath).Replace('\','/')
-        if (!$path.StartsWith('../') -and $path -notlike "$owner/*") {
-            throw "$owner references another AppHost plugin project at $path."
-        }
-    }
+    $assetSources += @(Get-ChildItem -LiteralPath $project.DirectoryName -File -Filter '*.cs' | ForEach-Object { [pscustomobject]@{ Owner=$owner; File=$_.FullName } })
     $root = Join-Path $project.DirectoryName 'Views'
     if (!(Test-Path -LiteralPath $root)) { continue }
     foreach ($file in Get-ChildItem -LiteralPath $root -Filter '*.cshtml' -File -Recurse) {
@@ -120,4 +103,4 @@ foreach ($type in $types) {
         }
     }
 }
-Write-Output "Checked $(@($projects).Count) plugin projects, $($views.Count) Razor views, $($assets.Count) web assets and $($types.Count) document type definitions."
+Write-Output "Checked $(@($projects).Count) features, $($views.Count) Razor views, $($assets.Count) web assets and $($types.Count) document type definitions."

@@ -1,3 +1,4 @@
+using UmbracoAppHost.Themes;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using AurorisNet.AppBlocks;
@@ -20,7 +21,7 @@ public sealed class DefinitionOwnershipTests
         [Guid.Parse("d37dd9c4-23b9-4299-ae83-5bf6a943a842")] = "ContentTypes/paperreport.config",
     };
 
-    private static readonly string Export = Path.Combine(AppContext.BaseDirectory, "uSync");
+    private static readonly string Export = ReferenceExport.Root;
 
     /// <summary>The schema of every AppBlocks project the package bundles that ships its own definitions.</summary>
     private static readonly PackageDefinitions[] Schemas = [.. BundledAppBlocks.Schemas.Select(assembly => new PackageDefinitions(assembly))];
@@ -42,10 +43,10 @@ public sealed class DefinitionOwnershipTests
     [Fact]
     public void AppHost_schema_keys_are_in_its_ledger()
     {
-        foreach (var assembly in ReferenceFoundation.Assemblies.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema")))
+        foreach (var assembly in ReferenceFoundation.Libraries.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema")))
         {
             var keys = USyncExportLedger.Read(assembly).Select(entry => entry.Key).ToHashSet();
-            var schema = new PackageDefinitions(assembly);
+            var schema = new HostPackageDefinitions(assembly);
             foreach (var item in Kinds.SelectMany(schema.Definitions)) Assert.Contains(Key(item), keys);
         }
     }
@@ -55,7 +56,7 @@ public sealed class DefinitionOwnershipTests
     {
         var registered = new Dictionary<Guid, string>();
         var languages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in ReferenceFoundation.Assemblies.Append(typeof(USyncFiles).Assembly).SelectMany(USyncExportLedger.Read))
+        foreach (var item in ReferenceFoundation.Libraries.Append(new ThemeLibrary(typeof(USyncFiles).Assembly)).SelectMany(USyncExportLedger.Read))
         {
             Assert.False(string.IsNullOrWhiteSpace(item.Kind) || string.IsNullOrWhiteSpace(item.Alias) || string.IsNullOrWhiteSpace(item.FirstRelease), item.ToString());
             Assert.NotEqual(Guid.Empty, item.Key);
@@ -66,7 +67,7 @@ public sealed class DefinitionOwnershipTests
         var root = Directory.CreateTempSubdirectory("apphost-shipped-export-");
         try
         {
-            USyncFiles.EnsureWorkingCopy(ReferenceFoundation.Assemblies, root.FullName, null, NullLogger.Instance);
+            USyncFiles.EnsureWorkingCopy(ReferenceFoundation.Libraries, root.FullName, null, NullLogger.Instance);
             var files = Directory.GetDirectories(root.FullName).SelectMany(folder => Directory.EnumerateFiles(folder, "*.config", SearchOption.AllDirectories)).ToArray();
             Assert.NotEmpty(files);
             foreach (var file in files)
@@ -187,7 +188,7 @@ public sealed class DefinitionOwnershipTests
         public Installed()
         {
             // The export comes second, as its import does: what the host keeps replaces the schema's.
-            var appHost = ReferenceFoundation.Assemblies.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema")).Select(a => new PackageDefinitions(a)).ToArray();
+            var appHost = ReferenceFoundation.Libraries.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema")).Select(a => new HostPackageDefinitions(a)).ToArray();
             foreach (var type in SchemaDefinitions("ContentTypes").Concat(appHost.SelectMany(schema => schema.Definitions("ContentTypes"))).Concat(ExportDefinitions("ContentTypes").Select(item => item.Definition)))
             {
                 Types[Alias(type)] = type;

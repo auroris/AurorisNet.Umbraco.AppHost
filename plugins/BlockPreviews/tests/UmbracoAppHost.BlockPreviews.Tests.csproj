@@ -10,7 +10,6 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../src/AppHost.BlockPreviews.csproj" />
     <ProjectReference Include="../../../tests/UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj" />
     <PackageReference Include="xunit.v3" />
     <EmbeddedResource Include="Schema/ContentTypes/*.config" />

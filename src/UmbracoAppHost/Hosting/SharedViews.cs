@@ -18,9 +18,7 @@ using uSync.BackOffice.Configuration;
 namespace UmbracoAppHost.Hosting;
 
 /// <summary>
-/// Packaged Razor views. Umbraco renders templates from the host's Views folder, so the top-level views the library
-/// ships are written there and rewritten whenever they differ from the packaged ones; the library's file list says
-/// which views are its own, and the host's other views are never touched.
+/// Supplies Umbraco’s instance-owned template store and the Razor providers for participating libraries.
 /// </summary>
 internal static class SharedViews
 {
@@ -30,14 +28,18 @@ internal static class SharedViews
 
     public static void Configure(IServiceCollection services)
     {
+        services.AddSingleton<InstanceViews>();
+        AppHostServices.Decorate<Umbraco.Cms.Core.Hosting.IHostingEnvironment>(services, (native, provider) =>
+            new TemplateHostingEnvironment(native, provider.GetRequiredService<InstanceViews>()));
         services.TryAddScoped<IPageVisitor, UmbracoPageVisitor>();
         services.TryAddScoped<ISiteNavigation, EmptySiteNavigation>();
         services.Configure<MvcOptions>(options => options.Filters.Add(new PageCacheResponseFilter()));
 
         // Umbraco 18 uses runtime compilation for templates edited in the backoffice.
 #pragma warning disable ASPDEPR003
-        services.AddOptions<MvcRazorRuntimeCompilationOptions>().Configure<IEnumerable<ThemeLibrary>, IEnumerable<AppHostPluginRegistration>>((options, libraries, registrations) =>
+        services.AddOptions<MvcRazorRuntimeCompilationOptions>().Configure<IEnumerable<ThemeLibrary>, IEnumerable<AppHostPluginRegistration>, InstanceViews>((options, libraries, registrations, views) =>
         {
+            options.FileProviders.Insert(0, views.Files);
             foreach (var library in Ordered(libraries, registrations).Reverse()) options.FileProviders.Add(library.Files);
         });
 #pragma warning restore ASPDEPR003
@@ -46,15 +48,15 @@ internal static class SharedViews
     // Packaged features supply the defaults. A site library may register before Umbraco discovers the plugin composers.
     internal static IReadOnlyList<ThemeLibrary> Ordered(IEnumerable<ThemeLibrary> libraries, IEnumerable<AppHostPluginRegistration> registrations)
     {
-        var foundation = registrations.Select(registration => registration.Plugin.GetType().Assembly).ToHashSet();
-        return libraries.OrderBy(library => foundation.Contains(library.Assembly) ? 0 : 1).ToArray();
+        var foundation = registrations.Select(registration => ThemeLibrary.For(registration.Plugin.GetType())).ToHashSet();
+        return libraries.OrderBy(library => foundation.Contains(library) ? 0 : 1).ToArray();
     }
 
-    internal static void EnsureImports(IWebHostEnvironment environment)
+    internal static void EnsureImports(string root)
     {
         // Umbraco writes registered templates to the host. Keep their imports available to
         // both runtime compilation and the host's next normal Visual Studio build.
-        var imports = Path.Combine(environment.ContentRootPath, "Views", Imports);
+        var imports = Path.Combine(root, "Views", Imports);
         var exists = File.Exists(imports);
         if (exists)
         {
@@ -65,15 +67,12 @@ internal static class SharedViews
         WriteAtomic(imports, CoreResources.GetFileInfo("Hosting/" + Imports).CreateReadStream, overwrite: exists);
     }
 
-    public static void EnsureTemplates(IWebHostEnvironment environment, ILogger logger, IEnumerable<ThemeLibrary> libraries)
-        => EnsureTemplates(environment, logger, libraries.Select(library => library.Files));
-
     /// <summary>
     /// Writes each view name's winning version: this library's first, then each theme library's in order, so the last that ships
     /// a name wins, as a later library overrides an earlier one. Deciding first writes an overridden view at most once, so a start
     /// neither rewrites it twice nor reports it rewritten when the folder already holds the winner.
     /// </summary>
-    internal static void EnsureTemplates(IWebHostEnvironment environment, ILogger logger, IEnumerable<IFileProvider> sources)
+    internal static void EnsureTemplates(string root, ILogger logger, IEnumerable<IFileProvider> sources, IFileProvider? site = null)
     {
         // uSync exports template registrations, not their Razor bodies. Supply the views
         // before importing those registrations so Umbraco never writes empty template stubs.
@@ -84,16 +83,36 @@ internal static class SharedViews
         var rewritten = new List<string>();
         foreach (var file in winners.Values)
         {
-            var path = Path.Combine(environment.ContentRootPath, "Views", file.Name);
+            var path = Path.Combine(root, "Views", file.Name);
+            if (site?.GetFileInfo("Views/" + file.Name).Exists == true) continue;
             var exists = File.Exists(path);
             // A host may add its own usings to the imports.
             if (exists && (file.Name.Equals(Imports, StringComparison.OrdinalIgnoreCase) || Text(File.ReadAllText(path)) == Text(Read(file)))) continue;
             WriteAtomic(path, file.CreateReadStream, overwrite: exists);
             if (exists) rewritten.Add(file.Name);
         }
+        if (site is not null) SeedSiteViews(site, "Views", root);
         if (rewritten.Count > 0)
             logger.LogInformation("Rewrote the views the library ships that differed in {Views}: {Names}.",
-                Path.Combine(environment.ContentRootPath, "Views"), string.Join(", ", rewritten));
+                Path.Combine(root, "Views"), string.Join(", ", rewritten));
+    }
+
+    // A changed deployment updates its templates. An unchanged deployment preserves backoffice edits.
+    private static void SeedSiteViews(IFileProvider site, string directory, string root)
+    {
+        foreach (var file in site.GetDirectoryContents(directory))
+        {
+            var relative = directory + "/" + file.Name;
+            if (file.IsDirectory) { SeedSiteViews(site, relative, root); continue; }
+            if (!relative.EndsWith(".cshtml", StringComparison.OrdinalIgnoreCase)) continue;
+            var target = Path.Combine(root, relative);
+            var stamp = Path.Combine(root, ".source", relative + ".sha256");
+            using var source = file.CreateReadStream();
+            var digest = Convert.ToHexString(SHA256.HashData(source));
+            if (File.Exists(target) && File.Exists(stamp) && File.ReadAllText(stamp) == digest) continue;
+            WriteAtomic(target, file.CreateReadStream, overwrite: true);
+            WriteAtomic(stamp, () => new MemoryStream(Encoding.ASCII.GetBytes(digest)), overwrite: true);
+        }
     }
 
     private static void WriteAtomic(string target, Func<Stream> openSource, bool overwrite)
@@ -132,13 +151,14 @@ internal static class SharedViews
 /// </summary>
 internal sealed class StartupMaterializer(
     IWebHostEnvironment environment,
+    InstanceViews views,
     IConfiguration configuration,
     IOptions<uSyncSettings> uSync,
     ILoggerFactory loggers,
     IEnumerable<ThemeLibrary> libraries,
     AppHostPluginRegistration[] registrations,
     bool managed,
-    Assembly[] foundation)
+    ThemeLibrary[] foundation)
     : INotificationHandler<UnattendedInstallNotification>,
       INotificationHandler<UmbracoApplicationStartingNotification>,
       INotificationHandler<uSyncImportStartingNotification>
@@ -152,8 +172,10 @@ internal sealed class StartupMaterializer(
         lock (sync)
         {
             if (initialized) return;
-            SharedViews.EnsureImports(environment);
-            SharedViews.EnsureTemplates(environment, loggers.CreateLogger(typeof(SharedViews)), SharedViews.Ordered(libraries, registrations));
+            // A site's physical templates override package defaults. Umbraco edits its own instance copy.
+            var sources = SharedViews.Ordered(libraries, registrations).Select(library => library.Files);
+            SharedViews.EnsureTemplates(views.Root, loggers.CreateLogger(typeof(SharedViews)), sources, environment.ContentRootFileProvider);
+            SharedViews.EnsureImports(views.Root);
             if (!managed)
             {
                 var working = Path.GetFullPath(uSync.Value.RootFolder, environment.ContentRootPath);

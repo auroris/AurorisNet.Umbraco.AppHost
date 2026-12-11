@@ -22,10 +22,11 @@ public static class AppHostPluginExtensions
             && existing.Plugin.GetType() == type)) return builder;
 
         builder.Services.AddSingleton(new AppHostPluginRegistration(plugin));
+        var library = ThemeLibrary.For(type);
         if (builder.Config is IConfigurationRoot configuration)
             configuration.Providers.OfType<ManagedSiteDefaults>().SingleOrDefault()
-                ?.Add(type.Assembly, type.Assembly.GetName().Name + ".defaults.json");
-        ThemeLibrary.Register(builder.Services, type.Assembly);
+                ?.Add(type.Assembly, library.Name + ".defaults.json");
+        ThemeLibrary.Register(builder.Services, library);
         return builder;
     }
 }

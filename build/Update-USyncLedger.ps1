@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $migrations = Join-Path $PSScriptRoot '../Migrations'
 if ($Plugin) {
-    $owner = @(Get-ChildItem -Path (Join-Path $PSScriptRoot '../plugins/*/src/AppHost.*.csproj') | Where-Object { $_.Directory.Parent.Name -eq $Plugin })
+    $owner = @(Get-ChildItem -Path (Join-Path $PSScriptRoot '../plugins/*/src/*Plugin.cs') | Where-Object { $_.Directory.Parent.Name -eq $Plugin })
     if ($owner.Count -ne 1 -or $Ledger) { throw 'Use one existing -Plugin or an explicit -Ledger.' }
     $Ledger = Join-Path $owner[0].DirectoryName 'usync-ledger.jsonl'
 } elseif (!$Ledger) { $Ledger = Join-Path $migrations 'usync-ledger.jsonl' }

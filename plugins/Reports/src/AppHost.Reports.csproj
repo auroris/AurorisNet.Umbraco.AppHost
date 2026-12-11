@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk.Razor">
-  <PropertyGroup><MigrationsComponent>Reports</MigrationsComponent></PropertyGroup>
-  <Import Project="../../../build/AppHostPlugin.props" />
-  <ItemGroup>
-    <ProjectReference Include="$(AppBlocksRoot)/plugins/InteractiveReports/src/AppBlocks.InteractiveReports.csproj" />
-    <ProjectReference Include="$(AppBlocksRoot)/components/InteractiveReportsFormComponent/src/AppBlocks.InteractiveReportsFormComponent.csproj" />
-  </ItemGroup>
-</Project>

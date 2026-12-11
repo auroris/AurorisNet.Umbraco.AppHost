@@ -72,7 +72,7 @@ foreach ($name in @('first', 'second')) {
     $site = Get-SafePath $OutputRoot $name
     & (Join-Path $scripts new-site.ps1) -Build $published.Root -Name ('Test' + $name) -Destination $site
     $sites[$name] = $site
-    if (Get-ChildItem -LiteralPath (Join-Path $site 'app/uSync') -File -Filter '.apphost-*.files') {
+    if ($published.Manifest.embeddedFoundation) {
         Assert-True (!(Test-Path (Join-Path $site 'uSync/usync.config'))) 'The instance was marked seeded before its composers ran.'
     }
     $assembly = (Read-JsonFile (Join-Path $site '.apphost/instance.json')).assembly
@@ -134,12 +134,14 @@ if (!$appSettings.Contains('UmbracoAppHost')) { $appSettings.UmbracoAppHost = @{
 $appSettings.UmbracoAppHost.AdminPassword = 'Release-test-admin-password91!'
 Write-JsonFile $appSettingsPath $appSettings
 $preserved['app/appsettings.json'] = Get-AppFileHash $appSettingsPath
-$unknown = Join-Path $site app/Views/InstanceCreated.cshtml
+$unknown = Join-Path $site data/templates/Views/InstanceCreated.cshtml
 Set-Content $unknown '@* authored in Umbraco *@'
 # Deployment leaves every working file available to the startup inspection.
 $sharedDefinition = Join-Path $site 'uSync/ContentTypes/webpage.config'
+$originalDefinition = [IO.File]::ReadAllBytes($sharedDefinition)
 Add-Content $sharedDefinition '<!-- edited on the site -->'
 $siteContent = Join-Path $site 'uSync/Content/theme-website.config'
+$originalContent = [IO.File]::ReadAllBytes($siteContent)
 Add-Content $siteContent '<!-- edited on the site -->'
 $siteDefinition = Join-Path $site 'uSync/ContentTypes/siteowned.config'
 Set-Content $siteDefinition '<ContentType Alias="siteOwned" />'
@@ -186,8 +188,8 @@ if (!$Build) {
     # The placeholder above is not a definition uSync can import, which the site's next start would try with the rest.
     Remove-Item -LiteralPath $siteDefinition
     foreach ($stale in $staleDefinitions) { Remove-Item -LiteralPath $stale }
-    Copy-Item -LiteralPath (Join-Path $published.Root 'app/uSync/ContentTypes/webpage.config') -Destination $sharedDefinition -Force
-    Copy-Item -LiteralPath (Join-Path $published.Root 'app/uSync/Content/theme-website.config') -Destination $siteContent -Force
+    [IO.File]::WriteAllBytes($sharedDefinition, $originalDefinition)
+    [IO.File]::WriteAllBytes($siteContent, $originalContent)
     $text = [IO.File]::ReadAllText($dictionary)
     Assert-True ($text.Contains('>Skip to content<')) "The dictionary item this test changes no longer reads 'Skip to content': $dictionary"
     [IO.File]::WriteAllText($dictionary, $text.Replace('>Skip to content<', '>Skip to content, release test<'))
@@ -208,9 +210,9 @@ if (!$Build) {
         Write-Host 'PASS: a release that changes a shared definition reaches the site at its first start, with no step in the backoffice.'
     } finally { Stop-TestSite $running 'after-release' }
 } else { Write-Host 'SKIPPED: the release update, which publishes a second build from the checkout.' }
-$shared = Join-Path $site app/Views/WebsiteHome.cshtml
-Add-Content $shared '@* local modification *@'
+$shared = Join-Path $site app/UmbracoAppHost.dll
+Add-Content $shared 'local modification'
 $rejected = $false
 try { & (Join-Path $scripts update-site.ps1) -Site $site -Build $published.Root } catch { $rejected = $_.Exception.Message -like '*installed application was changed*' }
-Assert-True $rejected 'Update overwrote a modified shared template.'
-Write-Host "PASS: both sites received the same application files. Deployment preserved the database, settings, media and working uSync files, and rejected a modified shipped template. Test sites: $OutputRoot"
+Assert-True $rejected 'Update overwrote a modified application library.'
+Write-Host "PASS: both sites received the same application files. Deployment preserved the database, settings, media and working uSync files, and rejected a modified application library. Test sites: $OutputRoot"

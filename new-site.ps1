@@ -32,7 +32,7 @@ try {
     [void][IO.Directory]::CreateDirectory($working)
     # Current hosts determine the enabled foundation when the composers run. A preseeded
     # inactive plugin item would look like a site export during first boot.
-    if (!(Get-ChildItem -LiteralPath $export -File -Filter '.apphost-*.files' | Select-Object -First 1)) {
+    if (!$published.Manifest.embeddedFoundation -and !(Get-ChildItem -LiteralPath $export -File -Filter '.apphost-*.files' | Select-Object -First 1)) {
         $null = Copy-SyncDefinitions $export $working -IncludeContent
     }
     Write-JsonFile (Get-SafePath $stage '.apphost/instance.json') ([ordered]@{

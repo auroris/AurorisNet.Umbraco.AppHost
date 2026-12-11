@@ -26,7 +26,7 @@ internal static partial class ReinstallFiles
         => services.GetRequiredService<ISyncHandlerFactory>().GetAll()
             .FirstOrDefault(handler => folder.Equals(handler.DefaultFolder, StringComparison.OrdinalIgnoreCase))?.GetBaseTracker();
 
-    internal static Release Compose(IReadOnlyList<Assembly> foundation, string? hostExport, string workingFolder, IEnumerable<Assembly> libraries,
+    internal static Release Compose(IReadOnlyList<ThemeLibrary> foundation, string? hostExport, string workingFolder, IEnumerable<ThemeLibrary> libraries,
         Func<string, ISyncTrackerBase?>? tracker = null, Assembly? application = null, AppBlocksDefinitions? definitions = null)
     {
         var files = new Dictionary<string, Export>(StringComparer.OrdinalIgnoreCase);
@@ -34,7 +34,7 @@ internal static partial class ReinstallFiles
         var languages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var rc1 = new Dictionary<Guid, Item>();
         var rc1Templates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var participants = new HashSet<Assembly>();
+        var participants = new HashSet<ThemeLibrary>();
         using var markerStream = Marker().CreateReadStream();
         using var markerBytes = new MemoryStream();
         markerStream.CopyTo(markerBytes);
@@ -45,10 +45,10 @@ internal static partial class ReinstallFiles
             else registered.Add(key);
         }
 
-        var foundationOwners = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
-        var foundationPaths = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
+        var foundationOwners = new Dictionary<string, ThemeLibrary>(StringComparer.OrdinalIgnoreCase);
+        var foundationPaths = new Dictionary<string, ThemeLibrary>(StringComparer.OrdinalIgnoreCase);
 
-        void AddSource(IEnumerable<(string Path, XElement Xml)> source, bool fillMissing = false, Assembly? owner = null)
+        void AddSource(IEnumerable<(string Path, XElement Xml)> source, bool fillMissing = false, ThemeLibrary? owner = null)
         {
             var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (path, original) in source)
@@ -61,8 +61,8 @@ internal static partial class ReinstallFiles
                 if (!identities.Add(id)) throw new InvalidDataException($"Duplicate shipped uSync identity {id} in {path}.");
                 if (owner is not null)
                 {
-                    if (!foundationOwners.TryAdd(id, owner)) throw new InvalidDataException($"Both {foundationOwners[id].GetName().Name} and {owner.GetName().Name} ship {id} ({path}).");
-                    if (!foundationPaths.TryAdd(path, owner)) throw new InvalidDataException($"Both {foundationPaths[path].GetName().Name} and {owner.GetName().Name} ship {path}.");
+                    if (!foundationOwners.TryAdd(id, owner)) throw new InvalidDataException($"Both {foundationOwners[id].Name} and {owner.Name} ship {id} ({path}).");
+                    if (!foundationPaths.TryAdd(path, owner)) throw new InvalidDataException($"Both {foundationPaths[path].Name} and {owner.Name} ship {path}.");
                 }
                 if (files.TryGetValue(id, out var previous))
                 {
@@ -84,7 +84,7 @@ internal static partial class ReinstallFiles
             }
         }
 
-        void ReadParticipant(Assembly assembly)
+        void ReadParticipant(ThemeLibrary assembly)
         {
             if (!participants.Add(assembly)) return;
             foreach (var entry in USyncExportLedger.Read(assembly))
@@ -93,7 +93,7 @@ internal static partial class ReinstallFiles
                 if (entry.Rc1TemplateAlias) rc1Templates.Add(entry.Alias);
             }
             if (!HasEmbeddedDirectory(assembly, "uSyncBaselines")) return;
-            foreach (var (_, xml) in Embedded(new ManifestEmbeddedFileProvider(assembly), "uSyncBaselines/rc1"))
+            foreach (var (_, xml) in Embedded(assembly.Files, "uSyncBaselines/rc1"))
             {
                 var item = Describe(xml);
                 if (item.Kind != "Element") continue;
@@ -102,23 +102,25 @@ internal static partial class ReinstallFiles
             }
         }
 
+        var appLibrary = application is null ? null : new ThemeLibrary(application);
         var themes = libraries.Distinct().ToArray();
         var relationships = ContentTypeRelationships.Read(foundation);
         foreach (var assembly in foundation.Distinct().Where(assembly => HasEmbeddedDirectory(assembly, "uSync")))
-            AddSource(Embedded(new ManifestEmbeddedFileProvider(assembly), "uSync")
+            AddSource(Embedded(assembly.Files, "uSync")
                 .Select(file => (file.Path, relationships.Apply(file.Xml))), owner: assembly);
         if (application is not null && HasEmbeddedDirectory(application, "uSync"))
             AddSource(Embedded(new ManifestEmbeddedFileProvider(application), "uSync"));
         if (hostExport is not null)
             AddSource(PhysicalExport(hostExport, workingFolder));
-        foreach (var theme in themes.Where(t => t != application && !foundation.Contains(t))) AddSource(Embedded(new ManifestEmbeddedFileProvider(theme), "uSync"), fillMissing: true);
-        foreach (var assembly in themes.Concat(foundation).Append(typeof(ReinstallFiles).Assembly).Concat(application is null ? [] : [application]).Distinct())
+        foreach (var theme in themes.Where(t => t != appLibrary && !foundation.Contains(t))) AddSource(Embedded(theme.Files, "uSync"), fillMissing: true);
+        foreach (var assembly in themes.Concat(foundation).Append(new ThemeLibrary(typeof(ReinstallFiles).Assembly)).Concat(appLibrary is null ? [] : [appLibrary]).Distinct())
             ReadParticipant(assembly);
 
         var schemaItems = new List<Item>();
-        foreach (var package in (definitions?.Packages ?? []).Where(p => participants.Contains(p.Assembly)))
+        foreach (var source in (definitions?.Packages ?? [])
+                     .Select(package => package as HostPackageDefinitions ?? new HostPackageDefinitions(package.Assembly))
+                     .Where(package => participants.Contains(package.Library)))
         {
-            var source = new HostPackageDefinitions(package.Assembly);
             foreach (var xml in source.Exports("ContentTypes").Concat(source.Exports("DataTypes")))
             {
                 var item = Describe(xml);
@@ -236,6 +238,7 @@ internal static partial class ReinstallFiles
         return candidate;
     }
 
+    internal static bool HasEmbeddedDirectory(ThemeLibrary library, string directory) => library.Has(directory);
     internal static bool HasEmbeddedDirectory(Assembly assembly, string directory) => ThemeLibrary.HasEmbeddedDirectory(assembly, directory);
 
     // Startup can resolve uSync settings concurrently. Publish complete files and keep the first writer's copy.

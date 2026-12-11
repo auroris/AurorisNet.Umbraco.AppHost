@@ -1,4 +1,3 @@
-using System.Reflection;
 using UmbracoAppHost.Themes;
 
 namespace UmbracoAppHost.Hosting;
@@ -21,6 +20,6 @@ internal static class USyncFiles
             ? folder : null;
     }
 
-    public static void EnsureWorkingCopy(IReadOnlyList<Assembly> foundation, string destination, string? hostExport, ILogger logger, IEnumerable<ThemeLibrary>? libraries = null)
-        => ReinstallFiles.EnsureWorkingCopy(foundation, destination, hostExport, logger, (libraries ?? []).Where(library => !foundation.Contains(library.Assembly)).Select(library => library.Files));
+    public static void EnsureWorkingCopy(IReadOnlyList<ThemeLibrary> foundation, string destination, string? hostExport, ILogger logger, IEnumerable<ThemeLibrary>? libraries = null)
+        => ReinstallFiles.EnsureWorkingCopy(foundation, destination, hostExport, logger, (libraries ?? []).Where(library => !foundation.Contains(library)).Select(library => library.Files));
 }

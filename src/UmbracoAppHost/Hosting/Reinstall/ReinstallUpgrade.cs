@@ -1,3 +1,4 @@
+using UmbracoAppHost.Themes;
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
@@ -30,7 +31,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
     internal bool Closed => closed;
     internal bool InstalledUmbraco { get; private set; }
 
-    internal async Task PrepareAsync(string instanceRoot, bool managedSqlite, string? hostExport, IEnumerable<Assembly> themes,
+    internal async Task PrepareAsync(string instanceRoot, bool managedSqlite, string? hostExport, IEnumerable<ThemeLibrary> themes,
         Action<string> checkWorkingFolder, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();

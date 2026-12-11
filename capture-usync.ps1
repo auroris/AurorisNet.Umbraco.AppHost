@@ -100,7 +100,7 @@ function Restore-SourceChildOrder($Xml, $Source, $Relationships) {
 }
 
 if ($Release -and !$Ledger -and !$Owner) { throw 'Pass -Ledger for a host release or select a plugin with -Owner.' }
-$pluginNames = @(Get-ChildItem (Join-Path $PSScriptRoot 'plugins/*/src/AppHost.*.csproj') | ForEach-Object { $_.Directory.Parent.Name })
+$pluginNames = @(Get-ChildItem (Join-Path $PSScriptRoot 'plugins/*/src/*Plugin.cs') | ForEach-Object { $_.Directory.Parent.Name })
 if ($Owner -and $Owner -ne 'Host' -and $Owner -notin $pluginNames) { throw "Unknown plugin '$Owner'." }
 $appHostKeys = @{}
 $ledgers = @(Join-Path $PSScriptRoot 'Migrations/usync-ledger.jsonl') + @(Get-ChildItem (Join-Path $PSScriptRoot 'plugins/*/src/usync-ledger.jsonl') | ForEach-Object { $_.FullName })

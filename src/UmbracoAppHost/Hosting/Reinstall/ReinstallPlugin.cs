@@ -1,4 +1,4 @@
-using System.Reflection;
+using UmbracoAppHost.Themes;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Infrastructure.Migrations.Notifications;
@@ -6,10 +6,10 @@ using uSync.BackOffice;
 
 namespace UmbracoAppHost.Hosting;
 
-internal sealed class ReinstallBaseline(IReadOnlyList<Assembly> assemblies)
+internal sealed class ReinstallBaseline(IReadOnlyList<ThemeLibrary> assemblies)
 {
-    public IReadOnlyList<Assembly> Assemblies { get; } = assemblies;
-    public HashSet<Guid> Keys { get; } = assemblies.Append(typeof(ReinstallBaseline).Assembly).Distinct()
+    public IReadOnlyList<ThemeLibrary> Assemblies { get; } = assemblies;
+    public HashSet<Guid> Keys { get; } = assemblies.Append(new ThemeLibrary(typeof(ReinstallBaseline).Assembly)).Distinct()
         .SelectMany(USyncExportLedger.Read).Select(item => item.Key).ToHashSet();
 }
 
@@ -60,7 +60,7 @@ internal static class ReinstallPlugin
         """;
 
     internal static async Task PrepareAsync(WebApplication app, string root, bool managedSqlite, string? hostExport,
-        IEnumerable<Assembly> themes, Action<string> checkWorkingFolder)
+        IEnumerable<ThemeLibrary> themes, Action<string> checkWorkingFolder)
     {
         var upgrade = app.Services.GetRequiredService<ReinstallUpgrade>();
         await upgrade.PrepareAsync(root, managedSqlite, hostExport, themes, checkWorkingFolder, app.Lifetime.ApplicationStopping);

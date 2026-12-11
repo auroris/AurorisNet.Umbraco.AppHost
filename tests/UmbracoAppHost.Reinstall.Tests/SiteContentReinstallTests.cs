@@ -26,7 +26,7 @@ public sealed class SiteContentReinstallTests
         {
             var project = Path.Combine(temp.FullName, "project");
             Directory.CreateDirectory(Path.Combine(project, "Content"));
-            var host = ReinstallFiles.Compose(ReferenceFoundation.Assemblies, null, Path.Combine(temp.FullName, "unused"), []);
+            var host = ReinstallFiles.Compose(ReferenceFoundation.Libraries, null, Path.Combine(temp.FullName, "unused"), []);
             var bad = RootPage(host.Files.Single(f => f.Path == "Content/data-sources.config").Xml,
                 Guid.NewGuid(), "Item with missing type", "unavailableDocType");
             bad.Save(Path.Combine(project, "Content", "bad-item.config"));
@@ -84,7 +84,7 @@ public sealed class SiteContentReinstallTests
             var export = Path.Combine(temp.FullName, "project-export");
             var current = Path.Combine(temp.FullName, "upgraded");
             var fresh = Path.Combine(temp.FullName, "fresh");
-            var host = ReinstallFiles.Compose(ReferenceFoundation.Assemblies, null, Path.Combine(temp.FullName, "unused"), []);
+            var host = ReinstallFiles.Compose(ReferenceFoundation.Libraries, null, Path.Combine(temp.FullName, "unused"), []);
             // Start with the pre-extraction assignments on a real site. After the first export
             // the new release supplies the same property keys with plugin-owned text controls.
             var ownedTextKeys = new HashSet<Guid> {

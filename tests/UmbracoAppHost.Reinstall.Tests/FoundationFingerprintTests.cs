@@ -1,3 +1,4 @@
+using UmbracoAppHost.Themes;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -16,11 +17,11 @@ public sealed class FoundationFingerprintTests
     [Fact]
     public void The_reference_release_has_the_full_set_of_owned_items_and_historical_keys()
     {
-        var foundation = ReferenceFoundation.Assemblies;
+        var foundation = ReferenceFoundation.Libraries;
         var app = typeof(Program).Assembly;
         var root = TestSite.FindProjectFolder(app)!;
         // Every bundled AppBlocks project that ships its own definitions, as the reference site composes them.
-        var schemas = foundation.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema")).Concat(BundledAppBlocks.Schemas)
+        var schemas = foundation.Where(a => ReinstallFiles.HasEmbeddedDirectory(a, "Schema")).Concat(BundledAppBlocks.Schemas.Select(a => new ThemeLibrary(a)))
             .Select(a => new HostPackageDefinitions(a));
         var siteOwned = new SiteOwnedDefinition[] {
             new(Guid.Parse("97b36051-4abe-e750-6667-9cb7ee6a9a99"), "DataTypes/ApplicationApplicationBlocks.config"),
@@ -29,16 +30,17 @@ public sealed class FoundationFingerprintTests
         var release = ReinstallFiles.Compose(foundation, Path.Combine(root, "uSync"), Path.Combine(root, "unused"),
             [], application: app, definitions: new(schemas, siteOwned));
         var host = ReinstallFiles.Compose(foundation, Path.Combine(root, "uSync"), Path.Combine(root, "unused"),
-            [], application: app, definitions: new(schemas.Where(p => foundation.Contains(p.Assembly)), siteOwned));
+            [], application: app, definitions: new(schemas.Where(p => foundation.Contains(p.Library)), siteOwned));
         Assert.Equal(host.Fingerprint, release.Fingerprint);
         Assert.Equal(new[] { "en", "fr" }, release.Manifest.RegisteredLanguages);
         Assert.DoesNotContain(release.Manifest.Items, item => item.Alias == "appForm");
         Assert.Contains(release.Manifest.Items, item => item.Alias == "appPeoplePicker");
-        Assert.Equal(120, release.Manifest.RegisteredKeys.Length);
-        Assert.Equal("ebd598921113bad52cb00bca9e3166eb4b3b997b47689c5653e7e8552b91e39b", Digest(release.Manifest.RegisteredKeys));
+        Assert.Contains(release.Manifest.Items, item => item.Alias == "appPageLinkCard");
+        Assert.Equal(121, release.Manifest.RegisteredKeys.Length);
+        Assert.Equal("0860a5a96817c8f96e18b6ab0c364e29eef0a6e3bef018598d6c7ec81dae8b19", Digest(release.Manifest.RegisteredKeys));
         Assert.Equal(100, release.Manifest.Items.Length);
-        Assert.Equal("cc9cb75abab0b39f77f68ac42a969fcdf4b48416c8637229c1800f0371e33fd9", Digest(release.Manifest.Items));
-        Assert.Equal("2240038a4ac8eb2c785b36da30f0a155a5bc6adb6597d4a732881315e54dbb0c", release.Fingerprint);
+        Assert.Equal("4e6306ec5b680c66f16edc4c52aca2c6a473f01591910b7fca7e5528b4357b89", Digest(release.Manifest.Items));
+        Assert.Equal("28da00107821e40cc1835f79c5aa1e34a1564b305f63220133a816f01b67dc83", release.Fingerprint);
     }
 
     [Theory]
@@ -48,9 +50,9 @@ public sealed class FoundationFingerprintTests
     [InlineData(true, true)]
     public void Pages_only_receives_relationships_from_selected_owners(bool reports, bool authentication)
     {
-        var selection = new List<Assembly> { typeof(PagesPlugin).Assembly };
-        if (reports) selection.Add(typeof(ReportsPlugin).Assembly);
-        if (authentication) selection.Add(typeof(AuthenticationPlugin).Assembly);
+        var selection = new List<ThemeLibrary> { ThemeLibrary.For(typeof(PagesPlugin)) };
+        if (reports) selection.Add(ThemeLibrary.For(typeof(ReportsPlugin)));
+        if (authentication) selection.Add(ThemeLibrary.For(typeof(AuthenticationPlugin)));
         var release = ReinstallFiles.Compose(selection, null, Path.GetTempPath(), []);
         var website = release.Files.Single(f => f.Path == "ContentTypes/apphostwebsite.config");
         var page = release.Files.Single(f => f.Path == "ContentTypes/webpage.config");
@@ -82,9 +84,9 @@ public sealed class FoundationFingerprintTests
     [Fact]
     public void Ordinary_libraries_fill_missing_items_without_registering_relationships()
     {
-        var pages = typeof(PagesPlugin).Assembly;
-        var reports = typeof(ReportsPlugin).Assembly;
-        var auth = typeof(AuthenticationPlugin).Assembly;
+        var pages = ThemeLibrary.For(typeof(PagesPlugin));
+        var reports = ThemeLibrary.For(typeof(ReportsPlugin));
+        var auth = ThemeLibrary.For(typeof(AuthenticationPlugin));
         var release = ReinstallFiles.Compose([pages], null, Path.GetTempPath(), [reports, auth]);
         var page = release.Files.Single(f => f.Path == "ContentTypes/webpage.config").Xml;
         Assert.Equal([("appHostWebsite", 0), ("webPage", 1)], Children(page));

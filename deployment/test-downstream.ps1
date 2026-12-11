@@ -54,7 +54,6 @@ Set-Content -LiteralPath $projectFile -Encoding utf8NoBOM -Value @"
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$libraryProject" />
-    <ProjectReference Include="$repository/plugins/*/src/AppHost.*.csproj" />
   </ItemGroup>
 </Project>
 "@
@@ -272,7 +271,7 @@ try {
     Assert-True ($paper.Content.Contains('<h1>Downstream report</h1>') -and $paper.Content.Contains('<p class="one">1</p>')) "The paper report did not render the host's template over its data source."
     Write-Host 'PASS: the paper report downloads as HTML through the host''s own template and data source.'
 
-    $shippedView = Join-Path $projectRoot 'Views/ReportPage.cshtml'
+    $shippedView = Join-Path $instance 'data/templates/Views/ReportPage.cshtml'
     $ownView = Join-Path $projectRoot 'Views/DownstreamReport.cshtml'
     Assert-True (Test-Path -LiteralPath $shippedView) 'The first start did not write the views the library ships into the host.'
     $ownViewHash = Get-BinaryHash $ownView

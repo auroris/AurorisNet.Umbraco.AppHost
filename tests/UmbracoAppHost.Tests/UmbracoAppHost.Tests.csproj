@@ -9,10 +9,8 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(AppBlocksRoot)/components/ScheduleFormComponent/src/AppBlocks.ScheduleFormComponent.csproj" />
     <Compile Include="../Shared/*.cs" />
     <Compile Include="../../Migrations/Tests/*.cs" />
-    <ProjectReference Include="../../plugins/PeoplePicker/testing/AppHost.PeoplePicker.Testing.csproj" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
     <ProjectReference Include="../../src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj" />
@@ -21,5 +19,4 @@
     <Using Include="UmbracoAppHost.Testing" />
     <Using Include="AurorisNet.AppBlocks.Testing" />
   </ItemGroup>
-  <Import Project="../Shared/BundledAppBlocks.targets" />
 </Project>

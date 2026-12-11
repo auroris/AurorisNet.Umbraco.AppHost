@@ -34,7 +34,7 @@ public sealed class AppHostStartupTests
             if (fault == "settings") File.WriteAllText(Path.Combine(instance, "instance.json"), "{");
             if (fault == "application-settings") File.WriteAllText(Path.Combine(root, "appsettings.json"), "{");
             if (fault == "media") File.WriteAllText(Path.Combine(instance, "media"), "in the way");
-            if (fault == "views") File.WriteAllText(Path.Combine(root, "Views"), "in the way");
+            if (fault == "views") File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(instance, "data", "templates")).FullName, "Views"), "in the way");
             if (fault == "cms-database") File.WriteAllText(Path.Combine(root, "broken.db"), "invalid SQLite database");
 
             using var port = new TcpListener(IPAddress.Loopback, 0);

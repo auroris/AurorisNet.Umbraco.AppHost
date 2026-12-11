@@ -5,14 +5,12 @@ using UmbracoAppHost.Themes;
 namespace UmbracoAppHost.Testing;
 
 /// <summary>
-/// The AppBlocks projects that src/UmbracoAppHost/UmbracoAppHost.csproj bundles. The build records its BundledProject
-/// items in the test assembly (tests/Shared/BundledAppBlocks.targets), so a component added there is covered here.
+/// The AppBlocks packages referenced by the host and exercised by the reference site.
 /// </summary>
 internal static class BundledAppBlocks
 {
     /// <summary>The assembly name of each bundled project, in the order the project file lists them.</summary>
-    internal static readonly string[] Names = typeof(BundledAppBlocks).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-        .Where(attribute => attribute.Key == "AppBlocksBundledProject").Select(attribute => attribute.Value!).Distinct().ToArray();
+    internal static readonly string[] Names = ["AppBlocks", "AppBlocks.AccountPickers", "AppBlocks.AntiSpam", "AppBlocks.Attachments", "AppBlocks.Code", "AppBlocks.Documents", "AppBlocks.InteractiveReports", "AppBlocks.ScheduleFormComponent"];
 
     /// <summary>The bundled assemblies that embed a Schema directory: each installs the definitions it ships.</summary>
     internal static readonly Assembly[] Schemas = Names.Select(Load).Where(assembly => ThemeLibrary.HasEmbeddedDirectory(assembly, "Schema")).ToArray();

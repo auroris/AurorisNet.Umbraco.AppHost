@@ -1,30 +1,36 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
   </PropertyGroup>
   <PropertyGroup>
-    <_AppBlocksVersions Condition="'$(AppBlocksRoot)' != ''">$(AppBlocksRoot)/AppBlocks.Versions.props</_AppBlocksVersions>
-    <_AppBlocksVersions Condition="'$(_AppBlocksVersions)' == ''">$(MSBuildThisFileDirectory)../AurorisNet.Umbraco.AppBlocks/AppBlocks.Versions.props</_AppBlocksVersions>
+    <AppBlocksVersion>0.1.0-alpha.11</AppBlocksVersion>
+    <UmbracoVersion>18.3.3</UmbracoVersion>
+    <SqliteVersion>10.0.16</SqliteVersion>
+    <EmbeddedFileProviderVersion>10.0.16</EmbeddedFileProviderVersion>
   </PropertyGroup>
-  <Import Project="$(_AppBlocksVersions)" />
   <ItemGroup>
+    <PackageVersion Include="AurorisNet.Umbraco.AppBlocks" Version="$(AppBlocksVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.AccountPickers" Version="$(AppBlocksVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.AntiSpam" Version="$(AppBlocksVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.Attachments" Version="$(AppBlocksVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.Code" Version="$(AppBlocksVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.Documents" Version="$(AppBlocksVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.InteractiveReports" Version="$(AppBlocksVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.ScheduleFormComponent" Version="$(AppBlocksVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.Testing" Version="$(AppBlocksVersion)" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="$(SqliteVersion)" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="Oracle.ManagedDataAccess.Core" Version="23.26.401" />
     <PackageVersion Include="Microsoft.Extensions.FileProviders.Embedded" Version="$(EmbeddedFileProviderVersion)" />
     <PackageVersion Include="Umbraco.Cms" Version="$(UmbracoVersion)" />
-    <PackageVersion Include="AurorisNet.Umbraco.ApplicationVirtualPathFix" Version="18.*" />
-    <PackageVersion Include="AurorisNet.Umbraco.CultureFallback" Version="18.*" />
-    <PackageVersion Include="AurorisNet.Umbraco.DisableTelemetry" Version="18.*" />
-    <!-- Used when UseBreakGlassSource is false, as the CI and Release workflows set it. -->
-    <PackageVersion Include="AurorisNet.Umbraco.BreakGlass" Version="1.*" />
-    <!-- Used when UseIdentityServerSsoSource is false, as the CI and Release workflows set it. -->
-    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.SSO" Version="1.*" />
-    <!-- Used when UseIdentityServerDirectorySource is false, as the CI and Release workflows set it. -->
-    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.Directory" Version="1.*" />
-    <PackageVersion Include="AurorisNet.IdentityServer.Directory" Version="1.*" />
+    <PackageVersion Include="AurorisNet.Umbraco.ApplicationVirtualPathFix" Version="18.3.3.0-rc.1" />
+    <PackageVersion Include="AurorisNet.Umbraco.CultureFallback" Version="18.3.3.1-rc.1" />
+    <PackageVersion Include="AurorisNet.Umbraco.DisableTelemetry" Version="18.3.3-rc.1" />
+    <PackageVersion Include="AurorisNet.Umbraco.BreakGlass" Version="1.0.2-rc.1" />
+    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.SSO" Version="1.0.5-rc.1" />
+    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.Directory" Version="1.0.4-rc.1" />
+    <PackageVersion Include="AurorisNet.IdentityServer.Directory" Version="1.4.2-rc.1" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoVersion)" />
     <PackageVersion Include="Umbraco.Community.UmbNav" Version="5.0.3" />
     <PackageVersion Include="Umbraco.Community.BlockPreview" Version="6.3.0" />

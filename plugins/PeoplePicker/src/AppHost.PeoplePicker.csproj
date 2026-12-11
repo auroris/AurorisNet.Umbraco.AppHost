@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk.Razor">
-  <PropertyGroup><MigrationsComponent>PeoplePicker</MigrationsComponent></PropertyGroup>
-  <Import Project="../../../build/AppHostPlugin.props" />
-  <ItemGroup>
-    <ProjectReference Include="$(AppBlocksRoot)/components/PeoplePickerFormComponent/src/AppBlocks.PeoplePickerFormComponent.csproj" />
-    <ProjectReference Include="$(IdentityServerRoot)/IdentityServer.Directory/IdentityServer.Directory.csproj" Condition="'$(UseIdentityServerSource)' == 'true'" />
-    <PackageReference Include="AurorisNet.IdentityServer.Directory" Condition="'$(UseIdentityServerSource)' != 'true'" />
-  </ItemGroup>
-</Project>

@@ -13,7 +13,7 @@ public sealed class ContentBlocksTests
     [Fact]
     public void The_grid_offers_content_blocks_at_the_root_and_in_areas_and_groups_form_fields_separately()
     {
-        var config = JsonNode.Parse(XElement.Load(Path.Combine(AppContext.BaseDirectory, "uSync", "DataTypes", "ApplicationApplicationBlocks.config"))
+        var config = JsonNode.Parse(XElement.Load(Path.Combine(ReferenceExport.Root, "DataTypes", "ApplicationApplicationBlocks.config"))
             .Element("Config")!.Value)!;
         var blocks = config["blocks"]!.AsArray().Select(b => b!).ToArray();
         JsonNode Block(string alias) => blocks.Single(b => b["contentElementTypeKey"]!.GetValue<string>() == BlockDefinitionKeys.Key(alias).ToString());

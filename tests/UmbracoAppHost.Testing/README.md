@@ -1,6 +1,6 @@
 # App Host Testing
 
-Boots an [App Host](https://github.com/auroris/AurorisNet.Umbraco.AppHost) site in-process on Kestrel at a free loopback port with a fresh SQLite database, signs in members and backoffice users, and exposes the bundled `AppBlocks.Testing` HTTP clients (`Forms`, `Attachments`, `Tabular`, `Reports`, `DownloadPaperReportAsync`). Framework-agnostic (throws `TestSiteException`).
+Boots an [App Host](https://github.com/auroris/AurorisNet.Umbraco.AppHost) site in-process on Kestrel at a free loopback port with a fresh SQLite database, signs in members and backoffice users, and exposes the `AppBlocks.Testing` HTTP clients (`Forms`, `Attachments`, `Tabular`, `Reports`, `DownloadPaperReportAsync`). Framework-agnostic (throws `TestSiteException`).
 
 ## Install
 

@@ -5,7 +5,6 @@ param(
     [switch] $Site,
     [switch] $List,
     [switch] $ListFrontend,
-    [switch] $ListBuild,
     [switch] $All
 )
 $ErrorActionPreference = 'Stop'
@@ -15,8 +14,8 @@ $allProjects = @(Get-ChildItem "$repo/tests/*/*Tests.csproj","$repo/plugins/*/te
 $allFrontends = @(Get-ChildItem "$repo/plugins/*/Frontend/package.json" -File -ErrorAction SilentlyContinue |
     ForEach-Object { $_.Directory.Parent.Name })
 $pluginProjects = @{}
-foreach ($file in Get-ChildItem "$repo/plugins/*/src/AppHost.*.csproj" -File) {
-    $pluginProjects[$file.Directory.Parent.Name] = [IO.Path]::GetRelativePath($repo, $file.FullName).Replace('\', '/')
+foreach ($file in Get-ChildItem "$repo/plugins/*/src/*Plugin.cs" -File) {
+    $pluginProjects[$file.Directory.Parent.Name] = 'src/UmbracoAppHost/UmbracoAppHost.csproj'
 }
 $owners = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $projects = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -52,27 +51,19 @@ if (!$full) {
 if ($full) {
     $selected = $allProjects
     $frontends = $allFrontends
-    $buildOwners = $pluginProjects.Keys
+
 } else {
     foreach ($owner in $owners) {
         foreach ($project in $allProjects -like "plugins/$owner/tests/*") { [void]$projects.Add($project) }
     }
     $selected = @($projects | Sort-Object)
     $frontends = @($allFrontends | Where-Object { $owners.Contains($_) })
-    $buildOwners = $owners
+
 }
-$builds = @(foreach ($owner in $buildOwners | Sort-Object) {
-    if (!($allProjects -like "plugins/$owner/tests/*")) { $pluginProjects[$owner] }
-})
-if ($ListBuild) { $builds; return }
 if ($ListFrontend) { $frontends; return }
 if ($List) { $selected; return }
 Push-Location -LiteralPath $repo
 try {
-    foreach ($project in $builds) {
-        dotnet build $project --nologo -v quiet
-        if ($LASTEXITCODE) { throw "Could not build $project." }
-    }
     foreach ($owner in $frontends) { & "$PSScriptRoot/test-frontend.ps1" -Plugin $owner }
     if ($selected) { & "$PSScriptRoot/test-parallel.ps1" -Project $selected -Shards $Shards }
 } finally { Pop-Location }

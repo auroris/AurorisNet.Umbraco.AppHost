@@ -152,8 +152,7 @@ $writableFolders = @(
     (Join-Path $root 'media'),
     (Join-Path $root 'uSync'),
     (Join-Path $root '.apphost'),
-    (Join-Path $appDir 'umbraco'),
-    (Join-Path $appDir 'Views')
+    (Join-Path $appDir 'umbraco')
 )
 foreach ($folder in $writableFolders) {
     if (!(Test-Path -LiteralPath $folder -PathType Container)) {

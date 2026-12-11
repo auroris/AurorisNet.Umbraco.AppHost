@@ -9,7 +9,6 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../src/AppHost.WebsiteTheme.csproj" />
     <ProjectReference Include="../../../tests/UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj" />
     <Compile Include="../../../tests/ThemeTesting/IsolatedThemeRendering.cs" />
     <PackageReference Include="xunit.v3" />

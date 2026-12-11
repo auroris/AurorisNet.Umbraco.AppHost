@@ -151,7 +151,7 @@ public sealed class DownstreamHostTests
         }
 
         const string change = "\n@* Changed in the host. *@\n";
-        var shippedView = Path.Combine(root, "Views", "ReportPage.cshtml");
+        var shippedView = Path.Combine(instance, "data", "templates", "Views", "ReportPage.cshtml");
         await File.AppendAllTextAsync(shippedView, change, TestContext.Current.CancellationToken);
         await File.AppendAllTextAsync(reportView, change, TestContext.Current.CancellationToken);
         await using (var app = await StartAsync(root, export))
@@ -347,7 +347,7 @@ public sealed class DownstreamHostTests
 
     private static string Shipped(string path)
     {
-        using var reader = new StreamReader(new ManifestEmbeddedFileProvider(typeof(UmbracoAppHost.Reports.ReportsPlugin).Assembly).GetFileInfo(path).CreateReadStream());
+        using var reader = new StreamReader(UmbracoAppHost.Themes.ThemeLibrary.For(typeof(UmbracoAppHost.Reports.ReportsPlugin)).Files.GetFileInfo(path).CreateReadStream());
         return reader.ReadToEnd();
     }
 

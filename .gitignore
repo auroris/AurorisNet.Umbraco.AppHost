@@ -18,3 +18,4 @@ reference/
 /plugins/**/App_Data/
 /tests/**/appsettings-schema*.json
 /tests/**/umbraco-package-schema.json
+/Directory.Build.user.props

@@ -8,40 +8,46 @@ namespace UmbracoAppHost.Themes;
 /// <summary>
 /// A Razor class library that ships a theme. Register one in DI beside the library's <see cref="SiteTheme"/>, and a
 /// site referencing it gets the assembly's embedded <c>Views/</c> as this library's own views are supplied: Razor finds
-/// them, and the top-level ones are written to the host's Views folder before uSync imports. A new site's working
+/// them, and the top-level ones are written to the instance template store before uSync imports. A new site's working
 /// export also receives the assembly's embedded <c>uSync/</c> files at paths that neither this library nor the host's
 /// export ship. The library's project sets <c>GenerateEmbeddedFilesManifest</c> and embeds both folders.
 /// </summary>
-public sealed class ThemeLibrary(Assembly assembly)
+public sealed record ThemeLibrary(Assembly Assembly, string? Feature)
 {
-    public Assembly Assembly { get; } = assembly;
+    public ThemeLibrary(Assembly assembly) : this(assembly, null) { }
 
-    internal IFileProvider Files { get; } = new ManifestEmbeddedFileProvider(assembly);
+    internal string Name => Assembly.GetName().Name + (Feature is null ? "" : "." + Feature);
+    internal IFileProvider Files => Provider();
 
-    internal static void Register(IServiceCollection services, Assembly assembly)
+    internal IFileProvider Provider(string? directory = null)
     {
-        if (HasEmbeddedContent(assembly)
-            && !services.Any(d => d.ServiceType == typeof(ThemeLibrary) && d.ImplementationInstance is ThemeLibrary existing && existing.Assembly == assembly))
-            services.AddSingleton(new ThemeLibrary(assembly));
-
-        if (HasEmbeddedDirectory(assembly, "Schema")
-            && !services.Any(d => d.ServiceType == typeof(PackageDefinitions) && d.ImplementationInstance is PackageDefinitions existing && existing.Assembly == assembly))
-            services.AddSingleton<PackageDefinitions>(new HostPackageDefinitions(assembly));
-    }
-
-    internal static bool HasEmbeddedDirectory(Assembly assembly, string directory)
-    {
+        var prefix = Feature is null ? "" : "Features/" + Feature;
+        if (directory is not null) prefix = (prefix + "/" + directory).TrimStart('/');
         try
         {
-            var provider = new ManifestEmbeddedFileProvider(assembly);
-            return provider.GetDirectoryContents(directory).Exists;
+            return prefix.Length == 0 ? new ManifestEmbeddedFileProvider(Assembly)
+                : new ManifestEmbeddedFileProvider(Assembly, prefix);
         }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
+        catch (InvalidOperationException) { return new NullFileProvider(); }
     }
 
-    internal static bool HasEmbeddedContent(Assembly assembly)
-        => HasEmbeddedDirectory(assembly, "Views") || HasEmbeddedDirectory(assembly, "uSync");
+    internal static ThemeLibrary For(Type plugin) => new(plugin.Assembly, plugin.Assembly == typeof(IAppHostPlugin).Assembly
+        ? plugin.Namespace![(typeof(IAppHostPlugin).Namespace!.Length + 1)..] : null);
+
+    internal bool Has(string directory) => Files.GetDirectoryContents(directory).Exists;
+    internal static void Register(IServiceCollection services, Assembly assembly) => Register(services, new ThemeLibrary(assembly));
+
+    internal static void Register(IServiceCollection services, ThemeLibrary library)
+    {
+        if (library.Assembly == typeof(IAppHostPlugin).Assembly && library.Feature is null) return;
+        if ((library.Has("Views") || library.Has("uSync"))
+            && !services.Any(d => d.ImplementationInstance is ThemeLibrary existing && existing == library))
+            services.AddSingleton(library);
+        if (library.Has("Schema")
+            && !services.Any(d => d.ImplementationInstance is HostPackageDefinitions existing && existing.Library == library))
+            services.AddSingleton<PackageDefinitions>(new HostPackageDefinitions(library));
+    }
+
+    internal static bool HasEmbeddedDirectory(Assembly assembly, string directory) => new ThemeLibrary(assembly).Has(directory);
+    internal static bool HasEmbeddedContent(Assembly assembly) => HasEmbeddedDirectory(assembly, "Views") || HasEmbeddedDirectory(assembly, "uSync");
 }

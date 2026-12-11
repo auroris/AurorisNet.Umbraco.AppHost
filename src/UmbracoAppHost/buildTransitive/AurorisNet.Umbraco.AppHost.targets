@@ -14,5 +14,4 @@
       <None Include="@(_AppHostSiteSchema)" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
-  <Import Project="..\build\Microsoft.AspNetCore.StaticWebAssets.props" Condition="Exists('..\build\Microsoft.AspNetCore.StaticWebAssets.props')" />
 </Project>

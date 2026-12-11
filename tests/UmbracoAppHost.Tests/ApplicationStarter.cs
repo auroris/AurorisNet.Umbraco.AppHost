@@ -22,8 +22,8 @@ internal static class ApplicationStarter
     /// <summary>The Orders form page's Tabular form block, which edits the order's lines.</summary>
     public static readonly Guid FormLinesBlockKey = Key("sample:orders-form:lines");
 
-    /// <summary>The library's saved export, which the build copies beside the tests.</summary>
-    public static string Export => Path.Combine(AppContext.BaseDirectory, "uSync");
+    /// <summary>The enabled features’ saved export.</summary>
+    public static string Export => ReferenceExport.Root;
 
     /// <summary>The reference sample site's saved export (<c>src/UmbracoAppHost.Web/uSync</c>).</summary>
     public static string SampleExport => Path.Combine(TestSite.FindProjectFolder(typeof(Program).Assembly)!, "uSync");

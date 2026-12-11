@@ -1,4 +1,4 @@
-using System.Reflection;
+using UmbracoAppHost.Themes;
 using Microsoft.Extensions.FileProviders;
 
 namespace UmbracoAppHost.Hosting;
@@ -10,7 +10,7 @@ internal static partial class ReinstallFiles
     /// <paramref name="hostExport"/> at a path the library does not ship, then the same of each theme library's export.
     /// Existing files are never overwritten.
     /// </summary>
-    internal static void EnsureWorkingCopy(IReadOnlyList<Assembly> foundation, string destination, string? hostExport, ILogger logger, IEnumerable<IFileProvider> libraries)
+    internal static void EnsureWorkingCopy(IReadOnlyList<ThemeLibrary> foundation, string destination, string? hostExport, ILogger logger, IEnumerable<IFileProvider> libraries)
     {
         const string marker = "usync.config";
         var markerPath = Path.Combine(destination, marker);
@@ -18,7 +18,7 @@ internal static partial class ReinstallFiles
         var shipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var relationships = ContentTypeRelationships.Read(foundation);
         foreach (var assembly in foundation.Distinct().Where(assembly => HasEmbeddedDirectory(assembly, "uSync")))
-            CopyDirectory(new ManifestEmbeddedFileProvider(assembly, "uSync"), "/", destination);
+            CopyDirectory(assembly.Provider("uSync"), "/", destination);
         if (hostExport is not null)
         {
             var working = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination)) + Path.DirectorySeparatorChar;

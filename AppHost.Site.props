@@ -1,20 +1,10 @@
 <Project>
-  <PropertyGroup Condition="'$(AppHostPackageVersion)' == ''">
-    <CompressionEnabled>false</CompressionEnabled>
-    <RazorCompileOnBuild>false</RazorCompileOnBuild>
-    <RazorCompileOnPublish>false</RazorCompileOnPublish>
-    <CopyRazorGenerateFilesToPublishDirectory>true</CopyRazorGenerateFilesToPublishDirectory>
+  <PropertyGroup>
+    <AppHostPackageVersion Condition="'$(AppHostPackageVersion)' == ''">1.0.0-alpha.5</AppHostPackageVersion>
   </PropertyGroup>
-  <Import Project="$(MSBuildThisFileDirectory)src/UmbracoAppHost/buildTransitive/AurorisNet.Umbraco.AppHost.props"
-          Condition="'$(AppHostPackageVersion)' == ''" />
-  <ItemGroup Condition="'$(AppHostPackageVersion)' == ''">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)src/UmbracoAppHost/UmbracoAppHost.csproj" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)plugins/ApplicationTheme/src/AppHost.ApplicationTheme.csproj" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)plugins/Authentication/src/AppHost.Authentication.csproj" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)plugins/BlockPreviews/src/AppHost.BlockPreviews.csproj" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)plugins/Pages/src/AppHost.Pages.csproj" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)plugins/PeoplePicker/src/AppHost.PeoplePicker.csproj" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)plugins/Reports/src/AppHost.Reports.csproj" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)plugins/WebsiteTheme/src/AppHost.WebsiteTheme.csproj" />
+  <Import Project="$(MSBuildThisFileDirectory)src/UmbracoAppHost/buildTransitive/AurorisNet.Umbraco.AppHost.targets" Condition="'$(UseAppHostSource)' == 'true'" />
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/UmbracoAppHost/UmbracoAppHost.csproj" Condition="'$(UseAppHostSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.AppHost" Version="$(AppHostPackageVersion)" Condition="'$(UseAppHostSource)' != 'true'" />
   </ItemGroup>
 </Project>

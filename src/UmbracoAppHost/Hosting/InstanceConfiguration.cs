@@ -55,7 +55,7 @@ internal static class InstanceConfiguration
                     CheckWritableDirectory(Path.Combine(root, name), $"the {name} folder", report!);
                 if (!builder.Configuration.GetValue<bool>("UmbracoAppHost:Upgrade:ReportOnly"))
                     CheckWritableDirectory(Path.Combine(root, "uSync"), "the uSync folder", report!);
-                CheckWritableDirectory(Path.Combine(builder.Environment.ContentRootPath, "Views"), "the application's Views folder", report!);
+                CheckWritableDirectory(Path.Combine(root, "data", "templates", "Views"), "the instance Views folder", report!);
             }
             throw;
         }

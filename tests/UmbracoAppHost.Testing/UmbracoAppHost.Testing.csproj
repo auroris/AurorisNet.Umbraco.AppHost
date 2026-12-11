@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <PackageId>AurorisNet.Umbraco.AppHost.Testing</PackageId>
     <Title>App Host Testing</Title>
-    <Description>Boots an AurorisNet.Umbraco.AppHost site on Kestrel with a fresh SQLite database and bundled AppBlocks.Testing clients for HTTP integration tests.</Description>
+    <Description>Boots an AurorisNet.Umbraco.AppHost site on Kestrel with a fresh SQLite database and AppBlocks.Testing clients for HTTP integration tests.</Description>
     <PackageTags>umbraco;apphost;testing</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
@@ -15,10 +15,9 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/UmbracoAppHost/UmbracoAppHost.csproj" />
-    <!-- The endpoint clients TestSite hands out, and TestSiteException, come from the bundled AppBlocks.Testing assembly. -->
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Testing/AppBlocks.Testing.csproj" />
-    <ProjectReference Include="@(BundledProject)" />
-    <AppHostPluginProject Include="../../plugins/PeoplePicker/testing/AppHost.PeoplePicker.Testing.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/src/AppBlocks.Testing/AppBlocks.Testing.csproj" Condition="'$(UseAppBlocksSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.AppBlocks.Testing" Condition="'$(UseAppBlocksSource)' != 'true'" />
+    <Compile Include="../../plugins/PeoplePicker/testing/*.cs" />
     <!-- TestSite reads the owners' effective account options, including programmatic overrides and disabled SSO providers. -->
     <ProjectReference Include="$(BreakGlassRoot)/src/AurorisNet.Umbraco.BreakGlass.csproj" Condition="'$(UseBreakGlassSource)' == 'true'" />
     <PackageReference Include="AurorisNet.Umbraco.BreakGlass" Condition="'$(UseBreakGlassSource)' != 'true'" />
@@ -33,13 +32,4 @@
     <None Update="appsettings-schema*.json;umbraco-package-schema.json" Pack="false" />
   </ItemGroup>
 
-  <!-- Visual Studio only schedules projects listed in its solution. A host's solution lists this project but not
-       AppBlocks.Testing or the library's own source dependencies, so build them here using normal project traversal. -->
-  <Target Name="BuildSourceDependenciesInVisualStudio" BeforeTargets="ResolveProjectReferences"
-          Condition="'$(BuildingInsideVisualStudio)' == 'true' and '$(DesignTimeBuild)' != 'true'">
-    <MSBuild Projects="@(ProjectReference)" Targets="Build" BuildInParallel="false"
-             Properties="Configuration=$(Configuration);BuildingInsideVisualStudio=false;BuildProjectReferences=true"
-             RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained" />
-  </Target>
-  <Import Project="../../build/BundleAppBlocks.targets" />
 </Project>

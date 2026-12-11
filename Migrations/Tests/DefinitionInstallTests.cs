@@ -1,3 +1,4 @@
+using UmbracoAppHost.Themes;
 using System.Xml.Linq;
 using AurorisNet.AppBlocks.Setup;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,7 +25,7 @@ public sealed class DefinitionInstallTests
 
     /// <summary>Every schema the reference site installs: its AppHost plugins' and each bundled AppBlocks project's.</summary>
     private static IEnumerable<XElement> SchemaDefinitions(string kind) =>
-        ReferenceFoundation.Assemblies.Where(assembly => ReinstallFiles.HasEmbeddedDirectory(assembly, "Schema")).Concat(BundledAppBlocks.Schemas)
+        ReferenceFoundation.Libraries.Where(assembly => ReinstallFiles.HasEmbeddedDirectory(assembly, "Schema")).Concat(BundledAppBlocks.Schemas.Select(a => new ThemeLibrary(a)))
             .SelectMany(assembly => new HostPackageDefinitions(assembly).Definitions(kind));
 
     /// <summary>Looks at the site when uSync reaches the first item it imports.</summary>
@@ -209,7 +210,7 @@ public sealed class DefinitionInstallTests
         Directory.CreateDirectory(folder);
         stale.Save(Path.Combine(folder, "appreport.config"));
         // A file the site added imports as it always did.
-        var kept = XElement.Load(Path.Combine(AppContext.BaseDirectory, "uSync", "ContentTypes", "navigationmenu.config"));
+        var kept = XElement.Load(Path.Combine(ReferenceExport.Root, "ContentTypes", "navigationmenu.config"));
         var name = "Site renamed menu";
         kept.Element("Info")!.Element("Name")!.Value = name;
         kept.Save(Path.Combine(folder, "navigationmenu.config"));

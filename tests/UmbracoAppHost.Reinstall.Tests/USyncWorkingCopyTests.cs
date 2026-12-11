@@ -49,7 +49,7 @@ public sealed class USyncWorkingCopyTests
             var working = Path.Combine(root.FullName, "working");
             var export = Path.Combine(root.FullName, "export");
             var marker = Path.Combine(working, "usync.config");
-            void Copy() => ReinstallFiles.EnsureWorkingCopy(ReferenceFoundation.Assemblies, working, export, NullLogger.Instance, []);
+            void Copy() => ReinstallFiles.EnsureWorkingCopy(ReferenceFoundation.Libraries, working, export, NullLogger.Instance, []);
 
             // The host export is unavailable on the first attempt, after the packaged files were copied.
             Assert.Throws<DirectoryNotFoundException>(Copy);

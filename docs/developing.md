@@ -1,27 +1,26 @@
 # Developing
 
-Building requires the .NET 10 SDK, PowerShell 7, and Node.js 20.19 or later in 20.x, 22.13 or later in 22.x, or 24 or later. Clone the following repositories beside AppHost.
+Building requires the .NET 10 SDK, PowerShell 7, and Node.js 20.19 or later in 20.x, 22.13 or later in 22.x, or 24 or later. The normal build restores the package versions in Directory.Packages.props. To co-edit a dependency, clone it beside AppHost and enable its switch in an untracked Directory.Build.user.props.
 
-| Sibling checkout | Folder property | Source switch (default `true`) |
+| Sibling checkout | Folder property | Opt-in source switch |
 |---|---|---|
-| `../AurorisNet.Umbraco.AppBlocks` | `AppBlocksRoot` | Always built from source |
+| `../AurorisNet.Umbraco.AppBlocks` | `AppBlocksRoot` | `UseAppBlocksSource` |
 | `../AurorisNet.Umbraco.ApplicationVirtualPathFix` | `ApplicationVirtualPathFixRoot` | `UseApplicationVirtualPathFixSource` |
 | `../AurorisNet.Umbraco.CultureFallback` | `CultureFallbackRoot` | `UseCultureFallbackSource` |
 | `../AurorisNet.Umbraco.DisableTelemetry` | `DisableTelemetryRoot` | `UseDisableTelemetrySource` |
 | `../AurorisNet.Umbraco.BreakGlass` | `BreakGlassRoot` | `UseBreakGlassSource` |
 | `../AurorisNet.Umbraco.IdentityServer.SSO` | `IdentityServerSsoRoot` | `UseIdentityServerSsoSource` |
 | `../AurorisNet.Umbraco.IdentityServer.Directory` | `IdentityServerDirectoryRoot` | `UseIdentityServerDirectorySource` |
-| `../AurorisNet.IdentityServer` | `IdentityServerRoot` | `UseIdentityServerSource` (defaults to `UseIdentityServerDirectorySource` for PeoplePicker) |
+| `../AurorisNet.IdentityServer` | `IdentityServerRoot` | `UseIdentityServerSource` |
 
-Pass `-p:UseBreakGlassSource=false` (etc.) to use the NuGet versions listed in `Directory.Packages.props` instead. The build verifies that `AppBlocks` uses the same `Microsoft.Data.Sqlite` and `Microsoft.Extensions.FileProviders.Embedded` versions as AppHost.
-
-To bundle or drop an AppBlocks project, edit its `BundledProject` (or `AppBlocksPackProject`) item in `src/UmbracoAppHost/UmbracoAppHost.csproj`. The tests and `Migrations/Tests/Test-Package.ps1` read that list and check every bundled project with a `Schema` folder. The reference site must reference the project. The release fingerprint covers host-owned definitions only, so bundling an AppBlocks project leaves the values in `FoundationFingerprintTests` unchanged.
+A command-line MSBuild property also selects the source dependency for that invocation, for example `-p:UseAppBlocksSource=true`. Every retained AppBlocks feature is an ordinary project or NuGet reference in UmbracoAppHost.csproj.
 
 ## Build, test, and pack
 
-The reference site composes the seven AppHost plugins. Each plugin project builds against core and declares its own dependencies. Core owns the reinstall implementation and SQL script. Its integration tests run in the separate reinstall project. See [Plugin contracts](plugins.md).
+The reference site uses the host assembly, which includes its seven feature composers. Core owns the reinstall implementation and SQL script. Its integration tests run in the separate reinstall project. See [Plugin contracts](plugins.md).
 
 ```powershell
+./build/Build-Frontends.ps1
 dotnet build UmbracoAppHost.slnx
 dotnet test --project tests/UmbracoAppHost.Tests/UmbracoAppHost.Tests.csproj
 dotnet test --project tests/UmbracoAppHost.Reinstall.Tests/UmbracoAppHost.Reinstall.Tests.csproj
@@ -30,11 +29,7 @@ dotnet test --project tests/UmbracoAppHost.Reinstall.Tests/UmbracoAppHost.Reinst
 ./tests/test-frontend.ps1 -Plugin WebsiteTheme
 ./tests/test-plugin-contracts.ps1
 
-# Use the same published dependencies as release CI.
-$env:UseBreakGlassSource = 'false'
-$env:UseIdentityServerSsoSource = 'false'
-$env:UseIdentityServerDirectorySource = 'false'
-$env:UseApplicationVirtualPathFixSource = 'false'
+# Pack against the pinned dependencies.
 dotnet pack src/UmbracoAppHost/UmbracoAppHost.csproj -c Release -o artifacts/packages
 dotnet pack tests/UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj -c Release -o artifacts/packages
 dotnet pack ../AurorisNet.Umbraco.CultureFallback/src/AurorisNet.Umbraco.CultureFallback.csproj -c Release -o artifacts/packages

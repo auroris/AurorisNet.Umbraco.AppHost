@@ -13,7 +13,7 @@ public sealed class TabularBlockTests
         var key = BlockDefinitionKeys.Key(BlockDefinitionKeys.TabularAlias).ToString();
         foreach (var file in new[] { "ApplicationApplicationBlocks.config", "WebsiteBlocks.config" })
         {
-            var config = JsonNode.Parse(XElement.Load(Path.Combine(AppContext.BaseDirectory, "uSync", "DataTypes", file)).Element("Config")!.Value)!;
+            var config = JsonNode.Parse(XElement.Load(Path.Combine(ReferenceExport.Root, "DataTypes", file)).Element("Config")!.Value)!;
             var blocks = config["blocks"]!.AsArray();
             var block = blocks.Single(b => b!["contentElementTypeKey"]!.GetValue<string>() == key)!;
             Assert.Equal("Tabular form", block["label"]!.GetValue<string>());

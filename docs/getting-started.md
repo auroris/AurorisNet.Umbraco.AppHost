@@ -77,10 +77,10 @@ MyHost\
     Program.cs
     appsettings.json          InstanceRoot and the host's settings
     uSync\                    the host's committed export: content, dictionary keys, templates
-    Views\                    the host's templates, beside copies of the library's views
+    Views\                    site-authored templates and partials
       _ViewImports.cshtml     the library's imports, copied when the project is created
     Schema\sqlite\, Schema\sqlserver\   the host's tables, when it has a database of its own
-  instance\                   git-ignored: instance.json, data\, media\ and the working uSync\
+  instance\                   git-ignored: instance.json, data\templates\Views\, media\ and the working uSync\
 ```
 
 The project file references the library in the checkout of this repository:
@@ -98,15 +98,13 @@ The project file references the library in the checkout of this repository:
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../AurorisNet.Umbraco.AppHost/src/UmbracoAppHost/UmbracoAppHost.csproj" />
-    <ProjectReference Include="../../../AurorisNet.Umbraco.AppHost/plugins/Pages/src/AppHost.Pages.csproj" />
-    <ProjectReference Include="../../../AurorisNet.Umbraco.AppHost/plugins/WebsiteTheme/src/AppHost.WebsiteTheme.csproj" />
   </ItemGroup>
 </Project>
 ```
 
 The Razor settings publish templates as files and compile them when they are first rendered,
 which Umbraco needs for templates edited in the backoffice. In Visual Studio, add the library to
-the host's solution with **Add > Existing Project**. A source host selects the plugins it uses. This example installs the page model and the website theme. The aggregate NuGet package includes all plugins. See [Plugin contracts](plugins.md).
+the host's solution with **Add > Existing Project**. The project and NuGet package both include the seven feature composers. Use Umbraco’s `DisableComposer` attribute for features the site does not use. See [Plugin contracts](plugins.md).
 
 Copy the library's `_ViewImports.cshtml` when you create the project, and commit it. It gives
 the Razor editor Umbraco's imports before the first run. Each view declares the services it consumes.
@@ -224,11 +222,7 @@ relative paths in the project's `uSync/`. Use the [capture command](usync-export
 to preview and copy selected project exports. Leave out `usync.config` and the library's
 definitions. A template is its registration under `Templates/` plus its view in `Views/`.
 
-At every start the host rewrites the views the library ships when the copies in `Views/` differ,
-so an upstream change to a view arrives with the rebuild. Commit the copies with the upstream
-change that brought them, unless the host embeds its own `Views/`: such a host is a theme library
-itself, so it embeds and publishes only its own views and leaves the copies out of commits, or
-they would ship as its own. The host's other views are left alone.
+Commit site-authored views under `Views/`. AppHost seeds published views and package templates into `data/templates/Views` under the instance root. A changed site template updates the instance copy when the site restarts.
 
 ### Bring an upstream change down
 
@@ -287,7 +281,7 @@ so the published site carries them.
 `Program.cs` does, on a free loopback port with a new database and instance folder under a
 temporary directory, and waits for the unattended install. It signs in members and backoffice
 users and hands out clients that drive forms, attachments, tabular rows and reports over HTTP.
-The clients and `TestSiteException` come from the `AppBlocks.Testing` assembly bundled in `AurorisNet.Umbraco.AppHost.Testing`. These helpers work with any test framework.
+The clients and `TestSiteException` come from the `AurorisNet.Umbraco.AppBlocks.Testing` dependency of `AurorisNet.Umbraco.AppHost.Testing`. These helpers work with any test framework.
 
 ### Set up the test project
 

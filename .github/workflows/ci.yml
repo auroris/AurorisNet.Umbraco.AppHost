@@ -18,6 +18,7 @@ defaults:
     shell: pwsh
 
 env:
+  RestoreAdditionalProjectSources: ${{ vars.AURORIS_DEPENDENCY_SOURCE }}
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
   TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
@@ -40,7 +41,6 @@ jobs:
           $scope = if ($env:BASE_SHA) { @{ Base = $env:BASE_SHA; Site = $true } } else { @{ All = $true } }
           $checks = @(
             ./tests/test-changed.ps1 @scope -List | ForEach-Object { @{ kind = 'dotnet'; path = $_ } }
-            ./tests/test-changed.ps1 @scope -ListBuild | ForEach-Object { @{ kind = 'plugin'; path = $_ } }
             ./tests/test-changed.ps1 @scope -ListFrontend | ForEach-Object { @{ kind = 'frontend'; path = $_ } }
           )
           if ($checks.Count) { $checks += @{ kind = 'pack'; path = 'package install' } }
@@ -61,34 +61,22 @@ jobs:
     env:
       CHECK_PATH: ${{ matrix.path }}
       DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
-      # Build AppBlocks from its sibling checkout and restore the other libraries from NuGet.
-      UseBreakGlassSource: 'false'
-      UseDisableTelemetrySource: 'false'
-      UseIdentityServerSsoSource: 'false'
-      UseIdentityServerDirectorySource: 'false'
-      UseApplicationVirtualPathFixSource: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Fetch source packages
-        run: |
-          git clone --depth 1 --branch main "$env:GITHUB_SERVER_URL/auroris/AurorisNet.Umbraco.AppBlocks.git" ../AurorisNet.Umbraco.AppBlocks
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          git clone --depth 1 --branch main "$env:GITHUB_SERVER_URL/auroris/AurorisNet.Umbraco.CultureFallback.git" ../AurorisNet.Umbraco.CultureFallback
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          git -C ../AurorisNet.Umbraco.AppBlocks log -1 --format="AppBlocks main at %H" >> $env:GITHUB_STEP_SUMMARY
-
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
-      # The library's build runs the Frontend build, which needs Node.js.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '24'
+
+      - name: Build host frontend assets
+        run: ./build/Build-Frontends.ps1
 
       # A Dependabot update changes package versions only, so its run leaves out the tests that each install a site of
       # their own. The installs the other tests share still take the new versions through an install and a first-boot
@@ -98,10 +86,6 @@ jobs:
         run: |
           $exclude = if ($env:DEPENDABOT -eq 'true') { 'Category=OwnInstall' } else { @() }
           ./tests/test-parallel.ps1 -Project $env:CHECK_PATH -Shards 3 -ExcludeTrait $exclude
-
-      - name: Build plugin
-        if: matrix.kind == 'plugin'
-        run: dotnet build $env:CHECK_PATH --nologo
 
       - name: Test isolated frontend
         if: matrix.kind == 'frontend'
@@ -115,8 +99,6 @@ jobs:
             dotnet pack $project -c Release -o artifacts/packages
             if ($LASTEXITCODE -ne 0) { throw "Could not pack $project." }
           }
-          dotnet pack ../AurorisNet.Umbraco.CultureFallback/src/AurorisNet.Umbraco.CultureFallback.csproj -c Release -o artifacts/packages
-          if ($LASTEXITCODE) { throw 'Could not pack CultureFallback.' }
           $package = (Get-Item artifacts/packages/AurorisNet.Umbraco.AppHost.[0-9]*.nupkg).FullName
           ./Migrations/Tests/Test-Package.ps1 $package
           ./Migrations/Tests/Test-PackageInstall.ps1 $package

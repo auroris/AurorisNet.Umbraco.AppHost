@@ -17,7 +17,7 @@ try {
     $sources = @()
     $mappings = @()
     $assigned = @{}
-    $bundled = @(Get-ChildItem "$PSScriptRoot/../../plugins/*/src/AppHost.*.csproj" | ForEach-Object { "AurorisNet.Umbraco." + $_.BaseName })
+    $bundled = @(Get-ChildItem "$PSScriptRoot/../../plugins/*/src/*Plugin.cs" | ForEach-Object { "AurorisNet.Umbraco.AppHost." + $_.Directory.Parent.Name })
     foreach ($dir in @($packageFile.DirectoryName, $DependencyFeed | Where-Object { $_ } | Select-Object -Unique)) {
         $dir = (Resolve-Path -LiteralPath $dir).Path
         $id = 'local' + $sources.Count
@@ -29,13 +29,18 @@ try {
                 $reader = [IO.StreamReader]::new($spec.Open())
                 try { $name = ([xml]$reader.ReadToEnd()).package.metadata.id } finally { $reader.Dispose() }
             } finally { $zip.Dispose() }
-            if ($name -in $bundled -or $name -like 'AurorisNet.Umbraco.AppBlocks*' -or $assigned.ContainsKey($name)) { continue }
+            if ($name -in $bundled -or $assigned.ContainsKey($name)) { continue }
             $assigned[$name] = $true
             '<package pattern="' + [Security.SecurityElement]::Escape($name) + '" />'
         }
         if ($patterns) { $mappings += '<packageSource key="' + $id + '">' + ($patterns -join '') + '</packageSource>' }
     }
-    $blocked = @('AurorisNet.Umbraco.AppBlocks*') + $bundled | ForEach-Object { '<package pattern="' + $_ + '" />' }
+    foreach ($candidate in ($env:RestoreAdditionalProjectSources -split ';' | Where-Object { $_ })) {
+        $id = 'candidate' + $sources.Count
+        $sources += '<add key="' + $id + '" value="' + [Security.SecurityElement]::Escape($candidate) + '" />'
+        $mappings += '<packageSource key="' + $id + '"><package pattern="*" /></packageSource>'
+    }
+    $blocked = $bundled | ForEach-Object { '<package pattern="' + $_ + '" />' }
     @"
 <configuration>
   <packageSources><clear />$($sources -join '')
@@ -77,7 +82,7 @@ try {
         # Reused MSBuild nodes can keep Umbraco task DLLs in this temporary cache locked on Windows.
         Invoke-DotNet restore $project --disable-build-servers --packages "$scratch/packages" --configfile NuGet.Config
         $assets = Get-Content -Raw "$name/obj/project.assets.json" | ConvertFrom-Json -AsHashtable
-        if ($assets.libraries.Keys -like 'AurorisNet.Umbraco.AppBlocks*' -or @($assets.libraries.Keys | Where-Object { $_.Split('/')[0] -in $bundled }).Count -or $assets.libraries.Values.type -contains 'project') {
+        if (!($assets.libraries.Keys -like 'AurorisNet.Umbraco.AppBlocks/*') -or @($assets.libraries.Keys | Where-Object { $_.Split('/')[0] -in $bundled }).Count -or $assets.libraries.Values.type -contains 'project') {
             throw "The $name consumer restored a bundled component or a project reference."
         }
         $output = "$scratch/out-$name"

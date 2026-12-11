@@ -233,17 +233,6 @@ function Publish-Reference([string] $RepositoryRoot, [string] $Project, [string]
     if (!(Test-Path -LiteralPath (Join-Path $root "app/$Assembly") -PathType Leaf)) {
         throw "The published application has no $Assembly. Pass -Assembly with the file name of the project's output assembly."
     }
-    # Every start rewrites the views the library ships when the content root's copies differ, and an update refuses
-    # a shipped file that changed, so the build carries the library's views whatever the project folder held.
-    $published = Join-Path $root app
-    Initialize-ViewImports $RepositoryRoot $published
-    foreach ($view in Get-EmbeddedThemeViews $published $Assembly) {
-        $target = Get-SafePath $published "Views/$($view.Name)"
-        $embeddedHash = Get-NormalizedTextHash ([Text.Encoding]::UTF8.GetString($view.Bytes))
-        if ((Test-Path -LiteralPath $target) -and (Get-TextHash $target) -eq $embeddedHash) { continue }
-        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
-        [IO.File]::WriteAllBytes($target, $view.Bytes)
-    }
     # The build folder is self-contained: the scripts inside it create and update sites without this checkout.
     foreach ($file in @('new-site.ps1', 'update-site.ps1', 'refresh-definitions.ps1')) { Copy-Item (Join-Path $RepositoryRoot $file) $root }
     Copy-Tree (Join-Path $RepositoryRoot deployment) (Join-Path $root deployment)
@@ -263,7 +252,7 @@ function Publish-Reference([string] $RepositoryRoot, [string] $Project, [string]
     }
     $changed = @($sources | Where-Object { $_.workingTreeChanges } | ForEach-Object { $_.name })
     Write-JsonFile (Join-Path $root build.json) ([ordered]@{
-        schemaVersion = 3; id = $id; createdUtc = [DateTime]::UtcNow.ToString('O'); umbraco = $umbraco
+        schemaVersion = 3; embeddedFoundation = $true; id = $id; createdUtc = [DateTime]::UtcNow.ToString('O'); umbraco = $umbraco
         project = [IO.Path]::GetFileName($Project); assembly = $Assembly
         # The published project's checkout, as earlier scripts recorded it; null where git could not say.
         source = [ordered]@{ revision = $revision; workingTreeChanges = if ($sources.Count -gt 0) { [bool]$sources[0].workingTreeChanges } else { $null } }

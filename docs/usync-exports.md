@@ -104,11 +104,7 @@ The merged child entries carry the sort positions from their source files. Umbra
 
 If a host sets `AppBlocks:Documents:AllowAllTemplates` to `false`, Reports supplies the TabularPaperReport template, which prints the rows and columns from the published data source. A paper report saved with the earlier ReportPage template uses the same table. Hosts can allow additional templates through their own paperReport export.
 
-The host also writes the views the library ships to the project's `Views/` folder before the
-import, so Umbraco finds a Razor file for every template registration. At each later start it
-rewrites a shipped view that differs from the library's; when theme libraries ship a view of the
-same name, the last registered one's is the only one written. `_ViewImports.cshtml` is written only
-when it is missing, and a project's other views are left alone.
+Before uSync imports template registrations, AppHost seeds the instance’s `data/templates/Views` directory from the selected libraries and site-authored views. For matching paths the site wins, followed by the last registered theme and the feature defaults.
 
 Umbraco's installer creates English, so that its content cache can start before uSync runs. Set
 `Umbraco:CMS:InstallDefaultData:Languages` to install other languages. uSync then imports the

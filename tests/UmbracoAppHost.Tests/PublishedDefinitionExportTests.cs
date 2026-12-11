@@ -8,7 +8,7 @@ public sealed class PublishedDefinitionExportTests
     public void Every_document_type_group_has_its_own_database_identity()
     {
         // The export's types and the schemas', which a site has together. A type in both is the same type, with the same groups.
-        var types = Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "uSync", "ContentTypes"), "*.config").Select(XElement.Load)
+        var types = Directory.EnumerateFiles(Path.Combine(ReferenceExport.Root, "ContentTypes"), "*.config").Select(XElement.Load)
             .Concat(DefinitionOwnershipTests.SchemaDefinitions("ContentTypes"))
             .DistinctBy(type => DefinitionOwnershipTests.Alias(type));
         var groups = types.SelectMany(type => type.Element("Tabs")?.Elements("Tab").Select(tab => new {

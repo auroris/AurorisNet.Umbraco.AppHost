@@ -16,9 +16,9 @@ public sealed class AppBlocksDefinitions(IEnumerable<PackageDefinitions> schemas
     /// </summary>
     public IReadOnlyDictionary<Guid, string> SiteOwned { get; } = siteOwned.ToDictionary(item => item.Key, item => item.Path);
 
-    internal IReadOnlyList<PackageDefinitions> Packages { get; } = schemas.DistinctBy(schema => schema.Assembly).ToArray();
+    internal IReadOnlyList<PackageDefinitions> Packages { get; } = schemas.Distinct().ToArray();
 
-    private readonly Lazy<HashSet<Guid>> keys = new(() => [.. schemas.DistinctBy(schema => schema.Assembly)
+    private readonly Lazy<HashSet<Guid>> keys = new(() => [.. schemas.Distinct()
         .SelectMany(schema => schema.Definitions("ContentTypes").Concat(schema.Definitions("DataTypes")))
         .Select(PackageDefinitions.Key)]);
 

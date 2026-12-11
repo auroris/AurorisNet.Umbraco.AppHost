@@ -1,18 +1,19 @@
 <Project>
+  <Import Project="Directory.Build.user.props" Condition="Exists('Directory.Build.user.props')" />
   <PropertyGroup>
     <AppBlocksRoot Condition="'$(AppBlocksRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.AppBlocks'))</AppBlocksRoot>
     <CultureFallbackRoot Condition="'$(CultureFallbackRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.CultureFallback'))</CultureFallbackRoot>
-    <UseCultureFallbackSource Condition="'$(UseCultureFallbackSource)' == ''">true</UseCultureFallbackSource>
+    <UseCultureFallbackSource Condition="'$(UseCultureFallbackSource)' == ''">false</UseCultureFallbackSource>
     <DisableTelemetryRoot Condition="'$(DisableTelemetryRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.DisableTelemetry'))</DisableTelemetryRoot>
-    <UseDisableTelemetrySource Condition="'$(UseDisableTelemetrySource)' == ''">true</UseDisableTelemetrySource>
+    <UseDisableTelemetrySource Condition="'$(UseDisableTelemetrySource)' == ''">false</UseDisableTelemetrySource>
     <BreakGlassRoot Condition="'$(BreakGlassRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.BreakGlass'))</BreakGlassRoot>
-    <UseBreakGlassSource Condition="'$(UseBreakGlassSource)' == ''">true</UseBreakGlassSource>
+    <UseBreakGlassSource Condition="'$(UseBreakGlassSource)' == ''">false</UseBreakGlassSource>
     <IdentityServerSsoRoot Condition="'$(IdentityServerSsoRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.IdentityServer.SSO'))</IdentityServerSsoRoot>
-    <UseIdentityServerSsoSource Condition="'$(UseIdentityServerSsoSource)' == ''">true</UseIdentityServerSsoSource>
+    <UseIdentityServerSsoSource Condition="'$(UseIdentityServerSsoSource)' == ''">false</UseIdentityServerSsoSource>
     <IdentityServerDirectoryRoot Condition="'$(IdentityServerDirectoryRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.IdentityServer.Directory'))</IdentityServerDirectoryRoot>
-    <UseIdentityServerDirectorySource Condition="'$(UseIdentityServerDirectorySource)' == ''">true</UseIdentityServerDirectorySource>
+    <UseIdentityServerDirectorySource Condition="'$(UseIdentityServerDirectorySource)' == ''">false</UseIdentityServerDirectorySource>
     <IdentityServerRoot Condition="'$(IdentityServerRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.IdentityServer'))</IdentityServerRoot>
-    <UseIdentityServerSource Condition="'$(UseIdentityServerSource)' == ''">$(UseIdentityServerDirectorySource)</UseIdentityServerSource>
+    <UseIdentityServerSource Condition="'$(UseIdentityServerSource)' == ''">false</UseIdentityServerSource>
     <!-- A missing sibling checkout is otherwise only a warning, and the build silently ships without that feature. -->
     <MSBuildWarningsAsErrors>$(MSBuildWarningsAsErrors);MSB9008</MSBuildWarningsAsErrors>
   </PropertyGroup>
@@ -20,7 +21,7 @@
        AurorisNet.Umbraco.AppHost.Testing. They always carry the same version, because the testing package
        applies the host's registrations by reflection. The other projects build exactly as before. -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'UmbracoAppHost' or '$(MSBuildProjectName)' == 'UmbracoAppHost.Testing'">
-    <Version Condition="'$(AppHostBundleVersion)' == ''">1.0.0-alpha.1</Version>
+    <Version Condition="'$(AppHostBundleVersion)' == ''">1.0.0-alpha.5</Version>
     <Version Condition="'$(AppHostBundleVersion)' != ''">$(AppHostBundleVersion)</Version>
     <PackageVersion Condition="'$(AppHostBundleVersion)' != ''">$(AppHostBundleVersion)</PackageVersion>
     <Authors>auroris</Authors>

@@ -107,7 +107,7 @@ public static class UmbracoAppHostExtensions
         var registrations = builder.Services.Select(service => service.ImplementationInstance)
             .OfType<AppHostPluginRegistration>().ToArray();
         builder.Services.AddSingleton(registrations);
-        var foundation = registrations.Select(registration => registration.Plugin.GetType().Assembly).Distinct().ToArray();
+        var foundation = registrations.Select(registration => ThemeLibrary.For(registration.Plugin.GetType())).Distinct().ToArray();
         ReinstallPlugin.Register(builder, managed, new ReinstallBaseline(foundation), AppBlocksDefinitionImport.Skipped);
         SharedViews.Configure(builder.Services);
         // Umbraco initializes publication state before uSync imports, so installation needs a
@@ -126,6 +126,7 @@ public static class UmbracoAppHostExtensions
         });
         builder.Services.AddSingleton(provider => new StartupMaterializer(
             provider.GetRequiredService<IWebHostEnvironment>(),
+            provider.GetRequiredService<InstanceViews>(),
             configuration,
             provider.GetRequiredService<IOptions<uSyncSettings>>(),
             provider.GetRequiredService<ILoggerFactory>(),
@@ -172,7 +173,7 @@ public static class UmbracoAppHostExtensions
                 services.GetRequiredService<SiteThemeCatalog>().Themes.Count == 0
                     ? native : ActivatorUtilities.CreateInstance<AppHostDocumentPresentation>(services));
         foreach (var registration in registrations) registration.Plugin.ConfigureServices(builder, configuration);
-        PluginDiscovery.ApplySelection(builder, foundation);
+        PluginDiscovery.ApplySelection(builder, registrations.Select(r => r.Plugin.GetType()).ToHashSet());
         return builder;
     }
 
@@ -215,7 +216,7 @@ public static class UmbracoAppHostExtensions
             Umbraco.Cms.Core.DependencyInjection.StaticServiceProvider.Instance = app.Services;
             var working = Path.Combine(instance.Root, "uSync");
             var hostExport = USyncFiles.HostExport(app.Configuration, app.Environment.ContentRootPath, working);
-            var themes = app.Services.GetServices<ThemeLibrary>().Select(theme => theme.Assembly);
+            var themes = app.Services.GetServices<ThemeLibrary>();
             try
             {
                 await ReinstallPlugin.PrepareAsync(app, instance.Root, instance.ManagedSqliteFile is not null, hostExport, themes, folder =>

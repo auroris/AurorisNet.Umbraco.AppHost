@@ -11,7 +11,7 @@ using CmsEnvironment = Umbraco.Cms.Core.Hosting.IHostingEnvironment;
 
 namespace UmbracoAppHost.Hosting;
 
-internal sealed class UmbracoStartupCheck(CmsEnvironment cms, IWebHostEnvironment web, ILoggingConfiguration logs,
+internal sealed class UmbracoStartupCheck(CmsEnvironment cms, InstanceViews views, ILoggingConfiguration logs,
     IOptions<RuntimeSettings> runtime, RuntimeModeValidatorCollection validators, IDbProviderFactoryCreator providers,
     IOptionsMonitor<ConnectionStrings> database, ILogger<UmbracoStartupCheck> logger) : IAppHostStartupCheck
 {
@@ -20,7 +20,7 @@ internal sealed class UmbracoStartupCheck(CmsEnvironment cms, IWebHostEnvironmen
         CheckFolder(() => cms.LocalTempPath, "Umbraco’s local cache folder (normally app/umbraco/Data/TEMP, selected by Umbraco:CMS:Hosting:LocalTempStorageLocation)", report);
         CheckFolder(() => cms.TemporaryFileUploadPath, "Umbraco’s temporary upload folder (normally app/umbraco/Data/TEMP/TemporaryFile, set by Umbraco:CMS:Hosting:TemporaryFileUploadLocation)", report);
         CheckFolder(() => logs.LogDirectory, "Umbraco’s log folder (normally app/umbraco/Logs, set by Umbraco:CMS:Logging:Directory)", report);
-        CheckFolder(() => Path.Combine(web.ContentRootPath, "Views"), "the application's Views folder", report);
+        CheckFolder(() => Path.Combine(views.Root, "Views"), "the instance Views folder", report);
 
         foreach (var validator in validators)
         {

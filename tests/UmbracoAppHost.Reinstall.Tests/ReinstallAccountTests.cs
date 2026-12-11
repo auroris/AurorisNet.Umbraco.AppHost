@@ -325,7 +325,7 @@ public sealed class ReinstallAccountTests
             Assert.Equal(DBNull.Value, Sql("SELECT accounts FROM appHostInstallation WHERE id=1"));
             using var restoredScope = after.CreateScope();
             var restored = restoredScope.ServiceProvider;
-            var shipped = ReinstallFiles.Compose(ReferenceFoundation.Assemblies, export.Parent!.FullName, after.USyncFolder, restored.GetServices<ThemeLibrary>().Select(theme => theme.Assembly),
+            var shipped = ReinstallFiles.Compose(ReferenceFoundation.Libraries, export.Parent!.FullName, after.USyncFolder, restored.GetServices<ThemeLibrary>(),
                 folder => ReinstallFiles.Tracker(restored, folder), restored.GetService<ReleaseApplication>()?.Assembly, restored.GetRequiredService<AppBlocksDefinitions>());
             Assert.Equal(shipped.Fingerprint, recorded);
             if (corrected)

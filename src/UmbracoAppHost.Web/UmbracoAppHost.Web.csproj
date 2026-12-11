@@ -11,19 +11,8 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(AppBlocksRoot)/components/ScheduleFormComponent/src/AppBlocks.ScheduleFormComponent.csproj" />
-    <ProjectReference Include="$(AppBlocksRoot)/plugins/AntiSpam/src/AppBlocks.AntiSpam.csproj" />
-    <ProjectReference Include="$(AppBlocksRoot)/components/AntiSpamFormComponent/src/AppBlocks.AntiSpamFormComponent.csproj" />
-    <ProjectReference Include="$(AppBlocksRoot)/plugins/Code/src/AppBlocks.Code.csproj" />
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
     <ProjectReference Include="../UmbracoAppHost/UmbracoAppHost.csproj" />
-    <ProjectReference Include="../../plugins/Authentication/src/AppHost.Authentication.csproj" />
-    <ProjectReference Include="../../plugins/BlockPreviews/src/AppHost.BlockPreviews.csproj" />
-    <ProjectReference Include="../../plugins/Pages/src/AppHost.Pages.csproj" />
-    <ProjectReference Include="../../plugins/WebsiteTheme/src/AppHost.WebsiteTheme.csproj" />
-    <ProjectReference Include="../../plugins/ApplicationTheme/src/AppHost.ApplicationTheme.csproj" />
-    <ProjectReference Include="../../plugins/PeoplePicker/src/AppHost.PeoplePicker.csproj" />
-    <ProjectReference Include="../../plugins/Reports/src/AppHost.Reports.csproj" />
     <EmbeddedResource Include="Sample/Schema/**/*.sql" />
   </ItemGroup>
 </Project>

@@ -40,9 +40,7 @@ Enter the alias in a Web Site's **Theme** property to use it. A theme registered
 `website` or `application` replaces that built-in theme for every site that uses it, with no
 change to stored content.
 
-The layouts supply the theme's stylesheet and render the body. Give them file names of their
-own: the library rewrites the views it ships at every start, so a layout named like one of
-them would be replaced.
+The layouts supply the theme’s stylesheet and render the body. Use a distinct filename for a new layout or the existing filename to replace a packaged layout.
 
 ## Migrating existing Razor imports
 
@@ -123,7 +121,7 @@ public sealed class MyThemeComposer : IComposer
 
 - `SiteTheme` names the layouts, template choices and default. Specifying these choices lets this theme run independently of the bundled WebsiteTheme.
 - `AddSiteTheme` registers the assembly’s embedded `Views/` and `uSync/` through `ThemeLibrary`, and its `Schema/` through `PackageDefinitions` when present. Set `GenerateEmbeddedFilesManifest` to `true` and embed the folders that this theme owns.
-- Razor can read the embedded partials directly. Before uSync runs, AppHost writes the winning top-level templates to the host’s `Views/` folder. Feature plugins provide the defaults. A site theme library can override one of those views. Within either group, the library registered last wins.
+- Razor can read the embedded partials directly. Before uSync runs, AppHost writes the winning top-level templates to `data/templates/Views` under the instance root. Feature plugins provide the defaults. A site theme library can override one of those views. Within either group, the library registered last wins.
 - When creating the working export, a plain theme library fills missing paths. A theme registered through `AddAppHostPlugin` contributes its export to the foundation.
 - `Login` supplies the optional backoffice branding. [Login screen and backoffice](backoffice.md#brand-the-login-screen)
 

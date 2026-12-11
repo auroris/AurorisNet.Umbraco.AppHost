@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Xml.Linq;
 using Microsoft.Extensions.FileProviders;
 using UmbracoAppHost.Themes;
@@ -10,18 +9,18 @@ internal sealed class ContentTypeRelationships
 {
     private readonly Dictionary<Guid, List<XElement>> byContentType = [];
 
-    internal static ContentTypeRelationships Read(IReadOnlyList<Assembly> foundation)
+    internal static ContentTypeRelationships Read(IReadOnlyList<ThemeLibrary> foundation)
     {
         var result = new ContentTypeRelationships();
-        foreach (var owner in foundation.Distinct().Where(a => ThemeLibrary.HasEmbeddedDirectory(a, "Relationships")))
+        foreach (var owner in foundation.Distinct().Where(a => a.Has("Relationships")))
         {
-            var files = new ManifestEmbeddedFileProvider(owner).GetDirectoryContents("Relationships/ContentTypes");
+            var files = owner.Files.GetDirectoryContents("Relationships/ContentTypes");
             foreach (var file in files.Where(f => !f.IsDirectory && f.Name.EndsWith(".config", StringComparison.OrdinalIgnoreCase)))
             {
                 using var stream = file.CreateReadStream();
                 var fragment = XElement.Load(stream);
                 if (fragment.Name != "ContentType" || !Guid.TryParse((string?)fragment.Attribute("Key"), out var key))
-                    throw new InvalidDataException($"Invalid content type relationship in {owner.GetName().Name}/{file.Name}.");
+                    throw new InvalidDataException($"Invalid content type relationship in {owner.Name}/{file.Name}.");
                 if (!result.byContentType.TryGetValue(key, out var list)) result.byContentType[key] = list = [];
                 list.Add(fragment);
             }

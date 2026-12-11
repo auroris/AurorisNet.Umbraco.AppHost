@@ -86,7 +86,7 @@ internal static class AppHostSiteStatus
             : string.IsNullOrWhiteSpace(provider) ? "Unconfigured" : provider;
 
         var activePlugins = registrations
-            .Select(r => r.Plugin.GetType().Assembly.GetName().Name ?? r.Plugin.GetType().Name)
+            .Select(r => UmbracoAppHost.Themes.ThemeLibrary.For(r.Plugin.GetType()).Name)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToArray();

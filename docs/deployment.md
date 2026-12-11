@@ -75,15 +75,7 @@ same way, and its sites run its own application.
 The three apply when the script publishes. They are refused with `-Build` and inside a build
 folder.
 
-Before publishing, the script copies the library's `Views/_ViewImports.cshtml` into the project
-when the project has none. Commit that file with the project. The build's `app/Views/` receives
-the library's own copies of the views it ships, whatever the project folder held, so a stale
-copy never reaches a site.
-
-The publish collects the plugins’ uSync files and the host’s export in `app/uSync/`. On first
-start AppHost seeds the site's `uSync/` folder from the enabled plugins and the host. When
-installing older builds that predate plugin inventories, `new-site.ps1` copies the published
-export into the working folder before startup.
+The build publishes the site's own views and export. AppHost seeds templates and partials under `data/templates/Views` in the instance. On first start the enabled features supply their embedded uSync definitions, followed by the site's export. The IIS app pool needs read access to the application and write access to the instance.
 
 ## The site folder
 

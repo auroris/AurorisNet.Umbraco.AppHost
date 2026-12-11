@@ -1,3 +1,4 @@
+using UmbracoAppHost.Themes;
 using System.Reflection;
 using System.Xml.Linq;
 using AurorisNet.AppBlocks.Setup;
@@ -5,9 +6,22 @@ using AurorisNet.AppBlocks.Setup;
 namespace UmbracoAppHost.Hosting;
 
 /// <summary>Supplies AppHost's saved CMS definitions to the native Umbraco package installer.</summary>
-internal sealed record HostPackageDefinitions(Assembly Source) : PackageDefinitions(Source)
+internal sealed record HostPackageDefinitions(ThemeLibrary Library) : PackageDefinitions(Library.Assembly)
 {
-    internal IEnumerable<XElement> Exports(string kind) => base.Definitions(kind);
+    internal HostPackageDefinitions(Assembly assembly) : this(new ThemeLibrary(assembly)) { }
+    public override string Id => Library.Name;
+
+    public override IEnumerable<string> Files() => new[] { "DataTypes", "ContentTypes" }.SelectMany(kind =>
+        Library.Files.GetDirectoryContents("Schema/" + kind).Where(file => !file.IsDirectory).Select(file => kind + "/" + file.Name));
+
+    internal IEnumerable<XElement> Exports(string kind)
+    {
+        foreach (var file in Library.Files.GetDirectoryContents("Schema/" + kind).Where(file => !file.IsDirectory).OrderBy(file => file.Name, StringComparer.Ordinal))
+        {
+            using var stream = file.CreateReadStream();
+            yield return XElement.Load(stream);
+        }
+    }
 
     public override IEnumerable<XElement> Definitions(string kind) => Exports(kind).Select(ToPackageDefinition);
 

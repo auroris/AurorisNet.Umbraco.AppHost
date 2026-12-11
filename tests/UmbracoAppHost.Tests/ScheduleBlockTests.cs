@@ -13,7 +13,7 @@ public sealed class ScheduleBlockTests
         var key = BlockDefinitionKeys.Key(BlockDefinitionKeys.ScheduleAlias).ToString();
         foreach (var file in new[] { "ApplicationApplicationBlocks.config", "WebsiteBlocks.config" })
         {
-            var config = JsonNode.Parse(XElement.Load(Path.Combine(AppContext.BaseDirectory, "uSync", "DataTypes", file)).Element("Config")!.Value)!;
+            var config = JsonNode.Parse(XElement.Load(Path.Combine(ReferenceExport.Root, "DataTypes", file)).Element("Config")!.Value)!;
             var block = config["blocks"]!.AsArray().Single(b => b!["contentElementTypeKey"]!.GetValue<string>() == key)!;
             Assert.Equal(ApplicationStarter.Key("blockgroup:Content").ToString(), block["groupKey"]!.GetValue<string>());
             Assert.True(block["allowAtRoot"]!.GetValue<bool>());

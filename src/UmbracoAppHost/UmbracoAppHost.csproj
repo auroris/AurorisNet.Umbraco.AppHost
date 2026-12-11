@@ -10,19 +10,18 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>UmbracoAppHost</RootNamespace>
+    <EmbeddedPathSeparator>$([System.IO.Path]::DirectorySeparatorChar)</EmbeddedPathSeparator>
     <RazorCompileOnBuild>false</RazorCompileOnBuild>
     <RazorCompileOnPublish>false</RazorCompileOnPublish>
     <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
-    <!-- Let MSBuild check browser sources and dependencies outside the VS solution. -->
-    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
     <!-- Virtual-path hosting and installation cookie isolation build from the sibling checkout until published on nuget.org. -->
     <ApplicationVirtualPathFixRoot Condition="'$(ApplicationVirtualPathFixRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\AurorisNet.Umbraco.ApplicationVirtualPathFix</ApplicationVirtualPathFixRoot>
-    <UseApplicationVirtualPathFixSource Condition="'$(UseApplicationVirtualPathFixSource)' == ''">true</UseApplicationVirtualPathFixSource>
+    <UseApplicationVirtualPathFixSource Condition="'$(UseApplicationVirtualPathFixSource)' == ''">false</UseApplicationVirtualPathFixSource>
     <!-- App_Plugins and the login images must sit at the site root, not under /_content/UmbracoAppHost/. -->
     <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
     <PackageId>AurorisNet.Umbraco.AppHost</PackageId>
     <Title>App Host</Title>
-    <Description>Reusable Umbraco 18 foundation bundling AppBlocks, SSO, themes, virtual-path hosting, starter uSync definitions, and site management scripts.</Description>
+    <Description>Reusable Umbraco 18 foundation with AppBlocks, SSO, themes, virtual-path hosting and starter uSync definitions.</Description>
     <PackageIcon>icon.png</PackageIcon>
   </PropertyGroup>
 
@@ -63,47 +62,87 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- AppBlocks owns forms/data sources; its optional companion supplies interactive reports. -->
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Abstractions/AppBlocks.Abstractions.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Databases/AppBlocks.Databases.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Identity/AppBlocks.Identity.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Definitions/AppBlocks.Definitions.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Sql/AppBlocks.Sql.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.DataSources/AppBlocks.DataSources.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.DataSources.Published/AppBlocks.DataSources.Published.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Blocks/AppBlocks.Blocks.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Forms/AppBlocks.Forms.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/src/AppBlocks.Api/AppBlocks.Api.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/BasicDataTypeComponents/src/AppBlocks.BasicDataTypeComponents.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/ConditionsDataTypeComponents/src/AppBlocks.ConditionsDataTypeComponents.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/ContentFormComponents/src/AppBlocks.ContentFormComponents.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/LayoutFormComponents/src/AppBlocks.LayoutFormComponents.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/TabularFormComponent/src/AppBlocks.TabularFormComponent.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/BasicFormComponents/src/AppBlocks.BasicFormComponents.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/BasicListFormComponents/src/AppBlocks.BasicListFormComponents.csproj" />
-    <AppBlocksPackProject Include="$(AppBlocksRoot)/components/ScheduleFormComponent/src/AppBlocks.ScheduleFormComponent.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/plugins/Attachments/src/AppBlocks.Attachments.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/AttachmentsFormComponent/src/AppBlocks.AttachmentsFormComponent.csproj" />
-    <AppBlocksPackProject Include="$(AppBlocksRoot)/plugins/AntiSpam/src/AppBlocks.AntiSpam.csproj" />
-    <AppBlocksPackProject Include="$(AppBlocksRoot)/components/AntiSpamFormComponent/src/AppBlocks.AntiSpamFormComponent.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/plugins/AccountPickers/src/AppBlocks.AccountPickers.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/PeoplePickerFormComponent/src/AppBlocks.PeoplePickerFormComponent.csproj" />
-    <AppBlocksPackProject Include="$(AppBlocksRoot)/plugins/Code/src/AppBlocks.Code.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/plugins/InteractiveReports/src/AppBlocks.InteractiveReports.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/InteractiveReportsFormComponent/src/AppBlocks.InteractiveReportsFormComponent.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/components/GroupPickerDataTypeComponent/src/AppBlocks.GroupPickerDataTypeComponent.csproj" />
-    <BundledProject Include="$(AppBlocksRoot)/plugins/Documents/src/AppBlocks.Documents.csproj" />
-    <ProjectReference Include="$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj" />
-    <ProjectReference Include="$(AppBlocksRoot)/plugins/Documents/src/AppBlocks.Documents.csproj" />
-    <ProjectReference Include="$(AppBlocksRoot)/plugins/Attachments/src/AppBlocks.Attachments.csproj" />
-    <ProjectReference Include="$(AppBlocksRoot)/components/AttachmentsFormComponent/src/AppBlocks.AttachmentsFormComponent.csproj" />
-    <BundledProject Include="@(AppBlocksPackProject)" />
-    <AppHostPluginProject Include="../../plugins/*/src/AppHost.*.csproj" />
+    <ProjectReference Include="$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj" Condition="'$(UseAppBlocksSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.AppBlocks" Condition="'$(UseAppBlocksSource)' != 'true'" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/AccountPickers/src/AppBlocks.AccountPickers.csproj" Condition="'$(UseAppBlocksSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.AppBlocks.AccountPickers" Condition="'$(UseAppBlocksSource)' != 'true'" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/AntiSpam/src/AppBlocks.AntiSpam.csproj" Condition="'$(UseAppBlocksSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.AppBlocks.AntiSpam" Condition="'$(UseAppBlocksSource)' != 'true'" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/Attachments/src/AppBlocks.Attachments.csproj" Condition="'$(UseAppBlocksSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.AppBlocks.Attachments" Condition="'$(UseAppBlocksSource)' != 'true'" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/Code/src/AppBlocks.Code.csproj" Condition="'$(UseAppBlocksSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.AppBlocks.Code" Condition="'$(UseAppBlocksSource)' != 'true'" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/Documents/src/AppBlocks.Documents.csproj" Condition="'$(UseAppBlocksSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.AppBlocks.Documents" Condition="'$(UseAppBlocksSource)' != 'true'" />
+    <ProjectReference Include="$(AppBlocksRoot)/plugins/InteractiveReports/src/AppBlocks.InteractiveReports.csproj" Condition="'$(UseAppBlocksSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.AppBlocks.InteractiveReports" Condition="'$(UseAppBlocksSource)' != 'true'" />
+    <ProjectReference Include="$(AppBlocksRoot)/components/ScheduleFormComponent/src/AppBlocks.ScheduleFormComponent.csproj" Condition="'$(UseAppBlocksSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.AppBlocks.ScheduleFormComponent" Condition="'$(UseAppBlocksSource)' != 'true'" />
+    <ProjectReference Include="$(BreakGlassRoot)/src/AurorisNet.Umbraco.BreakGlass.csproj" Condition="'$(UseBreakGlassSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.BreakGlass" Condition="'$(UseBreakGlassSource)' != 'true'" />
+    <ProjectReference Include="$(IdentityServerSsoRoot)/src/AurorisNet.Umbraco.IdentityServer.SSO.csproj" Condition="'$(UseIdentityServerSsoSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.IdentityServer.SSO" Condition="'$(UseIdentityServerSsoSource)' != 'true'" />
+    <ProjectReference Include="$(IdentityServerDirectoryRoot)/src/AurorisNet.Umbraco.IdentityServer.Directory.csproj" Condition="'$(UseIdentityServerDirectorySource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.IdentityServer.Directory" Condition="'$(UseIdentityServerDirectorySource)' != 'true'" />
+    <PackageReference Include="Umbraco.Community.BlockPreview" />
+    <PackageReference Include="Umbraco.Community.UmbNav" />
+    <ProjectReference Include="$(IdentityServerRoot)/IdentityServer.Directory/IdentityServer.Directory.csproj" Condition="'$(UseIdentityServerSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.IdentityServer.Directory" Condition="'$(UseIdentityServerSource)' != 'true'" />
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="$(InstallRoot)uSync/usync.config" Link="uSync$([System.IO.Path]::DirectorySeparatorChar)usync.config" />
+    <Compile Include="../../plugins/*/src/**/*.cs" Exclude="../../plugins/*/src/bin/**/*;../../plugins/*/src/obj/**/*" />
+    <Compile Include="$(InstallRoot)Authentication/**/*.cs" />
+    <EmbeddedResource Include="../../plugins/Pages/src/GridDefaults/Views/**/*.cshtml" Link="GridDefaults$(EmbeddedPathSeparator)Views$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="UmbracoAppHost.ApplicationTheme.Tests" />
+    <EmbeddedResource Include="../../plugins/ApplicationTheme/src/Views/**/*.cshtml" Link="Features$(EmbeddedPathSeparator)ApplicationTheme$(EmbeddedPathSeparator)Views$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../plugins/ApplicationTheme/src/usync-ledger.jsonl" LogicalName="UmbracoAppHost.ApplicationTheme.usync-ledger.jsonl" />
+    <EmbeddedResource Include="$(InstallRoot)ApplicationTheme/uSync/**/*.config" Link="Features$(EmbeddedPathSeparator)ApplicationTheme$(EmbeddedPathSeparator)uSync$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../../plugins/ApplicationTheme/src/wwwroot/**/*" Exclude="../../plugins/ApplicationTheme/src/wwwroot/dist/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../../plugins/ApplicationTheme/Frontend/dist/**/*" Exclude="../../plugins/ApplicationTheme/Frontend/dist/.build-stamp" Link="wwwroot/dist/%(RecursiveDir)%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="UmbracoAppHost.Authentication.Tests" />
+    <EmbeddedResource Include="../../plugins/Authentication/src/Views/**/*.cshtml" Link="Features$(EmbeddedPathSeparator)Authentication$(EmbeddedPathSeparator)Views$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../plugins/Authentication/src/defaults.json" LogicalName="UmbracoAppHost.Authentication.defaults.json" />
+    <EmbeddedResource Include="../../plugins/Authentication/src/usync-ledger.jsonl" LogicalName="UmbracoAppHost.Authentication.usync-ledger.jsonl" />
+    <EmbeddedResource Include="$(InstallRoot)Authentication/Schema/**/*.config" Link="Features$(EmbeddedPathSeparator)Authentication$(EmbeddedPathSeparator)Schema$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(InstallRoot)Authentication/uSync/**/*.config" Link="Features$(EmbeddedPathSeparator)Authentication$(EmbeddedPathSeparator)uSync$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(InstallRoot)Authentication/Relationships/**/*.config" Link="Features$(EmbeddedPathSeparator)Authentication$(EmbeddedPathSeparator)Relationships$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../../plugins/Authentication/src/wwwroot/**/*" Exclude="../../plugins/Authentication/src/wwwroot/dist/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../../plugins/Authentication/Frontend/dist/**/*" Exclude="../../plugins/Authentication/Frontend/dist/.build-stamp" Link="wwwroot/dist/%(RecursiveDir)%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="UmbracoAppHost.BlockPreviews.Tests" />
+    <EmbeddedResource Include="../../plugins/BlockPreviews/src/Views/**/*.cshtml" Link="Features$(EmbeddedPathSeparator)BlockPreviews$(EmbeddedPathSeparator)Views$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../plugins/BlockPreviews/src/defaults.json" LogicalName="UmbracoAppHost.BlockPreviews.defaults.json" />
+    <Content Include="../../plugins/BlockPreviews/src/wwwroot/**/*" Exclude="../../plugins/BlockPreviews/src/wwwroot/dist/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../../plugins/BlockPreviews/Frontend/dist/**/*" Exclude="../../plugins/BlockPreviews/Frontend/dist/.build-stamp" Link="wwwroot/dist/%(RecursiveDir)%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="UmbracoAppHost.Pages.Tests" />
+    <EmbeddedResource Include="../../plugins/Pages/src/Views/**/*.cshtml" Link="Features$(EmbeddedPathSeparator)Pages$(EmbeddedPathSeparator)Views$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../plugins/Pages/src/usync-ledger.jsonl" LogicalName="UmbracoAppHost.Pages.usync-ledger.jsonl" />
+    <EmbeddedResource Include="$(InstallRoot)Pages/Schema/**/*.config" Link="Features$(EmbeddedPathSeparator)Pages$(EmbeddedPathSeparator)Schema$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(InstallRoot)Pages/uSync/**/*.config" Link="Features$(EmbeddedPathSeparator)Pages$(EmbeddedPathSeparator)uSync$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../../plugins/Pages/src/wwwroot/**/*" Exclude="../../plugins/Pages/src/wwwroot/dist/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="UmbracoAppHost.PeoplePicker.Tests" />
+    <EmbeddedResource Include="../../plugins/PeoplePicker/src/Views/**/*.cshtml" Link="Features$(EmbeddedPathSeparator)PeoplePicker$(EmbeddedPathSeparator)Views$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../plugins/PeoplePicker/src/defaults.json" LogicalName="UmbracoAppHost.PeoplePicker.defaults.json" />
+    <EmbeddedResource Include="../../plugins/PeoplePicker/src/usync-ledger.jsonl" LogicalName="UmbracoAppHost.PeoplePicker.usync-ledger.jsonl" />
+    <EmbeddedResource Include="$(InstallRoot)PeoplePicker/Schema/**/*.config" Link="Features$(EmbeddedPathSeparator)PeoplePicker$(EmbeddedPathSeparator)Schema$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../../plugins/PeoplePicker/src/wwwroot/**/*" Exclude="../../plugins/PeoplePicker/src/wwwroot/dist/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="UmbracoAppHost.Reports.Tests" />
+    <EmbeddedResource Include="../../plugins/Reports/src/Views/**/*.cshtml" Link="Features$(EmbeddedPathSeparator)Reports$(EmbeddedPathSeparator)Views$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../plugins/Reports/src/defaults.json" LogicalName="UmbracoAppHost.Reports.defaults.json" />
+    <EmbeddedResource Include="../../plugins/Reports/src/usync-ledger.jsonl" LogicalName="UmbracoAppHost.Reports.usync-ledger.jsonl" />
+    <EmbeddedResource Include="$(InstallRoot)Reports/uSync/**/*.config" Link="Features$(EmbeddedPathSeparator)Reports$(EmbeddedPathSeparator)uSync$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(InstallRoot)Reports/Relationships/**/*.config" Link="Features$(EmbeddedPathSeparator)Reports$(EmbeddedPathSeparator)Relationships$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../../plugins/Reports/src/wwwroot/**/*" Exclude="../../plugins/Reports/src/wwwroot/dist/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="UmbracoAppHost.WebsiteTheme.Tests" />
+    <EmbeddedResource Include="../../plugins/WebsiteTheme/src/Views/**/*.cshtml" Link="Features$(EmbeddedPathSeparator)WebsiteTheme$(EmbeddedPathSeparator)Views$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../plugins/WebsiteTheme/src/usync-ledger.jsonl" LogicalName="UmbracoAppHost.WebsiteTheme.usync-ledger.jsonl" />
+    <EmbeddedResource Include="$(InstallRoot)WebsiteTheme/uSync/**/*.config" Link="Features$(EmbeddedPathSeparator)WebsiteTheme$(EmbeddedPathSeparator)uSync$(EmbeddedPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../../plugins/WebsiteTheme/src/wwwroot/**/*" Exclude="../../plugins/WebsiteTheme/src/wwwroot/dist/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../../plugins/WebsiteTheme/Frontend/dist/**/*" Exclude="../../plugins/WebsiteTheme/Frontend/dist/.build-stamp" Link="wwwroot/dist/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(InstallRoot)uSync/usync.config" Link="uSync$(EmbeddedPathSeparator)usync.config" />
     <EmbeddedResource Include="../../Migrations/usync-ledger.jsonl" LogicalName="UmbracoAppHost.Hosting.usync-ledger.jsonl" />
     <Content Include="$(InstallRoot)uSync/usync.config" Link="uSync/usync.config"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" PackageCopyToOutput="true"
@@ -120,65 +159,25 @@
     <Content Update="Hosting\defaults.json" CopyToPublishDirectory="Never" />
     <!-- The package icon, ready for when the library ships as a NuGet package; the SVG beside it is the editable source. -->
     <None Include="../../docs/images/icon.png" Pack="true" PackagePath="/" Visible="false" />
-    <!-- Replaced into buildTransitive/ by Bundle-AppBlocks.ps1 so it merges cleanly with Razor SDK's generated props. -->
-    <None Include="buildTransitive/AurorisNet.Umbraco.AppHost.props" Pack="false" />
+    <None Include="buildTransitive/AurorisNet.Umbraco.AppHost.targets" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>
 
-  <!-- Visual Studio only schedules projects listed in its solution. The source dependencies
-       stay outside the solution, so build them here using normal project traversal. -->
-  <Target Name="BuildSourceDependenciesInVisualStudio" BeforeTargets="ResolveProjectReferences"
-          Condition="'$(BuildingInsideVisualStudio)' == 'true' and '$(DesignTimeBuild)' != 'true'">
-    <MSBuild Projects="@(ProjectReference)" Targets="Build" BuildInParallel="false"
-             Properties="Configuration=$(Configuration);BuildingInsideVisualStudio=false;BuildProjectReferences=true"
-             RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained" />
-  </Target>
-
-  <!-- AppBlocks sets the versions of the packages it shares with this library itself so that it builds alone, and
-       Directory.Packages.props sets them here. Umbraco's version comes to both from AppBlocks.Versions.props, which
-       Directory.Packages.props imports, so it needs no check. A difference in the others would quietly compile AppBlocks
-       against one version and run it on another, so it stops the build. The check lives only here, because AppBlocks
-       must not need this repository. -->
-  <Target Name="CheckAppBlocksPackageVersions" BeforeTargets="CollectPackageReferences;ResolveProjectReferences"
-          Condition="'$(DesignTimeBuild)' != 'true'">
-    <Error Condition="!Exists('$(AppBlocksRoot)/src/AppBlocks/AppBlocks.csproj')" Text="Clone AurorisNet.Umbraco.AppBlocks beside the AppHost checkout or set AppBlocksRoot to its location. Expected project under $(AppBlocksRoot)/src/AppBlocks." />
-    <!-- Read the evaluated references that NuGet uses, whether a version is literal or comes from a property. -->
-    <MSBuild Projects="@(BundledProject)" Targets="CollectPackageReferences"
-             Properties="Configuration=$(Configuration)" RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained">
-      <Output TaskParameter="TargetOutputs" ItemName="_AppBlocksPackageReference" />
-    </MSBuild>
-    <PropertyGroup>
-      <_AppHostSqliteVersion>@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Data.Sqlite')->Metadata('Version'))</_AppHostSqliteVersion>
-      <_AppHostEmbeddedVersion>@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Extensions.FileProviders.Embedded')->Metadata('Version'))</_AppHostEmbeddedVersion>
-      <_AppBlocksSqliteVersions>@(_AppBlocksPackageReference->WithMetadataValue('Identity', 'Microsoft.Data.Sqlite')->Metadata('Version')->Distinct())</_AppBlocksSqliteVersions>
-      <_AppBlocksEmbeddedVersions>@(_AppBlocksPackageReference->WithMetadataValue('Identity', 'Microsoft.Extensions.FileProviders.Embedded')->Metadata('Version')->Distinct())</_AppBlocksEmbeddedVersions>
-    </PropertyGroup>
-    <!-- The Databases layer and AppHost use the SQLite version from AppBlocks.Versions.props. -->
-    <Error Condition="'$(_AppBlocksSqliteVersions)' != '' and '$(_AppBlocksSqliteVersions)' != '$(_AppHostSqliteVersion)'"
-           Text="Microsoft.Data.Sqlite is $(_AppHostSqliteVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksSqliteVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
-    <Error Condition="'$(_AppBlocksEmbeddedVersions)' != '$(_AppHostEmbeddedVersion)'"
-           Text="Microsoft.Extensions.FileProviders.Embedded is $(_AppHostEmbeddedVersion) in UmbracoAppHost's Directory.Packages.props but '$(_AppBlocksEmbeddedVersions)' in the AppBlocks projects under $(AppBlocksRoot)\src. Check the shared AppBlocks.Versions.props and project version overrides." />
-  </Target>
-
-  <!-- These plugins ship in the package even when the referencing site does not select them. -->
-  <Target Name="BuildAppBlocksPackProjects" BeforeTargets="PrepareBundledAppHostPackage" Condition="'$(GenerateComponentSpec)' != 'true'">
-    <MSBuild Projects="@(AppBlocksPackProject)" Targets="Restore" Properties="ExcludeRestorePackageImports=true" />
-    <MSBuild Projects="@(AppBlocksPackProject)" Targets="Build" />
-  </Target>
-
-  <Import Project="../../build/BundleAppBlocks.targets" />
-
-  <!-- The BundledProject list above is the one record of which AppBlocks projects ship. The test projects read it through
-       this target (tests/Shared/BundledAppBlocks.targets), and Migrations/Tests/Test-Package.ps1 reads the same items. -->
-  <Target Name="GetBundledAppBlocksProjects" Returns="@(BundledProject)" />
-
-  <!-- uSync's package targets disable output copying for this folder. The shared library
-       also supplies the export to referencing hosts and the site-management scripts. -->
-  <Target Name="IncludeUSyncExport" BeforeTargets="AssignTargetPaths">
+  <!-- Linked content retains its physical directory in the development static-web-assets manifest. -->
+  <Target Name="SetFeatureAssetRoots" AfterTargets="ResolveProjectStaticWebAssets">
     <ItemGroup>
-      <Content Condition="$([System.String]::Copy('%(Content.Link)').Replace('\', '/').StartsWith('uSync/'))">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-      </Content>
+      <StaticWebAsset Update="@(StaticWebAsset)" Condition="'%(StaticWebAsset.SourceId)' == '$(PackageId)'">
+        <_FeatureRoot>$([System.Text.RegularExpressions.Regex]::Match('%(StaticWebAsset.FullPath)', '^.*[\\/]plugins[\\/][^\\/]+[\\/](?:Frontend|src[\\/]wwwroot)[\\/]').Value)</_FeatureRoot>
+      </StaticWebAsset>
+      <StaticWebAsset Update="@(StaticWebAsset)" Condition="'%(StaticWebAsset._FeatureRoot)' != ''" ContentRoot="%(StaticWebAsset._FeatureRoot)" />
     </ItemGroup>
+  </Target>
+
+  <Target Name="CheckFrontendOutputs" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_FrontendOutput Include="../../plugins/ApplicationTheme/Frontend/dist/css/app.css;../../plugins/ApplicationTheme/Frontend/dist/scripts/app.js" />
+      <_FrontendOutput Include="../../plugins/Authentication/Frontend/dist/css/signin.css;../../plugins/Authentication/Frontend/dist/scripts/signin.js" />
+      <_FrontendOutput Include="../../plugins/WebsiteTheme/Frontend/dist/css/site.css;../../plugins/WebsiteTheme/Frontend/dist/scripts/site.js" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_FrontendOutput.Identity)')" Text="Missing %(_FrontendOutput.Identity). Run build/Build-Frontends.ps1 before building AppHost." />
   </Target>
 </Project>
