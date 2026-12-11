@@ -90,10 +90,11 @@ public sealed class DefinitionInstallTests
         Assert.Equal(new[] { "sqlDataSource", "reportDefinition", "listOfValues", "apiEndpoint" }, types.Get("dataSources")!.AllowedContentTypes!.OrderBy(child => child.SortOrder).Select(child => child.Alias));
 
         foreach (var alias in new[] { "application", "appPage", "appBlockPage" }) Assert.Null(types.Get(alias));
+        Assert.Empty(types.Get("appHostWebsite")!.PropertyTypes);
+        Assert.Equal(["membersOnly"], types.Get("webPage")!.PropertyTypes.Select(p => p.Alias));
         foreach (var alias in new[] { "appHostWebsite", "webPage" })
         {
             var pageType = types.Get(alias)!;
-            Assert.Empty(pageType.PropertyTypes);
             Assert.True(pageType.PropertyTypeExists("title"));
             Assert.True(pageType.PropertyTypeExists("applicationBlocks"));
         }

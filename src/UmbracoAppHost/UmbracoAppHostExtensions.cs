@@ -5,7 +5,9 @@ using AurorisNet.AppBlocks.Documents;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Configuration.Models;
+using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Infrastructure.Migrations.Notifications;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using UmbracoAppHost.Hosting;
 using UmbracoAppHost.Themes;
@@ -117,15 +119,23 @@ public static class UmbracoAppHostExtensions
                 settings.InstallData = InstallDefaultDataOption.Values;
                 settings.Values = new HashSet<string> { "en" };
             });
-        builder.Services.AddOptions<uSyncSettings>().Configure<IWebHostEnvironment, ILoggerFactory, IEnumerable<ThemeLibrary>>((settings, environment, loggers, libraries) =>
+        builder.Services.AddOptions<uSyncSettings>().Configure(settings =>
         {
             settings.ImportOnFirstBoot = configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true);
             settings.FirstBootGroup = configuration["uSync:Settings:FirstBootGroup"] ?? "All";
-            var working = Path.GetFullPath(settings.RootFolder, environment.ContentRootPath);
-            if (!managed) USyncFiles.EnsureWorkingCopy(foundation, working,
-                USyncFiles.HostExport(configuration, environment.ContentRootPath, working), loggers.CreateLogger(typeof(USyncFiles)), libraries);
-            SharedViews.EnsureTemplates(environment, loggers.CreateLogger(typeof(SharedViews)), SharedViews.Ordered(libraries, registrations));
         });
+        builder.Services.AddSingleton(provider => new StartupMaterializer(
+            provider.GetRequiredService<IWebHostEnvironment>(),
+            configuration,
+            provider.GetRequiredService<IOptions<uSyncSettings>>(),
+            provider.GetRequiredService<ILoggerFactory>(),
+            provider.GetServices<ThemeLibrary>(),
+            registrations,
+            managed,
+            foundation));
+        builder.Services.Insert(0, ServiceDescriptor.Singleton<INotificationHandler<UnattendedInstallNotification>>(provider => provider.GetRequiredService<StartupMaterializer>()));
+        builder.Services.Insert(0, ServiceDescriptor.Singleton<INotificationHandler<UmbracoApplicationStartingNotification>>(provider => provider.GetRequiredService<StartupMaterializer>()));
+        builder.Services.Insert(0, ServiceDescriptor.Singleton<INotificationHandler<uSyncImportStartingNotification>>(provider => provider.GetRequiredService<StartupMaterializer>()));
         builder.Services.AddControllersWithViews()
             .AddApplicationPart(typeof(Umbraco.Cms.Web.Common.Controllers.RenderController).Assembly)
             .AddApplicationPart(typeof(UmbracoAppHostExtensions).Assembly);
@@ -197,6 +207,7 @@ public static class UmbracoAppHostExtensions
             }
         }
         report.ThrowIfBlocked();
+        app.Services.GetRequiredService<StartupMaterializer>().EnsureInitialized();
         if (instance is not null)
         {
             // uSync's native merge trackers construct Umbraco serializers. BootUmbracoAsync

@@ -208,7 +208,7 @@ try {
     $manager.Dispose()
 }
 
-# 7. Configure Anonymous + Windows Authentication and exclude /umbraco from Windows challenges
+# 7. Configure Anonymous Auth at app root and scope Windows Auth exclusively to /connect/authorize
 if (!$SkipWindowsAuth) {
     $manager = New-Object Microsoft.Web.Administration.ServerManager
     try {
@@ -219,25 +219,32 @@ if (!$SkipWindowsAuth) {
         if (!$winSection) {
             Write-CheckResult 'WARN' 'Windows Auth' 'IIS Windows Authentication feature is not installed. Re-run with -SkipWindowsAuth or install Web-Windows-Auth.'
         } else {
-            $location = $IisSite + $normalizedAppPath.TrimEnd('/') + '/umbraco'
-            if ($PSCmdlet.ShouldProcess($location, 'Enable Anonymous + Windows Auth on app and disable Windows challenges under /umbraco')) {
+            $appLocationPrefix = $IisSite + $normalizedAppPath.TrimEnd('/')
+            $umbracoLocation = "$appLocationPrefix/umbraco"
+            $ssoLocation = "$appLocationPrefix/connect/authorize"
+            if ($PSCmdlet.ShouldProcess($ssoLocation, 'Enable Anonymous Auth on app, disable Windows Auth at app root and /umbraco, and enable Windows Auth only on /connect/authorize')) {
                 $anonSection['enabled'] = $true
-                $winSection['enabled'] = $true
+                $winSection['enabled'] = $false
                 $config = $manager.GetApplicationHostConfiguration()
-                $config.GetSection($authPrefix + 'windowsAuthentication', $location)['enabled'] = $false
+                $config.GetSection($authPrefix + 'anonymousAuthentication', $umbracoLocation)['enabled'] = $true
+                $config.GetSection($authPrefix + 'windowsAuthentication', $umbracoLocation)['enabled'] = $false
+                $config.GetSection($authPrefix + 'anonymousAuthentication', $ssoLocation)['enabled'] = $true
+                $config.GetSection($authPrefix + 'windowsAuthentication', $ssoLocation)['enabled'] = $true
 
                 $source = @($web.GetSection('system.webServer/handlers').GetCollection() | Where-Object { $_['name'] -eq 'aspNetCore' })
                 if ($source.Count -eq 1 -and $source[0]['modules'] -eq 'AspNetCoreModuleV2') {
-                    $handlers = $config.GetSection('system.webServer/handlers', $location).GetCollection()
-                    $target = @($handlers | Where-Object { $_['name'] -eq 'aspNetCore' })
-                    $mapping = if ($target.Count) { $target[0] } else { $handlers.CreateElement('add') }
-                    foreach ($attribute in @('name', 'path', 'verb', 'modules', 'resourceType', 'requireAccess', 'preCondition')) {
-                        $mapping[$attribute] = $source[0][$attribute]
+                    foreach ($childLocation in @($umbracoLocation, $ssoLocation)) {
+                        $handlers = $config.GetSection('system.webServer/handlers', $childLocation).GetCollection()
+                        $target = @($handlers | Where-Object { $_['name'] -eq 'aspNetCore' })
+                        $mapping = if ($target.Count) { $target[0] } else { $handlers.CreateElement('add') }
+                        foreach ($attribute in @('name', 'path', 'verb', 'modules', 'resourceType', 'requireAccess', 'preCondition')) {
+                            $mapping[$attribute] = $source[0][$attribute]
+                        }
+                        if (!$target.Count) { [void]$handlers.AddAt(0, $mapping) }
                     }
-                    if (!$target.Count) { [void]$handlers.AddAt(0, $mapping) }
                 }
                 $manager.CommitChanges()
-                Write-CheckResult 'OK' 'IIS Authentication' "Configured Windows SSO on $IisSite$normalizedAppPath and Umbraco auth on $location."
+                Write-CheckResult 'OK' 'IIS Authentication' "Configured Anonymous Auth on $IisSite$normalizedAppPath and scoped Windows SSO to $ssoLocation."
             }
         }
     } finally {
@@ -246,22 +253,29 @@ if (!$SkipWindowsAuth) {
 }
 
 # 8. Apply least-privilege NTFS permissions for IIS AppPool\<AppPool>
+function Invoke-Icacls([string] $Target, [string] $Grant) {
+    $output = @(& icacls $Target /grant $Grant /Q 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        throw "icacls failed for '$Target' (exit $LASTEXITCODE): $($output -join ' ')"
+    }
+}
+
 $identity = "IIS AppPool\$AppPool"
 if ($PSCmdlet.ShouldProcess($appDir, "Grant ReadAndExecute to '$identity'")) {
-    & icacls $appDir /grant "${identity}:(OI)(CI)RX" /Q | Out-Null
+    Invoke-Icacls $appDir "${identity}:(OI)(CI)RX"
 }
 foreach ($folder in $writableFolders) {
     if ($PSCmdlet.ShouldProcess($folder, "Grant Modify to '$identity'")) {
-        & icacls $folder /grant "${identity}:(OI)(CI)M" /Q | Out-Null
+        Invoke-Icacls $folder "${identity}:(OI)(CI)M"
     }
 }
 if (Test-Path -LiteralPath $instanceJsonPath -PathType Leaf) {
     if ($PSCmdlet.ShouldProcess($instanceJsonPath, "Grant Read to '$identity'")) {
-        & icacls $instanceJsonPath /grant "${identity}:R" /Q | Out-Null
+        Invoke-Icacls $instanceJsonPath "${identity}:R"
     }
 } else {
     if ($PSCmdlet.ShouldProcess($root, "Grant Modify (this folder only) to '$identity' so first start can create instance.json")) {
-        & icacls $root /grant "${identity}:M" /Q | Out-Null
+        Invoke-Icacls $root "${identity}:M"
     }
 }
 Write-CheckResult 'OK' 'Permissions' "Applied NTFS permissions for $identity."

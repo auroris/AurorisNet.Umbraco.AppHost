@@ -20,8 +20,34 @@ internal sealed record PeoplePickerDirectoryUser : DirectoryUser
     internal required string[] AdditionalSearchValues { get; init; }
 }
 
-public sealed class PeoplePickerDirectory(ILogger<PeoplePickerDirectory> logger, TimeProvider? clock = null) : IPeoplePickerDirectory
+public sealed class PeoplePickerDirectory : IPeoplePickerDirectory
 {
+    private readonly ILogger<PeoplePickerDirectory> logger;
+    private readonly TimeProvider? clock;
+    private readonly Func<PeoplePickerSettings, string, int, CancellationToken, IReadOnlyList<DirectoryUser>> runQuery;
+    private readonly SemaphoreSlim gate;
+    private readonly TimeSpan? executionTimeoutOverride;
+
+    public PeoplePickerDirectory(ILogger<PeoplePickerDirectory> logger, TimeProvider? clock = null)
+    {
+        this.logger = logger;
+        this.clock = clock;
+        runQuery = Query;
+        gate = new SemaphoreSlim(MaxConcurrentQueries, MaxConcurrentQueries);
+    }
+
+    internal PeoplePickerDirectory(
+        ILogger<PeoplePickerDirectory> logger,
+        Func<PeoplePickerSettings, string, int, CancellationToken, IReadOnlyList<DirectoryUser>> query,
+        int maxConcurrency = MaxConcurrentQueries,
+        TimeSpan? executionTimeoutOverride = null)
+    {
+        this.logger = logger;
+        runQuery = query;
+        gate = new SemaphoreSlim(maxConcurrency, maxConcurrency);
+        this.executionTimeoutOverride = executionTimeoutOverride;
+    }
+
     /// <summary>
     /// Entries asked for per page. Excluded accounts are dropped here, after the directory answers, so one page may hold
     /// none of the people wanted. 200 keeps a page well under Active Directory's MaxPageSize (1000) and a search that
@@ -35,11 +61,22 @@ public sealed class PeoplePickerDirectory(ILogger<PeoplePickerDirectory> logger,
     /// </summary>
     internal const int MaxCandidates = 2000;
 
-    public Task<IReadOnlyList<DirectoryUser>> SearchAsync(PeoplePickerSettings settings, IReadOnlyList<string> terms, CancellationToken ct)
-        => Task.FromResult(Query(settings, Filter(settings, terms), 0, ct));
+    /// <summary>
+    /// Maximum concurrent synchronous Win32 ADSI directory queries allowed across the process so slow or unreachable
+    /// Domain Controllers cannot exhaust the ASP.NET Core thread pool.
+    /// </summary>
+    internal const int MaxConcurrentQueries = 16;
 
-    public Task<DirectoryUser?> FindAsync(PeoplePickerSettings settings, string sid, CancellationToken ct)
+    public Task<IReadOnlyList<DirectoryUser>> SearchAsync(PeoplePickerSettings settings, IReadOnlyList<string> terms, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
+        var filter = Filter(settings, terms);
+        return ExecuteAsync(settings, token => runQuery(settings, filter, 0, token), ct);
+    }
+
+    public async Task<DirectoryUser?> FindAsync(PeoplePickerSettings settings, string sid, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) throw new DirectoryUnavailableException("Directory lookup requires Windows and a reachable domain.");
         byte[] bytes;
         try {
@@ -48,7 +85,70 @@ public sealed class PeoplePickerDirectory(ILogger<PeoplePickerDirectory> logger,
         }
         catch (ArgumentException) { throw new DirectoryQueryException("Choose a valid Windows SID."); }
         var assertion = "(objectSid=" + string.Concat(bytes.Select(b => "\\" + b.ToString("x2"))) + ")";
-        return Task.FromResult(Query(settings, Filter(settings, [], assertion), 1, ct).SingleOrDefault());
+        var filter = Filter(settings, [], assertion);
+        return (await ExecuteAsync(settings, token => runQuery(settings, filter, 1, token), ct).ConfigureAwait(false)).SingleOrDefault();
+    }
+
+    private async Task<IReadOnlyList<DirectoryUser>> ExecuteAsync(
+        PeoplePickerSettings settings,
+        Func<CancellationToken, IReadOnlyList<DirectoryUser>> work,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var waitTimeout = TimeSpan.FromSeconds(Math.Clamp(settings.TimeoutSeconds, 1, 15));
+        if (!await gate.WaitAsync(waitTimeout, ct).ConfigureAwait(false))
+        {
+            logger.LogWarning("People picker directory lookup timed out waiting for an available query slot.");
+            throw new DirectoryUnavailableException("The directory could not be reached. Try again later.");
+        }
+
+        var executionLimit = executionTimeoutOverride ?? TimeSpan.FromSeconds(Math.Clamp(settings.TimeoutSeconds, 1, 15) * 2 + 2);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        linkedCts.CancelAfter(executionLimit);
+        var workerToken = linkedCts.Token;
+
+        Task<IReadOnlyList<DirectoryUser>> task;
+        try
+        {
+            task = Task.Run(() =>
+            {
+                try
+                {
+                    workerToken.ThrowIfCancellationRequested();
+                    return work(workerToken);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }, CancellationToken.None);
+        }
+        catch
+        {
+            gate.Release();
+            throw;
+        }
+
+        _ = task.ContinueWith(
+            static t => _ = t.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+
+        try
+        {
+            return await task.WaitAsync(executionLimit, ct).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            logger.LogWarning("People picker directory lookup exceeded execution timeout ({TimeoutSeconds}s).", settings.TimeoutSeconds);
+            throw new DirectoryUnavailableException("The directory could not be reached. Try again later.");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("People picker directory lookup exceeded execution timeout ({TimeoutSeconds}s).", settings.TimeoutSeconds);
+            throw new DirectoryUnavailableException("The directory could not be reached. Try again later.");
+        }
     }
 
     internal static string Filter(PeoplePickerSettings settings, IReadOnlyList<string> terms, string? identity = null)

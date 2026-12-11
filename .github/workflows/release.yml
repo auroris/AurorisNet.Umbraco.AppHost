@@ -60,6 +60,7 @@ jobs:
     env:
       # Build AppBlocks from its sibling checkout and restore the other libraries from NuGet.
       UseBreakGlassSource: 'false'
+      UseDisableTelemetrySource: 'false'
       UseIdentityServerSsoSource: 'false'
       UseIdentityServerDirectorySource: 'false'
       UseApplicationVirtualPathFixSource: 'false'

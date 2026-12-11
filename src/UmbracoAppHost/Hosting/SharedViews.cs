@@ -1,12 +1,19 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using System.Security.Cryptography;
 using System.Text;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Infrastructure.Migrations.Notifications;
 using UmbracoAppHost.Website;
 using AurorisNet.AppBlocks.Publishing;
 using UmbracoAppHost.Themes;
+using uSync.BackOffice;
+using uSync.BackOffice.Configuration;
 
 namespace UmbracoAppHost.Hosting;
 
@@ -29,10 +36,9 @@ internal static class SharedViews
 
         // Umbraco 18 uses runtime compilation for templates edited in the backoffice.
 #pragma warning disable ASPDEPR003
-        services.AddOptions<MvcRazorRuntimeCompilationOptions>().Configure<IWebHostEnvironment, IEnumerable<ThemeLibrary>, IEnumerable<AppHostPluginRegistration>>((options, environment, libraries, registrations) =>
+        services.AddOptions<MvcRazorRuntimeCompilationOptions>().Configure<IEnumerable<ThemeLibrary>, IEnumerable<AppHostPluginRegistration>>((options, libraries, registrations) =>
         {
             foreach (var library in Ordered(libraries, registrations).Reverse()) options.FileProviders.Add(library.Files);
-            EnsureImports(environment);
         });
 #pragma warning restore ASPDEPR003
     }
@@ -44,7 +50,7 @@ internal static class SharedViews
         return libraries.OrderBy(library => foundation.Contains(library.Assembly) ? 0 : 1).ToArray();
     }
 
-    private static void EnsureImports(IWebHostEnvironment environment)
+    internal static void EnsureImports(IWebHostEnvironment environment)
     {
         // Umbraco writes registered templates to the host. Keep their imports available to
         // both runtime compilation and the host's next normal Visual Studio build.
@@ -117,5 +123,49 @@ internal static class SharedViews
         using var reader = new StreamReader(file.CreateReadStream());
         return reader.ReadToEnd();
     }
+}
 
+/// <summary>
+/// Materializes packaged views (<see cref="SharedViews"/>) and unmanaged working uSync exports (<see cref="USyncFiles"/>)
+/// at most once per host startup, outside options configuration callbacks so <c>appsettings.json</c> reloads never trigger
+/// repeated synchronous disk scans or writes.
+/// </summary>
+internal sealed class StartupMaterializer(
+    IWebHostEnvironment environment,
+    IConfiguration configuration,
+    IOptions<uSyncSettings> uSync,
+    ILoggerFactory loggers,
+    IEnumerable<ThemeLibrary> libraries,
+    AppHostPluginRegistration[] registrations,
+    bool managed,
+    Assembly[] foundation)
+    : INotificationHandler<UnattendedInstallNotification>,
+      INotificationHandler<UmbracoApplicationStartingNotification>,
+      INotificationHandler<uSyncImportStartingNotification>
+{
+    private readonly Lock sync = new();
+    private bool initialized;
+
+    public void EnsureInitialized()
+    {
+        if (initialized) return;
+        lock (sync)
+        {
+            if (initialized) return;
+            SharedViews.EnsureImports(environment);
+            SharedViews.EnsureTemplates(environment, loggers.CreateLogger(typeof(SharedViews)), SharedViews.Ordered(libraries, registrations));
+            if (!managed)
+            {
+                var working = Path.GetFullPath(uSync.Value.RootFolder, environment.ContentRootPath);
+                USyncFiles.EnsureWorkingCopy(foundation, working,
+                    USyncFiles.HostExport(configuration, environment.ContentRootPath, working),
+                    loggers.CreateLogger(typeof(USyncFiles)), libraries);
+            }
+            initialized = true;
+        }
+    }
+
+    public void Handle(UnattendedInstallNotification notification) => EnsureInitialized();
+    public void Handle(UmbracoApplicationStartingNotification notification) => EnsureInitialized();
+    public void Handle(uSyncImportStartingNotification notification) => EnsureInitialized();
 }

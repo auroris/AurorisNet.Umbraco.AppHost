@@ -4,6 +4,7 @@ using AurorisNet.AppBlocks.AccountPickers;
 using AurorisNet.AppBlocks.DataSources;
 using AurorisNet.AppBlocks.Forms;
 using IdentityServer.Directory;
+using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoAppHost.PeoplePicker;
 
 namespace UmbracoAppHost.Tests;
@@ -214,6 +215,66 @@ public sealed class PeoplePickerTests
         var late = PeoplePickerDirectory.Collect(Candidates(0, 50, () => { if (++read > 2) clock.Now += TimeSpan.FromSeconds(2); }), settings, clock,
             TestContext.Current.CancellationToken);
         Assert.Equal(["person-0", "person-1", "person-2", "person-3"], late.Select(p => p.UserName));
+    }
+
+    [Fact(Skip = "The AD provider uses Windows security identifiers.", SkipUnless = nameof(SupportsActiveDirectory))]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public async Task Directory_queries_are_offloaded_and_bounded_so_hung_domain_controllers_cannot_starve_request_threads()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var unblockWorkers = new ManualResetEventSlim(false);
+        var entered = 0;
+        var active = 0;
+        var maxObserved = 0;
+        var twoSlotsReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var directory = new PeoplePickerDirectory(
+            NullLogger<PeoplePickerDirectory>.Instance,
+            query: (_, _, _, _) =>
+            {
+                var current = Interlocked.Increment(ref active);
+                int snapshot;
+                do
+                {
+                    snapshot = Volatile.Read(ref maxObserved);
+                } while (current > snapshot && Interlocked.CompareExchange(ref maxObserved, current, snapshot) != snapshot);
+
+                if (Interlocked.Increment(ref entered) == 2)
+                    twoSlotsReady.TrySetResult();
+
+                unblockWorkers.Wait(TimeSpan.FromSeconds(10));
+                Interlocked.Decrement(ref active);
+                return [Person];
+            },
+            maxConcurrency: 2,
+            executionTimeoutOverride: TimeSpan.FromSeconds(10));
+
+        var fastTimeoutSettings = Settings with { TimeoutSeconds = 1 };
+
+        // Start 2 slow queries occupying all available ADSI worker slots; verify neither blocks the calling async flow synchronously.
+        var first = directory.SearchAsync(fastTimeoutSettings, ["Example"], ct);
+        var second = directory.FindAsync(fastTimeoutSettings, Person.Sid, ct);
+        await twoSlotsReady.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.Equal(2, Volatile.Read(ref active));
+
+        // While all slots remain busy, a cancelled caller aborts immediately with OperationCanceledException...
+        using (var cancelWaiter = new CancellationTokenSource(TimeSpan.FromMilliseconds(100)))
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => directory.SearchAsync(fastTimeoutSettings, ["Example"], cancelWaiter.Token));
+        }
+
+        // ...and an uncancelled caller waiting beyond TimeoutSeconds fails gracefully with DirectoryUnavailableException.
+        await Assert.ThrowsAsync<DirectoryUnavailableException>(
+            () => directory.SearchAsync(fastTimeoutSettings, ["Example"], ct));
+
+        Assert.Equal(2, Volatile.Read(ref maxObserved));
+
+        // Once the slow workers finish, slots are released and subsequent lookups succeed again.
+        unblockWorkers.Set();
+        Assert.Single(await first);
+        Assert.Equal(Person.Sid, (await second)?.Sid);
+        Assert.Single(await directory.SearchAsync(fastTimeoutSettings, ["Example"], ct));
     }
 
     private sealed class Clock : TimeProvider

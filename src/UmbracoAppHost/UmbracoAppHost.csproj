@@ -103,7 +103,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="$(InstallRoot)uSync/usync.config" Link="uSync/usync.config" />
+    <EmbeddedResource Include="$(InstallRoot)uSync/usync.config" Link="uSync$([System.IO.Path]::DirectorySeparatorChar)usync.config" />
     <EmbeddedResource Include="../../Migrations/usync-ledger.jsonl" LogicalName="UmbracoAppHost.Hosting.usync-ledger.jsonl" />
     <Content Include="$(InstallRoot)uSync/usync.config" Link="uSync/usync.config"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" PackageCopyToOutput="true"

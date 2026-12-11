@@ -43,8 +43,8 @@ public sealed class MembersOnlyPageTests
             => await (await site.GetPageAsync(client, path)).Content.ReadAsStringAsync(cancellation);
 
         // Without the setting, the editor's Update permission passes Public Access.
-        Assert.Contains("notes-marker", await Page(editor, "/members-only-site/staff/notes/"));
-        Assert.Contains("desk-marker", await Page(editor, "/members-only-site/desk/"));
+        Assert.Contains("notes-marker", await Page(editor, "/staff/notes/"));
+        Assert.Contains("desk-marker", await Page(editor, "/desk/"));
 
         // With it on the branch, the editor is kept out of the branch, below it included, and nowhere else.
         staff.SetValue(EditorPageAdmission.MembersOnlyProperty, true);
@@ -52,14 +52,14 @@ public sealed class MembersOnlyPageTests
         Assert.True(contents.Save(staff).Success);
         Assert.True(contents.Publish(staff, ["en"]).Success);
 #pragma warning restore CS0618
-        await WaitForAsync(async () => !(await Page(editor, "/members-only-site/staff/")).Contains("staff-marker"));
-        Assert.DoesNotContain("notes-marker", await Page(editor, "/members-only-site/staff/notes/"));
-        Assert.Contains("desk-marker", await Page(editor, "/members-only-site/desk/"));
+        await WaitForAsync(async () => !(await Page(editor, "/staff/")).Contains("staff-marker"));
+        Assert.DoesNotContain("notes-marker", await Page(editor, "/staff/notes/"));
+        Assert.Contains("desk-marker", await Page(editor, "/desk/"));
 
         // A member of the page's group gets into both.
-        Assert.Contains("staff-marker", await Page(member, "/members-only-site/staff/"));
-        Assert.Contains("notes-marker", await Page(member, "/members-only-site/staff/notes/"));
-        Assert.Contains("desk-marker", await Page(member, "/members-only-site/desk/"));
+        Assert.Contains("staff-marker", await Page(member, "/staff/"));
+        Assert.Contains("notes-marker", await Page(member, "/staff/notes/"));
+        Assert.Contains("desk-marker", await Page(member, "/desk/"));
 
         IContent Publish(string name, string alias, int parent, string marker)
         {

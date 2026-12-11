@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup Condition="'$(AppHostPackageVersion)' == ''">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)tests/UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)plugins/PeoplePicker/testing/AppHost.PeoplePicker.Testing.csproj" />
+  </ItemGroup>
+</Project>

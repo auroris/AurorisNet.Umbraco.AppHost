@@ -54,10 +54,14 @@ function Get-SafePath([string] $Root, [string] $RelativePath) {
     return $path
 }
 
+function Get-NormalizedTextHash([string] $Text) {
+    $value = $Text.TrimStart([char]0xFEFF).Replace("`r`n", "`n").TrimEnd([char]10)
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($value))).ToLowerInvariant()
+}
+
 function Get-TextHash([string] $Path) {
     # Umbraco rewrites BOMs/newlines and strips the final line break when registering templates.
-    $value = [IO.File]::ReadAllText($Path).TrimStart([char]0xFEFF).Replace("`r`n", "`n").TrimEnd([char]10)
-    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($value))).ToLowerInvariant()
+    return Get-NormalizedTextHash ([IO.File]::ReadAllText($Path))
 }
 
 function Get-AppFileHash([string] $Path) {
@@ -233,17 +237,12 @@ function Publish-Reference([string] $RepositoryRoot, [string] $Project, [string]
     # a shipped file that changed, so the build carries the library's views whatever the project folder held.
     $published = Join-Path $root app
     Initialize-ViewImports $RepositoryRoot $published
-    $views = @()
-    foreach ($plugin in Get-ChildItem (Join-Path $RepositoryRoot 'plugins') -Directory) {
-        if (!(Test-Path -LiteralPath (Join-Path $published "UmbracoAppHost.$($plugin.Name).dll"))) { continue }
-        $views += @(Get-ChildItem -LiteralPath (Join-Path $plugin.FullName 'src/Views') -File -Filter '*.cshtml' -ErrorAction SilentlyContinue)
-    }
-    foreach ($view in $views) {
-        $target = Get-SafePath (Join-Path $root app) "Views/$($view.Name)"
-        if ($view.Name -eq '_ViewImports.cshtml') { continue }
-        if ((Test-Path -LiteralPath $target) -and (Get-TextHash $target) -eq (Get-TextHash $view.FullName)) { continue }
+    foreach ($view in Get-EmbeddedThemeViews $published $Assembly) {
+        $target = Get-SafePath $published "Views/$($view.Name)"
+        $embeddedHash = Get-NormalizedTextHash ([Text.Encoding]::UTF8.GetString($view.Bytes))
+        if ((Test-Path -LiteralPath $target) -and (Get-TextHash $target) -eq $embeddedHash) { continue }
         [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
-        Copy-Item -LiteralPath $view.FullName -Destination $target -Force
+        [IO.File]::WriteAllBytes($target, $view.Bytes)
     }
     # The build folder is self-contained: the scripts inside it create and update sites without this checkout.
     foreach ($file in @('new-site.ps1', 'update-site.ps1', 'refresh-definitions.ps1')) { Copy-Item (Join-Path $RepositoryRoot $file) $root }

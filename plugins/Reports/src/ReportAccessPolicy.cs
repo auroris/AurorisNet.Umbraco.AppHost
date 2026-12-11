@@ -104,7 +104,8 @@ public sealed class ReportAccessPolicy(
             return false;
 
         if (definitions?.ReportNodes.GetValueOrDefault(reportName)?.MemberGroups is not { } picked)
-            return true;
+            return await access.ActiveUserAsync(user) is not null
+                || dataSourceUsers is not null && await DataSourceQueries.ResolveReaderAsync(dataSourceUsers, user, cancellationToken) is { IsAnonymous: false };
         if (memberGroups is null || dataSourceUsers is null)
             return false;
         var reader = await DataSourceQueries.ResolveReaderAsync(dataSourceUsers, user, cancellationToken);

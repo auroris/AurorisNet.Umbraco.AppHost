@@ -13,17 +13,26 @@ foreach ($file in Get-ChildItem -LiteralPath $Directory -Filter '*.nuspec' -Excl
     $specs[$document.package.metadata.id] = $document
 }
 $spec = $specs[$HostId]
-if ($HostProps -and (Test-Path -LiteralPath $HostProps)) {
-    foreach ($entry in @($spec.package.files.file | Where-Object { $_.target.Replace('\', '/').TrimStart('/') -eq "buildTransitive/$HostId.props" })) {
-        $null = $spec.package.files.RemoveChild($entry)
+# Remove SDK-generated build/$HostId.props and buildMultiTargeting/$HostId.props so NuGet never shadows
+# buildTransitive/$HostId.props for direct PackageReference consumers; keep build/Microsoft.AspNetCore.StaticWebAssets.props.
+$hasHostStaticAssets = [bool]($spec.package.files.file | Where-Object { $_.target.Replace('\', '/').TrimStart('/') -eq 'build/Microsoft.AspNetCore.StaticWebAssets.props' })
+foreach ($entry in @($spec.package.files.file | Where-Object { $_.target.Replace('\', '/').TrimStart('/') -in @("build/$HostId.props", "buildMultiTargeting/$HostId.props", "buildTransitive/$HostId.props") })) {
+    $null = $spec.package.files.RemoveChild($entry)
+}
+$propsImports = if ($HostProps -and (Test-Path -LiteralPath $HostProps)) {
+    [xml](Get-Content -Raw -LiteralPath $HostProps)
+} else {
+    $emptyProps = [xml]'<Project />'
+    if ($hasHostStaticAssets) {
+        $staticImport = $emptyProps.CreateElement('Import')
+        $staticImport.SetAttribute('Project', '..\build\Microsoft.AspNetCore.StaticWebAssets.props')
+        $staticImport.SetAttribute('Condition', "Exists('..\build\Microsoft.AspNetCore.StaticWebAssets.props')")
+        $null = $emptyProps.DocumentElement.AppendChild($staticImport)
     }
-    $propsFile = $spec.CreateElement('file', $spec.DocumentElement.NamespaceURI)
-    $propsFile.SetAttribute('src', (Resolve-Path -LiteralPath $HostProps).Path)
-    $propsFile.SetAttribute('target', "buildTransitive/$HostId.props")
-    $null = $spec.package.files.AppendChild($propsFile)
+    $emptyProps
 }
 $group = $spec.package.metadata.dependencies.group
-$imports = [xml]'<Project />'
+$targetsImports = [xml]'<Project />'
 $dependencies = @{}
 # Local source checkouts can have development-only versions. Consumers restore the centrally pinned releases.
 $pins = @{}
@@ -77,17 +86,45 @@ foreach ($component in $Components.Split(',')) {
             $copy = $spec.ImportNode($file, $true)
             $copy.SetAttribute('target', "bundled/$component/$target")
             $null = $spec.package.files.AppendChild($copy)
-            if ($target -in "buildTransitive/$id.props", "buildTransitive/$id.targets") {
-                $import = $imports.CreateElement('Import')
+            if ($target -eq "buildTransitive/$id.props") {
+                $import = $propsImports.CreateElement('Import', $propsImports.DocumentElement.NamespaceURI)
                 $import.SetAttribute('Project', "../bundled/$component/$target")
-                $null = $imports.DocumentElement.AppendChild($import)
+                $null = $propsImports.DocumentElement.AppendChild($import)
+            } elseif ($target -eq "buildTransitive/$id.targets") {
+                $import = $targetsImports.CreateElement('Import')
+                $import.SetAttribute('Project', "../bundled/$component/$target")
+                $null = $targetsImports.DocumentElement.AppendChild($import)
             }
         }
     }
 }
-if ($imports.DocumentElement.HasChildNodes) {
+if ($propsImports.DocumentElement.HasChildNodes) {
+    $propsPath = Join-Path $Directory "$HostId.props"
+    $propsImports.Save($propsPath)
+    $propsFile = $spec.CreateElement('file', $spec.DocumentElement.NamespaceURI)
+    $propsFile.SetAttribute('src', $propsPath)
+    $propsFile.SetAttribute('target', "buildTransitive/$HostId.props")
+    $null = $spec.package.files.AppendChild($propsFile)
+
+    # Emit forwarding build/$HostId.props and buildMultiTargeting/$HostId.props importing ../buildTransitive/$HostId.props
+    # so direct PackageReference consumers receive buildTransitive/$HostId.props without NuGet shadowing or NU5129 warnings.
+    $forwardProps = [xml]'<Project><Import Project="../buildTransitive/PLACEHOLDER" /></Project>'
+    $forwardProps.DocumentElement.Import.SetAttribute('Project', "../buildTransitive/$HostId.props")
+    $forwardPropsPath = Join-Path $Directory "$HostId.forward.props"
+    $forwardProps.Save($forwardPropsPath)
+    foreach ($folder in @('build', 'buildMultiTargeting')) {
+        $forwardFile = $spec.CreateElement('file', $spec.DocumentElement.NamespaceURI)
+        $forwardFile.SetAttribute('src', $forwardPropsPath)
+        $forwardFile.SetAttribute('target', "$folder/$HostId.props")
+        $null = $spec.package.files.AppendChild($forwardFile)
+    }
+}
+if ($targetsImports.DocumentElement.HasChildNodes) {
+    foreach ($entry in @($spec.package.files.file | Where-Object { $_.target.Replace('\', '/').TrimStart('/') -in @("build/$HostId.targets", "buildMultiTargeting/$HostId.targets", "buildTransitive/$HostId.targets") })) {
+        $null = $spec.package.files.RemoveChild($entry)
+    }
     $path = Join-Path $Directory "$HostId.targets"
-    $imports.Save($path)
+    $targetsImports.Save($path)
     $file = $spec.CreateElement('file', $spec.DocumentElement.NamespaceURI)
     $file.SetAttribute('src', $path)
     $file.SetAttribute('target', "buildTransitive/$HostId.targets")

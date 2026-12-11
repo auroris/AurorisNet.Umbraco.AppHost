@@ -48,6 +48,32 @@ try {
     try { $spec = [xml]$reader.ReadToEnd() } finally { $reader.Dispose() }
     $packed = @($spec.package.metadata.dependencies.group.dependency | Where-Object id -eq $dependency)
     if ($packed.Count -ne 1 -or $packed[0].version -ne $pin) { throw "$dependency must be packed at its central version $pin." }
+    foreach ($forwardEntryName in @('build/AurorisNet.Umbraco.AppHost.props', 'buildMultiTargeting/AurorisNet.Umbraco.AppHost.props')) {
+        $forwardEntry = $archive.GetEntry($forwardEntryName)
+        if ($forwardEntry) {
+            $forwardReader = [IO.StreamReader]::new($forwardEntry.Open())
+            try { $forwardXml = [xml]$forwardReader.ReadToEnd() } finally { $forwardReader.Dispose() }
+            if (!@($forwardXml.SelectNodes('//Import') | Where-Object { $_.GetAttribute('Project').Replace('\', '/') -eq '../buildTransitive/AurorisNet.Umbraco.AppHost.props' }).Count) {
+                throw "$forwardEntryName must forward to ../buildTransitive/AurorisNet.Umbraco.AppHost.props so direct consumers are not shadowed."
+            }
+        }
+    }
+    $propsEntry = $archive.GetEntry('buildTransitive/AurorisNet.Umbraco.AppHost.props')
+    if (!$propsEntry) { throw 'Missing buildTransitive/AurorisNet.Umbraco.AppHost.props.' }
+    $propsReader = [IO.StreamReader]::new($propsEntry.Open())
+    try { $propsXml = [xml]$propsReader.ReadToEnd() } finally { $propsReader.Dispose() }
+    if (!$propsXml.SelectSingleNode("//Target[@Name='PublishAppHostSiteSchema']")) { throw 'buildTransitive/AurorisNet.Umbraco.AppHost.props is missing PublishAppHostSiteSchema.' }
+    if (!@($propsXml.SelectNodes('//Import') | Where-Object { $_.GetAttribute('Project') -like '../bundled/*.props' }).Count) {
+        throw 'buildTransitive/AurorisNet.Umbraco.AppHost.props is missing bundled component .props imports.'
+    }
+    $targetsEntry = $archive.GetEntry('buildTransitive/AurorisNet.Umbraco.AppHost.targets')
+    if ($targetsEntry) {
+        $targetsReader = [IO.StreamReader]::new($targetsEntry.Open())
+        try { $targetsXml = [xml]$targetsReader.ReadToEnd() } finally { $targetsReader.Dispose() }
+        if (@($targetsXml.SelectNodes('//Import') | Where-Object { $_.GetAttribute('Project') -like '*.props' }).Count) {
+            throw 'buildTransitive/AurorisNet.Umbraco.AppHost.targets must not import .props files.'
+        }
+    }
     Test-EmbeddedExport $archive $framework 'UmbracoAppHost' (Join-Path $snapshot 'uSync')
     # Each bundled AppBlocks project with a Schema folder installs its definitions from its embedded files manifest.
     $bundled = (& dotnet msbuild (Join-Path $repo 'src/UmbracoAppHost/UmbracoAppHost.csproj') -getItem:BundledProject | ConvertFrom-Json).Items.BundledProject

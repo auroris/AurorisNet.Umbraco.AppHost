@@ -14,5 +14,5 @@
       <None Include="@(_AppHostSiteSchema)" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
-  <Import Project="..\buildMultiTargeting\AurorisNet.Umbraco.AppHost.props" Condition="Exists('..\buildMultiTargeting\AurorisNet.Umbraco.AppHost.props')" />
+  <Import Project="..\build\Microsoft.AspNetCore.StaticWebAssets.props" Condition="Exists('..\build\Microsoft.AspNetCore.StaticWebAssets.props')" />
 </Project>
