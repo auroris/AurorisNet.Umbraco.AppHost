@@ -41,10 +41,10 @@ public sealed class IdentityServerAutoLinkTests
                 ["IdentityServer:Authority"] = TestIdentityServer.Issuer,
                 ["IdentityServer:ClientId"] = TestIdentityServer.ClientId,
                 ["EmbeddedIdentityServer:Enabled"] = "false",
-                // The old policy would refuse these new accounts before Umbraco could link them.
+                // This scenario exercises native email linking of existing accounts.
                 ["Accounts:BackOfficeUsersManagedBy"] = "Umbraco",
                 ["Accounts:MembersManagedBy"] = "Umbraco",
-                ["Accounts:LinkByUserNameOnFirstSignIn"] = "false",
+                ["Accounts:LinkByUserNameOnFirstSignIn"] = "true",
             },
             ConfigureBuilder = builder =>
             {
@@ -188,7 +188,7 @@ public sealed class IdentityServerAutoLinkTests
             Assert.False((await SignIn(site, identity, audience, subject + "2", null)).GetProperty("succeeded").GetBoolean());
             Assert.Empty(logins.Find(scheme, subject + "2"));
 
-            // Retained links let the native manager reject a retired identity without a custom veto.
+            // The OIDC guard rejects retired identities before the native callback.
             using (var scope = site.CreateScope())
             {
                 if (audience == "backoffice")
@@ -197,9 +197,10 @@ public sealed class IdentityServerAutoLinkTests
                     Assert.True((await scope.ServiceProvider.GetRequiredService<IMemberEditingService>()
                         .DeleteAsync(key, Constants.Security.SuperUserKey)).Success);
             }
-            var retired = await SignIn(site, identity, audience, subject, email);
-            Assert.False(retired.GetProperty("succeeded").GetBoolean());
-            Assert.True(retired.GetProperty("isNotAllowed").GetBoolean() || retired.GetProperty("isLockedOut").GetBoolean());
+            using var retiredBrowser = site.CreateClient();
+            using var retiredChallenge = await retiredBrowser.GetAsync("/__tests/native-login/" + audience, TestContext.Current.CancellationToken);
+            using var retired = await ReturnFromProvider(retiredBrowser, identity, audience, subject, email, retiredChallenge);
+            Assert.Contains("retired", Uri.UnescapeDataString(retired.Headers.Location!.OriginalString), StringComparison.OrdinalIgnoreCase);
             Assert.Equal(key.ToString(), Assert.Single(logins.Find(scheme, subject)).UserId, ignoreCase: true);
 
             // Hosts can opt out using the standard options; linked accounts still sign in.

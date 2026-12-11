@@ -67,6 +67,7 @@ public sealed class DirectoryAccountsTests(AccountsTestHost host) : IClassFixtur
         var member = host.Members.GetByUsername(user.Username);
         Assert.NotNull(member);
         Assert.Equal(user.Email, member.Email);
+        Assert.Equal(new[] { (DomainMembers, sid) }, host.Logins(member.Key));
         Assert.False(string.IsNullOrEmpty(user.RawPasswordValue));
         Assert.False(user.RawPasswordValue.StartsWith(Constants.Security.EmptyPasswordPrefix, StringComparison.Ordinal));
         Assert.Equal(CurrentUserName, user.Username);
@@ -104,8 +105,7 @@ public sealed class DirectoryAccountsTests(AccountsTestHost host) : IClassFixtur
             Assert.Contains("enable that user in Users and give it back its username and email", problem.Detail);
         }
         // The member-creation test uses the same local Windows account.
-        using var cleanup = host.App.Services.CreateScope();
-        Assert.True((await cleanup.ServiceProvider.GetRequiredService<IMemberEditingService>().DeleteAsync(member.Key, Constants.Security.SuperUserKey)).Success);
+        host.Members.Delete(member);
     }
 
     [Fact]
@@ -157,6 +157,8 @@ public sealed class DirectoryAccountsTests(AccountsTestHost host) : IClassFixtur
             Assert.Equal("Retired account", problem.Title);
             Assert.Contains("enable that member in Members", problem.Detail);
         }
+        // The user-creation test provisions a linked member with this same SID.
+        host.Members.Delete(host.Members.GetById(created.Key)!);
     }
 
     [Fact]

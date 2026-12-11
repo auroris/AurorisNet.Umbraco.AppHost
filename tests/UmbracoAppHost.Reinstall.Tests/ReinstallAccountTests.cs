@@ -190,6 +190,8 @@ public sealed class ReinstallAccountTests
                 command.CommandText = statement;
                 return command.ExecuteScalar();
             }
+            Sql("INSERT INTO umbracoUserGroup2GranularPermission(userGroupKey,uniqueId,permission,context) " +
+                "SELECT userGroupKey,NULL,permission,'fixture' FROM umbracoUserGroup2GranularPermission WHERE uniqueId IS NOT NULL AND LOWER(CAST(userGroupKey AS varchar(36)))='" + userGroupKey + "'");
             var originalRelease = Sql("SELECT release FROM appHostInstallation WHERE id=1");
             Sql("CREATE TABLE applicationCases(id int PRIMARY KEY, title varchar(50))");
             Sql("INSERT INTO applicationCases VALUES(1,'Original case')");
@@ -372,7 +374,8 @@ public sealed class ReinstallAccountTests
             var editorGroup = (await restored.GetRequiredService<IUserGroupService>().GetAsync(userGroupKey))!;
             Assert.Equal(oldGroupId, editorGroup.Id);
             Assert.Equal(restored.GetRequiredService<IContentService>().GetById(pageKey)!.Id, editorGroup.StartContentId);
-            Assert.Equal(pageKey, Assert.Single(editorGroup.GranularPermissions).Key);
+            Assert.Contains(editorGroup.GranularPermissions, p => p.Key == pageKey);
+            Assert.Equal(1, Convert.ToInt32(Sql("SELECT COUNT(*) FROM umbracoUserGroup2GranularPermission WHERE uniqueId IS NULL AND context='fixture'")));
             Assert.Contains("Umb.Section.Content", editorGroup.AllowedSections);
             var nextGroup = await restored.GetRequiredService<IUserGroupService>().CreateAsync(new UserGroup(restored.GetRequiredService<IShortStringHelper>()) {
                 Name = "Next group", Alias = "nextGroup",

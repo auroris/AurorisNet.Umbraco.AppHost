@@ -182,7 +182,7 @@ internal static partial class ReinstallAccounts
         var columns = Columns(db)["umbracoUserGroup2GranularPermission"];
         foreach (var row in data["Granular"])
         {
-            if (await NodeId(row["uniqueId"]) is null)
+            if (row["uniqueId"] is not null && await NodeId(row["uniqueId"]) is null)
                 permissions.Add($"User group ({row["userGroupKey"]}): {row["permission"]} on missing node {row["uniqueId"]}");
             else await Insert(db, "umbracoUserGroup2GranularPermission", row, columns);
         }

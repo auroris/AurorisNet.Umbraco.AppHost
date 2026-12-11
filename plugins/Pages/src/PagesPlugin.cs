@@ -1,4 +1,9 @@
 using AurorisNet.AppBlocks.Blocks;
+using AurorisNet.AppBlocks.DataSources;
+using AurorisNet.AppBlocks.Forms;
+using Umbraco.Extensions;
+using Umbraco.Cms.Core.Services;
+using System.Security.Claims;
 using AurorisNet.AppBlocks.Setup;
 using Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -12,6 +17,20 @@ using UmbracoAppHost.Themes;
 using UmbracoAppHost.Website;
 
 namespace UmbracoAppHost.Pages;
+
+internal sealed class MemberPageAccess(IEnumerable<ApplicationPageRole> roles, ITemplateService templates,
+    IDataSourceUserResolver users) : IPageAccessPolicy
+{
+    public bool IsRestricted(IPublishedContent page) => roles.Any(role => role.Page == page.Key)
+        || string.Equals(page.GetTemplateAlias(templates), ApplicationPages.MemberPageTemplateAlias, StringComparison.OrdinalIgnoreCase);
+
+    public async Task<bool> AllowsAsync(IPublishedContent page, ClaimsPrincipal member, CancellationToken ct)
+    {
+        var account = await users.ResolveAsync(new FormExecutionContext(member, page.Key, Guid.Empty, ""), ct);
+        return account is { IsMember: true } && roles.Any(role => role.Page == page.Key
+            && (role.Role.Length == 0 || account.IsInMemberGroup(role.Role)));
+    }
+}
 
 [AppHostPackageManifest("AppHost.Pages")]
 public sealed class PagesPlugin : IComposer, IAppHostPlugin
@@ -29,6 +48,7 @@ public sealed class PagesPlugin : IComposer, IAppHostPlugin
 
     public void ConfigureServices(IUmbracoBuilder builder, IConfiguration configuration)
     {
+        builder.Services.AddScoped<IPageAccessPolicy, MemberPageAccess>();
         // Keep the site's grid views and any selected view provider ahead of the native grid defaults.
 #pragma warning disable ASPDEPR003
         builder.Services.PostConfigure<MvcRazorRuntimeCompilationOptions>(options =>

@@ -10,6 +10,22 @@ namespace UmbracoAppHost.Tests;
 [Collection("Umbraco hosts")]
 public sealed class AppHostStartupTests
 {
+    [Fact]
+    public void Forwarding_requires_trusted_peers_and_exact_hosts()
+    {
+        var proxy = new ConfigurationBuilder().AddInMemoryCollection().Build().GetSection("UmbracoAppHost:ReverseProxy");
+        proxy["AllowedHosts:0"] = "portal.example.org";
+        Assert.Throws<InvalidOperationException>(() => UmbracoAppHostExtensions.ProxyHeaders(proxy));
+        proxy["KnownNetworks:0"] = "192.0.2.0/24";
+        var options = UmbracoAppHostExtensions.ProxyHeaders(proxy);
+        Assert.Equal(1, options.ForwardLimit);
+        Assert.Empty(options.KnownProxies);
+        Assert.Equal(IPNetwork.Parse("192.0.2.0/24"), Assert.Single(options.KnownIPNetworks));
+        Assert.Equal("portal.example.org", Assert.Single(options.AllowedHosts));
+        proxy["AllowedHosts:0"] = "*";
+        Assert.Throws<InvalidOperationException>(() => UmbracoAppHostExtensions.ProxyHeaders(proxy));
+    }
+
     [Theory]
     [InlineData("lock", "instance lock")]
     [InlineData("update", "update-site.ps1")]

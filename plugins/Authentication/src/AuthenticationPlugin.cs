@@ -74,6 +74,7 @@ public sealed class AuthenticationPlugin : IComposer, IAppHostPlugin
                 new VerifiedSidDataSourceUserResolver(inner, provider.GetRequiredService<IMemberSidResolver>()));
 
         services.AddScoped<BackOfficeMemberProvisioning>();
+        services.AddScoped<IProvisionedMember>(provider => provider.GetRequiredService<BackOfficeMemberProvisioning>());
         services.AddScoped<IUserValidator<BackOfficeIdentityUser>, BackOfficeMemberProvisioning>();
         AppHostServices.Decorate<IUserRepository>(services, (users, provider) =>
             new MemberProvisioningUserRepository(users, provider.GetRequiredService<IServiceScopeFactory>()));

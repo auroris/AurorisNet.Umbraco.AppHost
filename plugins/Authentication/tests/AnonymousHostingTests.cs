@@ -139,7 +139,8 @@ public sealed class AnonymousHostingTests
         Assert.All(catalog.All, provider => Assert.False(provider.Available));
         Assert.Empty(catalog.BackOfficeLogins);
         Assert.Empty(catalog.MemberLogins);
-        Assert.Empty(await site.Services.GetServices<IPackageManifestReader>().OfType<SsoPackageManifestReader>().Single().ReadPackageManifestsAsync());
+        foreach (var reader in site.Services.GetServices<IPackageManifestReader>())
+            Assert.DoesNotContain(await reader.ReadPackageManifestsAsync(), manifest => manifest.Id == "IdentityServer.Sso");
         var member = await browser.GetFromJsonAsync<JsonElement>("/__tests/member-signin", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(JsonValueKind.Null, member.GetProperty("automatic").ValueKind);
         Assert.Equal(0, member.GetProperty("providers").GetInt32());

@@ -127,6 +127,12 @@ set the top-level `https_port` to the public HTTPS port (usually `443`) and conf
 headers from the trusted proxy so AppHost sees the original request scheme.
 [ASP.NET Core HTTPS redirection](https://learn.microsoft.com/en-us/aspnet/core/security/enforcing-ssl?view=aspnetcore-10.0#port-configuration)
 
+To enable forwarded headers, set `UmbracoAppHost:ReverseProxy:KnownProxies` to an array of proxy IP addresses
+or `KnownNetworks` in the same section to an array of CIDR networks. Set `AllowedHosts` to the exact public
+hostnames without ports. `ForwardLimit` defaults to one trusted hop. AppHost processes X-Forwarded-For,
+X-Forwarded-Proto and X-Forwarded-Host before the host's `ConfigureApp` hook and HTTPS redirection.
+Leave `ASPNETCORE_FORWARDEDHEADERS_ENABLED` unset so ASP.NET Core does not apply a separate forwarding policy.
+
 ## Host a site in IIS
 
 1. Install the .NET 10 Hosting Bundle on the server.

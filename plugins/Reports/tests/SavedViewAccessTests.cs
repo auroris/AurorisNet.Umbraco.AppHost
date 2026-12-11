@@ -32,7 +32,7 @@ public sealed class SavedViewAccessTests
             var pilots = (await services.GetRequiredService<IMemberGroupService>().GetByNameAsync("Pilots"))!;
             var contents = services.GetRequiredService<IContentService>();
             var node = contents.Create(Report, Constants.System.Root, PublishedReportCatalog.ReportAlias);
-            node.SetValue("alias", Report); node.SetValue("connection", ConnectionCatalog.UmbracoConnection);
+            node.SetValue("alias", Report); node.SetValue("connection", ConnectionCatalog.ApplicationConnection);
             node.SetValue("sql", "SELECT 1 AS ORDER_ID");
             node.SetValue("access", PublishedReportCatalog.SpecificGroups); node.SetValue("accessGroups", pilots.Key.ToString());
             Assert.True(contents.Save(node).Success);

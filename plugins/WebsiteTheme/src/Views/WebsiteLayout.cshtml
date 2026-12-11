@@ -2,6 +2,7 @@
 @using AurorisNet.AppBlocks.Blocks
 @using AurorisNet.AppBlocks.Publishing
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
+@inject Umbraco.Cms.Web.Common.Hosting.IBackOfficePathGenerator BackOffice
 @inject Umbraco.Cms.Core.Services.IUserService UserService
 @{
     Layout = null;
@@ -67,7 +68,7 @@
             @if (showPage)
             {
                 <span>@Umbraco.GetDictionaryValue("datemodified"): @(pageUpdateDate.ToString("yyyy-MM-dd"))</span>
-                <a href="~/umbraco/section/content/workspace/document/edit/@Model.Key">@Umbraco.GetDictionaryValue("editthispage")</a>
+                <a href="@(BackOffice.BackOfficePath.TrimEnd('/'))/section/content/workspace/document/edit/@Model.Key">@Umbraco.GetDictionaryValue("editthispage")</a>
             }
         </div>
     </footer>

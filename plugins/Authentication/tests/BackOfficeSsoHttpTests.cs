@@ -41,6 +41,14 @@ public sealed class BackOfficeSsoHttpTests
                 ["Accounts:SeedCurrentWindowsUserAsAdministrator"] = "false",
             },
         }, TestContext.Current.CancellationToken);
+        using (var scope = site.App.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<Umbraco.Cms.Web.Common.Security.IBackOfficeSignInManager>();
+            Assert.IsAssignableFrom<SsoSignInManagerGuardProxy<Umbraco.Cms.Web.Common.Security.IBackOfficeSignInManager>>(manager);
+            var options = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<OpenIdConnectOptions>>().Get("Umbraco.Domain");
+            Assert.Equal(Prefix + "/signin-oidc/backoffice", options.CorrelationCookie.Path);
+            Assert.Equal(options.CorrelationCookie.Path, options.NonceCookie.Path);
+        }
         using var browser = new HttpClient(new HttpClientHandler
         {
             UseDefaultCredentials = true, AllowAutoRedirect = false, CookieContainer = new CookieContainer(),

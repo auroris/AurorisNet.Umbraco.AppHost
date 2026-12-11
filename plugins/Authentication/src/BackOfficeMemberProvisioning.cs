@@ -12,7 +12,7 @@ namespace UmbracoAppHost.Authentication;
 
 /// <summary>Creates or reuses the website member for a newly provisioned backoffice user.</summary>
 internal sealed class BackOfficeMemberProvisioning(IMemberService members, IMemberManager manager,
-    ICoreScopeProvider scopes, IOptions<AccountsSettings> accounts, IConfiguration configuration) : IUserValidator<BackOfficeIdentityUser>
+    ICoreScopeProvider scopes, IOptions<AccountsSettings> accounts, IConfiguration configuration) : IUserValidator<BackOfficeIdentityUser>, DirectoryAccounts.IProvisionedMember
 {
     // Return the conflict through Identity's normal validation response in the backoffice and SSO.
     public Task<IdentityResult> ValidateAsync(UserManager<BackOfficeIdentityUser> userManager, BackOfficeIdentityUser user)
@@ -45,6 +45,14 @@ internal sealed class BackOfficeMemberProvisioning(IMemberService members, IMemb
             });
 
         return IdentityResult.Success;
+    }
+
+    public Guid GetKey(string username, string email)
+    {
+        var match = Match(username, email, out var member);
+        if (!match.Succeeded || member is null)
+            throw new InvalidOperationException("The provisioned member could not be matched to the new backoffice user.");
+        return member.Key;
     }
 
     public async Task<IdentityResult> EnsureAsync(string username, string email, string? name)

@@ -59,6 +59,7 @@ public sealed class ReportAccessPolicy(
         if (ReportBlocks.ParseName(request.Resource.ReportName, out _, out _)
             && request.Action == InteractiveReportAction.SelectDefaultReport) return false;
 
+        if (!await DataSourceReportAccess.MayAccessSavedViewAsync(request, cancellationToken)) return false;
         var isAdministrator = await IsAdministratorAsync(user);
         var saved = request.Resource.SavedReport;
         var caller = DefaultReportAccessPolicy.OwnerKey(user, reportOptions.Value.IdentityClaim);
@@ -123,14 +124,10 @@ public sealed class ReportAccessPolicy(
         if (linkedAccounts is null) return false;
 
         // A member is one when the backoffice user their sign-in links to is.
-        var member = ApplicationAccessPolicy.MemberIdentity(user)
-            ?? user.Identities.FirstOrDefault(identity => identity.IsAuthenticated && !IsBackOffice(identity));
+        var member = ApplicationAccessPolicy.MemberIdentity(user);
         var memberId = member?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         return memberId is not null && IsAdministrator(await linkedAccounts.FindAsync(memberId));
     }
-
-    private static bool IsBackOffice(ClaimsIdentity identity) => identity.AuthenticationType
-        is Constants.Security.BackOfficeAuthenticationType or Constants.Security.BackOfficeExposedAuthenticationType;
 
     /// <summary>The configured group aliases that administer reports, beyond Umbraco's <c>admin</c> and AppBlocks' own group.</summary>
     private IEnumerable<string> AdministratorGroups()

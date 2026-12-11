@@ -92,15 +92,18 @@ public sealed class PeoplePickerService(IPeoplePickerDirectory directory, People
     private static PeoplePickerDefinition DirectoryPicker(AccountPickerDefinition picker) =>
         new(picker.PageKey, picker.BlockKey, (PeoplePickerSettings)picker.Settings);
 
+    private PeoplePickerBlock ConfiguredBlock() => new(configuration?["Directory:UserRoot"] ?? "",
+        configuration is null ? null : PeoplePickerSavedPeople.Read(configuration).IsSet);
+
     // Existing callers can still use the AD-only form API. Stock forms run all picker providers together.
     public IReadOnlyList<PeoplePickerDefinition> Definitions(FormDefinition form)
     {
-        try { return AccountPickerForm.Definitions(form, [new PeoplePickerBlock(configuration?["Directory:UserRoot"] ?? "")]).Select(DirectoryPicker).ToArray(); }
+        try { return AccountPickerForm.Definitions(form, [ConfiguredBlock()]).Select(DirectoryPicker).ToArray(); }
         catch (AccountPickerException error) { throw new DirectoryQueryException(error.Message); }
     }
 
     public Task<FormSubmissionValues> ProcessAsync(FormDefinition form, JsonElement values, FormRecord? stored, FormExecutionContext context, CancellationToken ct) =>
-        new AccountPickerForm([new PeoplePickerBlock(configuration?["Directory:UserRoot"] ?? "")], users, _ => this).ProcessAsync(form, values, stored, context, ct);
+        new AccountPickerForm([ConfiguredBlock()], users, _ => this).ProcessAsync(form, values, stored, context, ct);
 
     private static AccountPickerItem Project(DirectoryUser person, PeoplePickerSettings settings) =>
         new(person.Sid, person.DisplayName,
@@ -121,7 +124,20 @@ public sealed class PeoplePickerService(IPeoplePickerDirectory directory, People
             if (await SelectAsync(picker, key, ct) is not { } selected) return null;
             if (submission is not null)
             {
-                foreach (var observer in observers) await observer.SelectedAsync(submission, picker, selected, ct);
+                foreach (var observer in observers)
+                {
+                    if (submission.BeforeSave is { } stage)
+                        stage(async token =>
+                        {
+                            try
+                            {
+                                await observer.SelectedAsync(submission, picker, selected, token);
+                                return null;
+                            }
+                            catch (AccountPickerException error) { return FormResult.Invalid(picker.Settings.IdentityField, error.Message); }
+                        });
+                    else await observer.SelectedAsync(submission, picker, selected, ct);
+                }
                 validated.Add((submission.FormKey, picker.Settings.IdentityField, selected.Person.Sid));
             }
             return new(Project(selected.Person, picker.Settings), selected.Cached);

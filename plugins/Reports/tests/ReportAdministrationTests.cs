@@ -60,6 +60,8 @@ public sealed class ReportAdministrationTests
         link.LinkedUser = () => services.GetRequiredService<IUserService>().GetAsync(appBlocksAdministrator.Key);
         var plainMember = site.CreateMember("plain-member", "plain-member@example.invalid", "Plain member");
         Assert.True(await policy.IsAdministratorAsync(Member(linkedMember)));
+        Assert.False(await policy.IsAdministratorAsync(new ClaimsPrincipal(new ClaimsIdentity(
+            [new(ClaimTypes.NameIdentifier, linkedMember.Key.ToString())], "Unrelated"))));
         Assert.True(await policy.IsAdministratorAsync(new ClaimsPrincipal(new ClaimsIdentity(
             [new(ClaimTypes.NameIdentifier, linkedMember.Key.ToString())], IdentityConstants.ApplicationScheme))));
         Assert.False(await policy.IsAdministratorAsync(Member(plainMember)));

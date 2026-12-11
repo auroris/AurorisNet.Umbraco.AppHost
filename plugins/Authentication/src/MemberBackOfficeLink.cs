@@ -15,7 +15,7 @@ internal sealed class MemberBackOfficeLink(
     {
         var member = Guid.TryParse(memberId, out var key) ? members.GetById(key)
             : int.TryParse(memberId, out var id) ? members.GetById(id) : null;
-        if (member is not { IsApproved: true, IsLockedOut: false }) return null;
+        if (member is not { IsApproved: true, IsLockedOut: false } || AccountRetirement.IsRetired(member.Username)) return null;
 
         var configured = providers.All.Where(provider => provider.Member && provider.BackOffice).ToArray();
         var schemePairs = configured.Select(provider => (provider.MemberScheme, provider.BackOfficeScheme)).ToList();
@@ -38,7 +38,7 @@ internal sealed class MemberBackOfficeLink(
         {
             var user = Guid.TryParse(link.UserId, out var userKey) ? await users.GetAsync(userKey)
                 : int.TryParse(link.UserId, out var userId) ? users.GetUserById(userId) : null;
-            if (user is null || user.Kind == UserKind.Api || (linkedUser is not null && linkedUser.Key != user.Key))
+            if (user is null || AccountRetirement.IsRetired(user.Username) || user.Kind == UserKind.Api || (linkedUser is not null && linkedUser.Key != user.Key))
                 return null;
             linkedUser = user;
         }

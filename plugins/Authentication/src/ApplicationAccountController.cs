@@ -27,6 +27,6 @@ public sealed class ApplicationAccountController(ApplicationAccessPolicy access,
 
         if (member.Succeeded) await members.SignOutAsync();
         Response.Cookies.Append(MemberSignOut.Cookie, "1", MemberSignOut.Options(Request));
-        return LocalRedirect(Url.IsLocalUrl(returnUrl) ? returnUrl! : Request.PathBase + "/");
+        return LocalRedirect(IdentityServer.Sso.SsoLoginUrls.CleanReturnUrl(HttpContext, returnUrl));
     }
 }

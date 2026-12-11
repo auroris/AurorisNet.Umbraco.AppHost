@@ -59,7 +59,7 @@ public sealed class StandaloneReportAccessTests
             var contents = publishScope.ServiceProvider.GetRequiredService<IContentService>();
             var node = contents.Create(reportName, Constants.System.Root, PublishedReportCatalog.ReportAlias);
             node.SetValue("alias", reportName);
-            node.SetValue("connection", ConnectionCatalog.UmbracoConnection);
+            node.SetValue("connection", ConnectionCatalog.ApplicationConnection);
             node.SetValue("sql", "SELECT 1 AS ORDER_ID");
             Assert.True(contents.Save(node).Success);
 #pragma warning disable CS0618

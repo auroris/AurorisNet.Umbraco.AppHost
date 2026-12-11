@@ -17,7 +17,7 @@ internal sealed class ReinstallTestHook(Func<string, Task> reached)
     internal Task ReachedAsync(string step) => reached(step);
 }
 
-internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfiguration configuration, IWebHostEnvironment web,
+internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfiguration configuration,
     ILogger<ReinstallUpgrade> logger, ReinstallBaseline baseline)
 {
     private string? working;
@@ -139,17 +139,17 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         }
         else
         {
-            ReinstallFiles.Stage(working, release, plan!);
-            if (installed) await ReinstallDatabase.DropAsync(db!, null, hook, ct);
-            await ReinstallDatabase.UpdateManifestAsync(db!, release.Manifest, ct);
             try { ReinstallAccounts.Read(accounts, protection); }
             catch (Exception error)
             {
                 const string description = "The account export in appHostInstallation cannot be read.";
                 throw new ReinstallFailure(description, "Restore the pre-upgrade database backup and the matching data/keys folder, then restart the site.", description, error);
             }
+            ReinstallFiles.Stage(working, release, plan!);
+            if (installed) await ReinstallDatabase.DropAsync(db!, null, hook, ct);
+            await ReinstallDatabase.UpdateManifestAsync(db!, release.Manifest, ct);
         }
-        var temp = Path.Combine(web.ContentRootPath, "umbraco", "Data", "TEMP");
+        var temp = services.GetRequiredService<Umbraco.Cms.Core.Hosting.IHostingEnvironment>().LocalTempPath;
         if (Directory.Exists(temp)) Directory.Delete(temp, true);
         InstalledUmbraco = true;
         closed = true;

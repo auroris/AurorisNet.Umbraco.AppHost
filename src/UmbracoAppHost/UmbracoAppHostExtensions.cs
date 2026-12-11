@@ -2,6 +2,7 @@ using AurorisNet.AppBlocks;
 using AurorisNet.AppBlocks.Attachments;
 using AurorisNet.AppBlocks.Connections;
 using AurorisNet.AppBlocks.Documents;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Configuration.Models;
@@ -182,10 +183,16 @@ public static class UmbracoAppHostExtensions
     /// and website middleware and endpoints, followed by contributions from enabled plugins and the site's
     /// callbacks. Call after <c>Build()</c> and before <c>RunAsync()</c>.
     /// </summary>
-    public static async Task<WebApplication> UseUmbracoAppHostAsync(
+    public static Task<WebApplication> UseUmbracoAppHostAsync(
         this WebApplication app,
         Action<IUmbracoApplicationBuilderContext>? configureMiddleware = null,
         Action<IUmbracoEndpointBuilderContext>? configureEndpoints = null)
+        => UseAppAsync(app, configureMiddleware, configureEndpoints, null);
+
+    private static async Task<WebApplication> UseAppAsync(WebApplication app,
+        Action<IUmbracoApplicationBuilderContext>? configureMiddleware,
+        Action<IUmbracoEndpointBuilderContext>? configureEndpoints,
+        Action<WebApplication>? configureApp)
     {
         var instance = app.Services.GetService<AppHostInstance>();
         var report = app.Services.GetService<AppHostStartupReport>() ?? new AppHostStartupReport();
@@ -255,6 +262,14 @@ public static class UmbracoAppHostExtensions
             catch (UnauthorizedAccessException) { }
         }
 
+        var proxy = app.Configuration.GetSection("UmbracoAppHost:ReverseProxy");
+        if (proxy.Exists())
+        {
+            if (app.Configuration.GetValue<bool>("FORWARDEDHEADERS_ENABLED"))
+                throw new InvalidOperationException("Unset ASPNETCORE_FORWARDEDHEADERS_ENABLED when using UmbracoAppHost:ReverseProxy.");
+            app.UseForwardedHeaders(ProxyHeaders(proxy));
+        }
+        configureApp?.Invoke(app);
         if (app.Configuration.GetValue<bool>("UmbracoAppHost:RedirectToHttps"))
             app.UseHttpsRedirection();
 
@@ -280,5 +295,28 @@ public static class UmbracoAppHostExtensions
 
     /// <summary><see cref="UseUmbracoAppHostAsync"/> with <typeparamref name="THost"/>'s middleware and endpoints.</summary>
     public static Task<WebApplication> UseUmbracoAppHostAsync<THost>(this WebApplication app) where THost : IUmbracoAppHost
-        => app.UseUmbracoAppHostAsync(THost.ConfigureMiddleware, THost.ConfigureEndpoints);
+        => UseAppAsync(app, THost.ConfigureMiddleware, THost.ConfigureEndpoints, THost.ConfigureApp);
+
+    internal static ForwardedHeadersOptions ProxyHeaders(IConfigurationSection proxy)
+    {
+        var addresses = proxy.GetSection("KnownProxies").Get<string[]>() ?? [];
+        var networks = proxy.GetSection("KnownNetworks").Get<string[]>() ?? [];
+        var hosts = proxy.GetSection("AllowedHosts").Get<string[]>() ?? [];
+        var limit = proxy.GetValue("ForwardLimit", 1);
+        if (addresses.Length + networks.Length == 0 || limit < 1 || hosts.Length == 0
+            || hosts.Any(host => Uri.CheckHostName(host) == UriHostNameType.Unknown || host.Contains('*')))
+            throw new InvalidOperationException("UmbracoAppHost:ReverseProxy requires trusted proxies or networks, exact allowed hosts and a positive forward limit.");
+
+        var options = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost,
+            ForwardLimit = limit,
+        };
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var address in addresses) options.KnownProxies.Add(System.Net.IPAddress.Parse(address));
+        foreach (var network in networks) options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+        foreach (var host in hosts) options.AllowedHosts.Add(host);
+        return options;
+    }
 }

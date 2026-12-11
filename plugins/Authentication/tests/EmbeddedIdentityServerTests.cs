@@ -206,7 +206,7 @@ public sealed class EmbeddedIdentityServerTests
             Assert.Equal(current.Name, token.GetClaim(ClaimTypes.WindowsAccountName).Value, ignoreCase: true);
             var email = token.GetClaim(ClaimTypes.Email).Value;
             if (current.Name.StartsWith(Environment.MachineName + "\\", StringComparison.OrdinalIgnoreCase))
-                Assert.Equal($"{Environment.UserName}@localhost", email, ignoreCase: true);
+                Assert.Equal($"{current.User.Value}@localhost", email, ignoreCase: true);
             else Assert.False(string.IsNullOrWhiteSpace(email));
             // Groups are filtered by EmbeddedIdentityServer:Groups and sent without a domain prefix.
             var roles = token.Claims.Where(claim => claim.Type == ClaimTypes.Role).Select(claim => claim.Value).ToArray();
@@ -276,6 +276,25 @@ public sealed class EmbeddedIdentityServerTests
             });
             Assert.True(validated.IsValid, validated.Exception?.ToString());
         }
+    }
+
+    [Fact]
+    public async Task Disabling_local_accounts_refuses_a_local_Windows_identity()
+    {
+        using var current = WindowsIdentity.GetCurrent();
+        Assert.SkipUnless(current.HasClaim(ClaimTypes.GroupSid, "S-1-5-113"), "Requires a local Windows account.");
+        await using var site = await StartAsync(null, new Dictionary<string, string?>(ClientSettings)
+        {
+            ["Directory:UseLocalAccounts"] = "false",
+        });
+        using var browser = WindowsClient(Address(site), out _);
+        var (status, location, body) = await AuthorizeResponseAsync(browser, "/connect/authorize", ClientId, RedirectUri, "openid");
+        Assert.True(status == HttpStatusCode.Redirect, body);
+        Assert.NotNull(location);
+        var query = QueryHelpers.ParseQuery(location.Query);
+        Assert.Equal("access_denied", query["error"].ToString());
+        Assert.Contains("domain account", query["error_description"].ToString());
+        Assert.False(query.ContainsKey("code"));
     }
 
     [Fact]
