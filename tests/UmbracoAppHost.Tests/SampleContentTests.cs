@@ -15,7 +15,7 @@ public sealed class SampleContentTests
     {
         var libraryFiles = Directory.EnumerateFiles(Path.Combine(ApplicationStarter.Export, "Content"), "*.config").Select(XElement.Load).ToList();
         Assert.All(libraryFiles, file => Assert.False(SampleContent.IsSample(file), file.Element("Info")!.Element("Path")!.Value));
-        Assert.Equal(["/DataSources", "/DataSources/Recentlychangedpagesreport"], libraryFiles.Select(file => file.Element("Info")!.Element("Path")!.Value).Order(StringComparer.Ordinal));
+        Assert.Equal(["/DataSources"], libraryFiles.Select(file => file.Element("Info")!.Element("Path")!.Value).Order(StringComparer.Ordinal));
 
         var sampleFiles = Directory.EnumerateFiles(Path.Combine(ApplicationStarter.SampleExport, "Content"), "*.config").Select(XElement.Load).ToList();
         static bool Under(string path, string root) => path == root || path.StartsWith(root + "/", StringComparison.Ordinal);

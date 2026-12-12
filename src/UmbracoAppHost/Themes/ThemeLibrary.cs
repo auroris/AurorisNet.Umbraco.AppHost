@@ -19,6 +19,10 @@ public sealed record ThemeLibrary(Assembly Assembly, string? Feature)
     internal string Name => Assembly.GetName().Name + (Feature is null ? "" : "." + Feature);
     internal IFileProvider Files => Provider();
 
+    /// <summary>The library's embedded files, failing when the assembly has no embedded file manifest.</summary>
+    internal IFileProvider RequiredFiles => Feature is null ? new ManifestEmbeddedFileProvider(Assembly)
+        : new ManifestEmbeddedFileProvider(Assembly, "Features/" + Feature);
+
     internal IFileProvider Provider(string? directory = null)
     {
         var prefix = Feature is null ? "" : "Features/" + Feature;

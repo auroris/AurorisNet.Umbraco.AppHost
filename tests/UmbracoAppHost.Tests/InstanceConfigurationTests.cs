@@ -19,7 +19,7 @@ public sealed class InstanceConfigurationTests
     {
         var defaults = new ManagedSiteDefaults();
         foreach (var plugin in new[] { typeof(AuthenticationPlugin), typeof(Reports.ReportsPlugin) })
-            defaults.Add(plugin.Assembly, plugin.Assembly.GetName().Name + ".defaults.json", required: true);
+            defaults.Add(plugin.Assembly, Themes.ThemeLibrary.For(plugin).Name + ".defaults.json", required: true);
 
         Assert.False(defaults.TryGet("Accounts", out _));
         Assert.True(defaults.TryGet("Accounts:MemberTypeAlias", out var memberType));

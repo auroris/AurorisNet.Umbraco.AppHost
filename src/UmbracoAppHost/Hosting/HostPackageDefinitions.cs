@@ -5,18 +5,21 @@ using AurorisNet.AppBlocks.Setup;
 
 namespace UmbracoAppHost.Hosting;
 
-/// <summary>Supplies AppHost's saved CMS definitions to the native Umbraco package installer.</summary>
+/// <summary>
+/// Supplies AppHost's saved CMS definitions to the native Umbraco package installer. A library registered without an
+/// embedded file manifest fails the installation, so uSync never imports over definitions that were not installed.
+/// </summary>
 internal sealed record HostPackageDefinitions(ThemeLibrary Library) : PackageDefinitions(Library.Assembly)
 {
     internal HostPackageDefinitions(Assembly assembly) : this(new ThemeLibrary(assembly)) { }
     public override string Id => Library.Name;
 
     public override IEnumerable<string> Files() => new[] { "DataTypes", "ContentTypes" }.SelectMany(kind =>
-        Library.Files.GetDirectoryContents("Schema/" + kind).Where(file => !file.IsDirectory).Select(file => kind + "/" + file.Name));
+        Library.RequiredFiles.GetDirectoryContents("Schema/" + kind).Where(file => !file.IsDirectory).Select(file => kind + "/" + file.Name));
 
     internal IEnumerable<XElement> Exports(string kind)
     {
-        foreach (var file in Library.Files.GetDirectoryContents("Schema/" + kind).Where(file => !file.IsDirectory).OrderBy(file => file.Name, StringComparer.Ordinal))
+        foreach (var file in Library.RequiredFiles.GetDirectoryContents("Schema/" + kind).Where(file => !file.IsDirectory).OrderBy(file => file.Name, StringComparer.Ordinal))
         {
             using var stream = file.CreateReadStream();
             yield return XElement.Load(stream);
