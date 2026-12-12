@@ -24,13 +24,13 @@
     <PackageVersion Include="Oracle.ManagedDataAccess.Core" Version="23.26.401" />
     <PackageVersion Include="Microsoft.Extensions.FileProviders.Embedded" Version="$(EmbeddedFileProviderVersion)" />
     <PackageVersion Include="Umbraco.Cms" Version="$(UmbracoVersion)" />
-    <PackageVersion Include="AurorisNet.Umbraco.ApplicationVirtualPathFix" Version="18.3.3.0-rc.1" />
-    <PackageVersion Include="AurorisNet.Umbraco.CultureFallback" Version="18.3.3.1-rc.1" />
-    <PackageVersion Include="AurorisNet.Umbraco.DisableTelemetry" Version="18.3.3-rc.1" />
-    <PackageVersion Include="AurorisNet.Umbraco.BreakGlass" Version="1.0.2-rc.1" />
-    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.SSO" Version="1.0.5-rc.1" />
-    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.Directory" Version="1.0.4-rc.1" />
-    <PackageVersion Include="AurorisNet.IdentityServer.Directory" Version="1.4.2-rc.1" />
+    <PackageVersion Include="AurorisNet.Umbraco.ApplicationVirtualPathFix" Version="18.4.0.1" />
+    <PackageVersion Include="AurorisNet.Umbraco.CultureFallback" Version="18.4.0.1" />
+    <PackageVersion Include="AurorisNet.Umbraco.DisableTelemetry" Version="18.4.0.1" />
+    <PackageVersion Include="AurorisNet.Umbraco.BreakGlass" Version="1.0.2" />
+    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.SSO" Version="1.0.5" />
+    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.Directory" Version="1.0.4" />
+    <PackageVersion Include="AurorisNet.IdentityServer.Directory" Version="1.4.2" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoVersion)" />
     <PackageVersion Include="Umbraco.Community.UmbNav" Version="5.0.3" />
     <PackageVersion Include="Umbraco.Community.BlockPreview" Version="6.3.0" />
