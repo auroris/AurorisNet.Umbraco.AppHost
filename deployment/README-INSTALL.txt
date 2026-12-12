@@ -32,8 +32,13 @@ First sign-in
   1. Open the site in a browser. First startup installs Umbraco automatically.
   2. Sign in to /umbraco using UnattendedUserEmail and UnattendedUserPassword
      from instance.json.
-  3. After confirming sign-in, remove UnattendedUserPassword via
-     Settings -> Health Check -> AppHost -> Operational posture.
+  3. After confirming administrator sign-in, open Settings -> Health Check ->
+     AppHost -> Operational posture and choose Remove initial password.
+     When IIS has read-only access to instance.json, a server administrator
+     must edit that file and remove only the UnattendedUserPassword property
+     under Umbraco -> CMS -> Unattended. Keep the JSON valid and leave the
+     app pool permissions unchanged. Run the check again to confirm the
+     initial password warning has cleared.
 
 Troubleshooting & Status
 ------------------------

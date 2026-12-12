@@ -291,9 +291,23 @@ package, which the Add from directory package brings.
 ## Retiring accounts
 
 Delete in the Users and Members sections retires an account that has signed in or is linked to
-a Windows identity. Its username becomes the SID, its email an address at `retired.invalid`, and
-it is disabled, while its name and history stay on everything it authored. A new person can then
-take the username and email. `Accounts:RetireDeletedUsers` and `RetireDeletedMembers` set to
-`false` return Delete to Umbraco's own behavior, from the next delete. The single sign-on
-package's [README](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.SSO) describes
-what changes and how to restore an account.
+a Windows identity. It disables the account, replaces its email with an address at `retired.invalid`
+and changes its username to the SID or a unique `retired-` name. History, groups and external links
+stay with the account. Setting `Accounts:RetireDeletedUsers` or `Accounts:RetireDeletedMembers`
+to `false` restores Umbraco's own behavior from the next delete.
+
+When someone returns, confirm their Windows SID. A new person with the same name should get
+a separate account. For a returning person whose SID is still linked, open the original account
+in **Users** or **Members**. Review the groups and permissions, restore the person's current
+username and email, then enable the account. This works with either setting for
+`Accounts:LinkByUserNameOnFirstSignIn`. Renaming the retired account leaves the link in place,
+so adding the same person again would still fail.
+
+For an older account, check for links under both the current and previous login providers.
+Only if no link remains and you have verified the person's identity, follow the applicable rule.
+
+- With first-sign-in matching enabled, restore the original account as above. The person's
+  next sign-in links the matching account.
+- With matching disabled, leave the unlinked account disabled. If its username is the SID,
+  change it to a unique `retired-` name so it no longer reserves the SID. Use **Add from directory**
+  to provision a linked account and choose the appropriate groups.

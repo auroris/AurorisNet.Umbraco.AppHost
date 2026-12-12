@@ -210,9 +210,24 @@ public sealed class OperationalCareTests
             // Scrubbing UnattendedUserPassword via HealthCheckAction succeeds cleanly.
             var passwordWarning = statuses.FirstOrDefault(s => s.Actions?.Any(a => a.Alias == "removeUnattendedPassword") == true);
             Assert.NotNull(passwordWarning);
+            var settings = Path.Combine(site.InstanceRoot, "instance.json");
+            if (OperatingSystem.IsWindows())
+            {
+                var attributes = File.GetAttributes(settings);
+                File.SetAttributes(settings, attributes | FileAttributes.ReadOnly);
+                try
+                {
+                    var denied = check.ExecuteAction(passwordWarning.Actions!.First());
+                    Assert.Equal(StatusResultType.Error, denied.ResultType);
+                    Assert.Contains("server administrator", denied.Message);
+                    Assert.Contains("Umbraco:CMS:Unattended:UnattendedUserPassword", denied.Message);
+                    Assert.True(AppHostSiteStatus.HasUnattendedPasswordInInstanceSettings(settings));
+                }
+                finally { File.SetAttributes(settings, attributes); }
+            }
             var actionResult = check.ExecuteAction(passwordWarning!.Actions!.First());
             Assert.Equal(StatusResultType.Success, actionResult.ResultType);
-            Assert.False(AppHostSiteStatus.HasUnattendedPasswordInInstanceSettings(Path.Combine(site.InstanceRoot, "instance.json")));
+            Assert.False(AppHostSiteStatus.HasUnattendedPasswordInInstanceSettings(settings));
         }
 
         // Anonymous request to admin status endpoint is rejected.

@@ -143,7 +143,8 @@ internal static partial class ReinstallAccounts
             var error = Page(row["errorKey"]);
             if (login is null || error is null)
             {
-                unprotected.Add($"{page.Name} ({page.Key}): missing sign-in or error page");
+                if (login is null) unprotected.Add($"{page.Name} ({page.Key}) needs sign-in page {row["loginKey"]}");
+                if (error is null) unprotected.Add($"{page.Name} ({page.Key}) needs access-denied page {row["errorKey"]}");
                 continue;
             }
             var entry = new PublicAccessEntry(page, login, error, []);

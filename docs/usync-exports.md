@@ -168,6 +168,10 @@ AppHost records the installed release fingerprint in `appHostInstallation`. Chan
 | AppBlocks and application-owned data sources, lists and reports | Their installers recreate them as on a fresh installation. |
 | Application database rows | Stay in the application database. The application runs its transition folders. |
 
+If a surviving site-owned page loses its sign-in or access-denied page, AppHost keeps the site closed and
+retains the account export. Check the log for the page keys. Restore the missing page with its original
+key in the release or the site's uSync export, then restart to retry the reinstall.
+
 The application receives `DefinitionsReadyNotification` once the import and AppBlocks definitions are available. Install the remaining application-owned items there.
 
 Site owners should record any local changes they make to provided files. The developer maintains application changes in the deployment.

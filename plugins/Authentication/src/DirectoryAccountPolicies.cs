@@ -7,7 +7,7 @@ namespace UmbracoAppHost.Authentication;
 
 /// <summary>
 /// AppHost's account retirement, for the Add from directory dialog: an account renamed to its SID
-/// or to the retired- prefix is retired, and the advice follows "Retiring accounts" in the README.
+/// or to the retired- prefix is retired. See "Retiring accounts" in docs/sign-in-and-accounts.md.
 /// </summary>
 internal sealed class AppHostRetiredAccountPolicy(IOptions<AccountsSettings> accounts) : IRetiredAccountPolicy
 {
@@ -16,12 +16,11 @@ internal sealed class AppHostRetiredAccountPolicy(IOptions<AccountsSettings> acc
     public string RestoreAdvice(DirectoryAccountKind kind)
     {
         var (noun, section) = kind == DirectoryAccountKind.User ? ("user", "Users") : ("member", "Members");
-        return "Its username is now that identity. "
+        return $"For a returning person with a retained Windows link, review the original {noun}'s groups in {section}, "
+            + "restore its username and email, then enable it. Renaming the account does not remove the link. "
             + (accounts.Value.LinkByUserNameOnFirstSignIn
-                ? $"To bring the person back, enable that {noun} in {section} and give it back its username and email: their next sign-in links it again"
-                : $"To give the person an account again, change that {noun}'s username to one that starts with {AccountRetirement.RetiredUserNamePrefix}, "
-                    + "which keeps it retired with its history, then add them again")
-            + " (see \"Retiring accounts\" in the README).";
+                ? "For an older account without a link, verify the person's identity before restoring it for first sign-in."
+                : "An older account without a link requires separate directory provisioning. See Retiring accounts in the sign-in guide.");
     }
 }
 

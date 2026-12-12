@@ -102,7 +102,7 @@ public sealed class DirectoryAccountsTests(AccountsTestHost host) : IClassFixtur
         {
             var problem = await ProblemAsync(retired, HttpStatusCode.Conflict);
             Assert.Equal("Retired account", problem.Title);
-            Assert.Contains("enable that user in Users and give it back its username and email", problem.Detail);
+            Assert.Contains("groups in Users", problem.Detail);
         }
         // The member-creation test uses the same local Windows account.
         host.Members.Delete(member);
@@ -155,7 +155,7 @@ public sealed class DirectoryAccountsTests(AccountsTestHost host) : IClassFixtur
         {
             var problem = await ProblemAsync(retired, HttpStatusCode.Conflict);
             Assert.Equal("Retired account", problem.Title);
-            Assert.Contains("enable that member in Members", problem.Detail);
+            Assert.Contains("groups in Members", problem.Detail);
         }
         // The user-creation test provisions a linked member with this same SID.
         host.Members.Delete(host.Members.GetById(created.Key)!);
@@ -190,6 +190,16 @@ public sealed class DirectoryAccountsTests(AccountsTestHost host) : IClassFixtur
         Assert.Equal(UserOperationStatus.Success, await host.Users.DeleteAsync(Constants.Security.SuperUserKey, user.Key));
         Assert.Equal(ProvisioningResult.Unauthorized("This account has been retired."),
             await host.ProvisionAsync(provisioning => provisioning.ProvisionBackOfficeAsync(person, Domain), Strict));
+
+        // Restoring the original account preserves the link even with name matching off.
+        var original = (await host.Users.GetAsync(user.Key))!;
+        original.Username = "hand.made";
+        original.Email = "hand.made@example.invalid";
+        original.IsApproved = true;
+        host.Users.Save(original);
+        Assert.Equal(ProvisioningResult.Ok, await host.ProvisionAsync(provisioning => provisioning.ProvisionBackOfficeAsync(person, Domain), Strict));
+        Assert.Equal(ProvisioningResult.Ok, await host.ProvisionUserAsync(person, Domain));
+        Assert.Equal(new[] { (Domain, sid) }, host.Logins(user.Key));
     }
 
     [Fact]

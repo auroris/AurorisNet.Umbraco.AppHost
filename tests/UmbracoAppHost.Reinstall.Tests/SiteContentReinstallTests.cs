@@ -1,5 +1,6 @@
 using Umbraco.Cms.Core.Models.ContentEditing;
 using System.Xml.Linq;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +40,80 @@ public sealed class SiteContentReinstallTests
             using var db = new SqliteConnection($"Data Source={Path.Combine(temp.FullName, "umbraco.db")};Pooling=False");
             await db.OpenAsync(TestContext.Current.CancellationToken);
             Assert.DoesNotContain("appHostInstallation", await ReinstallDatabase.TableNamesAsync(db, TestContext.Current.CancellationToken));
+        }
+        finally { DeleteTestSite(temp); }
+    }
+
+    [Fact]
+    public async Task A_missing_access_page_keeps_recovery_pending_until_protection_is_restored()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var temp = Directory.CreateTempSubdirectory("apphost-access-reinstall-");
+        try
+        {
+            var export = Path.Combine(temp.FullName, "project");
+            var folder = Directory.CreateDirectory(Path.Combine(export, "Content"));
+            var host = ReinstallFiles.Compose(ReferenceFoundation.Libraries, null, Path.Combine(temp.FullName, "unused"), []);
+            var template = host.Files.Single(f => f.Path == "Content/data-sources.config").Xml;
+            WriteType(export, host.Files.Single(f => f.Path == "ContentTypes/reportpage.config").Xml, "accessPage");
+            var login = Guid.NewGuid();
+            var denied = Guid.NewGuid();
+            var loginFile = Path.Combine(folder.FullName, "login.config");
+            var deniedFile = Path.Combine(folder.FullName, "denied.config");
+            void ShipLogin() => RootPage(template, login, "Login", "accessPage").Save(loginFile);
+            void ShipDenied() => RootPage(template, denied, "Denied", "accessPage").Save(deniedFile);
+            ShipLogin();
+            ShipDenied();
+            var protection = new EphemeralDataProtectionProvider();
+            var options = new TestSiteOptions {
+                Application = typeof(Program).Assembly, Root = temp.FullName, UseInstallSnapshot = false,
+                Settings = { [USyncFiles.HostExportSetting] = export },
+                ConfigureBuilder = builder => builder.Services.AddSingleton<IDataProtectionProvider>(protection),
+            };
+            Guid key;
+            await using (var first = await TestSite.StartAsync(options, ct))
+            {
+                using var scope = first.CreateScope();
+                var services = scope.ServiceProvider;
+                var contents = services.GetRequiredService<IContentService>();
+                var page = contents.Create("Local private page", Constants.System.Root, "accessPage");
+                Assert.True(contents.Save(page).Success);
+                Assert.True(contents.Publish(page, ["*"]).Success);
+                key = page.Key;
+                first.CreateMember("reader", "reader@example.invalid", "Reader", "Site readers");
+                var access = new PublicAccessEntry(page, contents.GetById(login)!, contents.GetById(denied)!, []);
+                access.AddRule("Site readers", Constants.Conventions.PublicAccess.MemberRoleRuleType);
+                Assert.True(services.GetRequiredService<IPublicAccessService>().Save(access).Success);
+                var handlers = services.GetRequiredService<ISyncHandlerFactory>()
+                    .GetValidHandlers(new SyncHandlerOptions { Action = HandlerActions.Export });
+                var actions = await services.GetRequiredService<ISyncService>().ExportAsync(first.USyncFolder, handlers, null);
+                Assert.All(actions, action => Assert.True(action.Success, action.Message));
+            }
+
+            async Task VerifyStopped(Guid missing)
+            {
+                var error = await Assert.ThrowsAnyAsync<Exception>(() => TestSite.StartAsync(options, ct));
+                Assert.Contains("Could not restore page protection", error.ToString());
+                Assert.Contains(key.ToString(), error.ToString(), StringComparison.OrdinalIgnoreCase);
+                Assert.Contains(missing.ToString(), error.ToString(), StringComparison.OrdinalIgnoreCase);
+                using var db = new SqliteConnection($"Data Source={Path.Combine(temp.FullName, "umbraco.db")};Pooling=False");
+                await db.OpenAsync(ct);
+                var state = await ReinstallDatabase.ReadAsync(db, await ReinstallDatabase.TableNamesAsync(db, ct), ct);
+                Assert.NotNull(state!.Accounts);
+                Assert.Null(state.Release);
+            }
+
+            File.Delete(loginFile);
+            await VerifyStopped(login);
+            ShipLogin();
+            File.Delete(deniedFile);
+            await VerifyStopped(denied);
+            ShipDenied();
+            await using var restored = await TestSite.StartAsync(options, ct);
+            using var finalScope = restored.CreateScope();
+            var rules = finalScope.ServiceProvider.GetRequiredService<IPublicAccessService>();
+            var result = await rules.GetEntryByContentKeyWithoutAncestorsAsync(key);
+            Assert.Equal("Site readers", Assert.Single(result.Result!.Rules).RuleValue);
         }
         finally { DeleteTestSite(temp); }
     }
@@ -197,7 +272,8 @@ public sealed class SiteContentReinstallTests
                 var top = Create("Orphan subtree", "retainedPage", contents.GetById(parentKey)!.Id);
                 orphan = top.Key;
                 child = Create("Orphan child", "retainedPage", top.Id).Key;
-                rejected = Create("Page with old type", "retiredPage").Key;
+                var retiredPage = Create("Page with old type", "retiredPage");
+                rejected = retiredPage.Key;
                 var page = Create(previousTitle, "retainedPage", contents.GetById(survivingParentKey)!.Id);
                 retained = page.Key;
                 page.Name = "Current retained page";
@@ -207,9 +283,12 @@ public sealed class SiteContentReinstallTests
                 var login = Create("Log in", "retainedPage");
                 first.CreateMember("reader", "reader@example.invalid", "Reader", group);
                 first.CreateMember("outsider", "outsider@example.invalid", "Outside reader group");
-                var access = new PublicAccessEntry(page, login, login, []);
-                access.AddRule(group, Constants.Conventions.PublicAccess.MemberRoleRuleType);
-                Assert.True(services.GetRequiredService<IPublicAccessService>().Save(access).Success);
+                foreach (var protectedPage in new[] { page, retiredPage })
+                {
+                    var access = new PublicAccessEntry(protectedPage, login, login, []);
+                    access.AddRule(group, Constants.Conventions.PublicAccess.MemberRoleRuleType);
+                    Assert.True(services.GetRequiredService<IPublicAccessService>().Save(access).Success);
+                }
                 var audit = services.GetRequiredService<IAuditService>();
                 await audit.AddAsync(AuditType.Custom, Constants.Security.SuperUserKey, page.Id, "Document", auditMarker, null);
                 Assert.Contains((await audit.GetItemsByEntityAsync(page.Id, 0, 100)).Items, item => item.Comment == auditMarker);
@@ -306,6 +385,7 @@ public sealed class SiteContentReinstallTests
                 await using var db = await services.GetRequiredService<ReinstallDatabase>().OpenAsync(ct);
                 var record = await ReinstallDatabase.ReadAsync(db!, await ReinstallDatabase.TableNamesAsync(db!, ct), ct);
                 var report = Assert.IsType<ReinstallReport>(record!.Report);
+                Assert.Contains(report.SkippedAccess, item => item.Contains(rejected.ToString(), StringComparison.OrdinalIgnoreCase));
                 Assert.Contains(report.Recycled, item => item.Contains(orphan.ToString()));
                 Assert.Contains(Path.GetRelativePath(after.InstanceRoot, aside), report.SetAside, StringComparer.OrdinalIgnoreCase);
                 upgradedProperties = SharedProperties(types);

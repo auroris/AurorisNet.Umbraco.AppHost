@@ -114,6 +114,14 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
                 ResultType = StatusResultType.Success,
             };
         }
+        catch (UnauthorizedAccessException)
+        {
+            return new HealthCheckStatus("Access denied. After confirming administrator sign-in, ask a server administrator to remove only "
+                + "Umbraco:CMS:Unattended:UnattendedUserPassword from instance.json and run this check again. Keep IIS permissions unchanged.")
+            {
+                ResultType = StatusResultType.Error,
+            };
+        }
         catch (Exception error)
         {
             return new HealthCheckStatus(WebUtility.HtmlEncode($"Could not update instance.json: {error.Message}"))

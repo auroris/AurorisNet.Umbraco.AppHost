@@ -77,12 +77,18 @@ public sealed class DirectoryAccountSettingsMappingTests
     }
 
     [Fact]
-    public void The_retired_account_advice_follows_matching_by_name()
+    public void Restore_linked_accounts_under_either_policy_and_distinguish_unlinked_accounts()
     {
         var matching = new AppHostRetiredAccountPolicy(Options.Create(new AccountsSettings()));
-        Assert.Contains("enable that member in Members and give it back its username and email", matching.RestoreAdvice(DirectoryAccountKind.Member));
         var strict = new AppHostRetiredAccountPolicy(Options.Create(new AccountsSettings { LinkByUserNameOnFirstSignIn = false }));
-        Assert.Contains($"change that user's username to one that starts with {AccountRetirement.RetiredUserNamePrefix}", strict.RestoreAdvice(DirectoryAccountKind.User));
+        foreach (var policy in new[] { matching, strict })
+        {
+            Assert.Contains("groups in Members", policy.RestoreAdvice(DirectoryAccountKind.Member));
+            Assert.Contains("groups in Users", policy.RestoreAdvice(DirectoryAccountKind.User));
+            Assert.Contains("restore its username and email, then enable it", policy.RestoreAdvice(DirectoryAccountKind.User));
+        }
+        Assert.Contains("first sign-in", matching.RestoreAdvice(DirectoryAccountKind.Member));
+        Assert.Contains("without a link requires separate directory provisioning", strict.RestoreAdvice(DirectoryAccountKind.Member));
 
         var links = new AppHostSignInLinkPolicy(Options.Create(new AccountsSettings { LinkByUserNameOnFirstSignIn = false }));
         Assert.Equal(new[] { LegacyWindowsLoginSchemes.BackOffice }, links.PreviousLoginProviders(DirectoryAccountKind.User));

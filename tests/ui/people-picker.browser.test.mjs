@@ -9,8 +9,10 @@ import { tmpdir } from "node:os";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const plugin = resolve(root, "plugins/PeoplePicker/src");
-const manifest = JSON.parse(await readFile(resolve(plugin, "bin", process.env.BUILD_CONFIGURATION || "Debug",
-    "net10.0/UmbracoAppHost.PeoplePicker.staticwebassets.runtime.json"), "utf8"));
+// A consuming site's release check supplies its own manifest so the browser uses the packaged scripts.
+const manifestPath = process.env.APPHOST_PICKER_MANIFEST || resolve(plugin, "bin", process.env.BUILD_CONFIGURATION || "Debug",
+    "net10.0/UmbracoAppHost.PeoplePicker.staticwebassets.runtime.json");
+const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
 const view = await readFile(resolve(plugin, "Views/Partials/PeoplePicker.cshtml"), "utf8");
 const markupTemplate = view.slice(view.indexOf('<div id="@id"')).replaceAll("@id", "people-test")
     .replace(/@Assets\.Module\(Url\.Content\("~([^"]+)"\)\)/g, "/portal$1").replace('nonce="@AppPageAssets.Nonce(Context)"', "")

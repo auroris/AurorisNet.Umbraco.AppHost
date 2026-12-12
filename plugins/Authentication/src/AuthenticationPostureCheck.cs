@@ -47,6 +47,10 @@ internal sealed class AuthenticationPostureCheck(
             else
                 report.AddProbeResult("warning", "IdentityServer", $"Discovery endpoint returned HTTP {(int)response.StatusCode} from {uri.GetLeftPart(UriPartial.Authority)}.");
         }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            report.AddProbeResult("warning", "IdentityServer", $"Discovery request to {uri.GetLeftPart(UriPartial.Authority)} timed out.");
+        }
         catch (Exception error) when (error is not OperationCanceledException)
         {
             report.AddProbeResult("warning", "IdentityServer", $"Could not reach {uri.GetLeftPart(UriPartial.Authority)}: {error.Message}");

@@ -186,6 +186,10 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             if (!groupsRestored || !usersRestored)
                 throw new InvalidOperationException($"Account restore did not finish before the site started (users restored: {usersRestored}, member groups restored: {groupsRestored}). See the first-boot uSync log.");
             report = await ReinstallAccounts.RestoreMembersAndAccessAsync(services, accounts!, release.Manifest, report, ct);
+            // A retry needs the saved accounts and the original working exports. Stop before tidying or recording completion.
+            if (report.UnprotectedPages.Length != 0)
+                throw new InvalidOperationException("Could not restore page protection. Restore the missing pages in the release or uSync export and restart the site."
+                    + Environment.NewLine + string.Join(Environment.NewLine, report.UnprotectedPages));
         }
         report = await ReinstallFiles.TidyAsync(services.GetRequiredService<IContentService>(), services.GetRequiredService<IEntityService>(),
             working!, release.Manifest, report, ct, logger);
