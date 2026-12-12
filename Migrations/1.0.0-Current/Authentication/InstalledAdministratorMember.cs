@@ -10,7 +10,7 @@ namespace UmbracoAppHost.Authentication;
 // The installer inserts the administrator directly. Wait for uSync's member type and the
 // configured administrator username before provisioning, and run only for this installation.
 internal sealed class InstalledAdministratorMember(IKeyValueService values, IRuntimeState runtime,
-    IUserService users, BackOfficeMemberProvisioning members, ICoreScopeProvider scopes)
+    IUserService users, DirectoryAccounts.IBackOfficeMemberProvisioner members, ICoreScopeProvider scopes)
     : INotificationHandler<UnattendedInstallNotification>, INotificationHandler<DatabaseSchemaAndDataCreatedNotification>,
       INotificationAsyncHandler<UmbracoApplicationStartedNotification>
 {
@@ -29,8 +29,7 @@ internal sealed class InstalledAdministratorMember(IKeyValueService values, IRun
         using var scope = scopes.CreateCoreScope();
         var user = await users.GetAsync(Constants.Security.SuperUserKey)
             ?? throw new InvalidOperationException("The installation has no administrator.");
-        var result = await members.EnsureAsync(user.Username, user.Email, user.Name);
-        if (!result.Succeeded) throw new InvalidOperationException(string.Join(" ", result.Errors.Select(error => error.Description)));
+        await members.EnsureAsync(user.Username, user.Email, user.Name);
         values.SetValue(StateKey, "Complete");
         scope.Complete();
     }

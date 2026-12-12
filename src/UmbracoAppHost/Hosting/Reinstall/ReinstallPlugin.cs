@@ -26,6 +26,7 @@ internal static class ReinstallPlugin
     {
         builder.Services.AddSingleton(baseline);
         builder.Services.TryAddSingleton<ReinstallUpgrade>();
+        builder.Services.TryAddScoped<UmbracoRelationWriter>();
         if (managed) builder.Services.TryAddScoped<ReinstallDatabase>();
         builder.Services.TryAddSingleton(provider => new ReinstallImportMonitor(provider.GetRequiredService<ILogger<ReinstallImportMonitor>>(), skippedImportMessage));
         builder.AddNotificationAsyncHandler<UnattendedInstallNotification, ReinstallNotifications>();

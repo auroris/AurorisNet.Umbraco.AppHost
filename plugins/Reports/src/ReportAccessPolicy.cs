@@ -7,7 +7,6 @@ using Umbraco.Cms.Core.Services;
 using AurorisNet.AppBlocks.Authentication;
 using AurorisNet.AppBlocks.DataSources;
 using AurorisNet.AppBlocks.InteractiveReports;
-using AurorisNet.AppBlocks.InteractiveReports.Blocks;
 using AurorisNet.AppBlocks.InteractiveReports.DataSources;
 using AurorisNet.AppBlocks.InteractiveReports.Reports;
 using AurorisNet.AppBlocks.InteractiveReports.Setup;
@@ -30,7 +29,7 @@ namespace UmbracoAppHost.Reports;
 /// they get AppBlocks' own answer, <see cref="AnonymousReportAccess.Allows"/>: a report block on a
 /// page without Public Access, whose SQL binds nobody, may be viewed, queried and exported, and
 /// every other report still needs an account. A saved view belongs to the one identity AppBlocks'
-/// <see cref="DefaultReportAccessPolicy.OwnerKey"/> names: the member when one is signed in, else
+/// <see cref="ReportAccessRules.OwnerKey"/> names: the member when one is signed in, else
 /// the backoffice user. As in AppBlocks' own policy, a view's owner, or anyone for a global or default
 /// view, reads it, and its owner changes or deletes it, only while they may read the report itself;
 /// an administrator may do all three.
@@ -55,43 +54,9 @@ public sealed class ReportAccessPolicy(
         // source needs an account. With the site's consent what is left may be read, as on a plain AppBlocks site.
         if (user.Identity?.IsAuthenticated != true)
             return accounts.Value.AllowAnonymousReportBlocks && AnonymousReportAccess.Allows(request);
-        // Published block settings own their starting view. Saved personal views remain available.
-        if (ReportBlocks.ParseName(request.Resource.ReportName, out _, out _)
-            && request.Action == InteractiveReportAction.SelectDefaultReport) return false;
-
-        if (!await DataSourceReportAccess.MayAccessSavedViewAsync(request, cancellationToken)) return false;
-        var isAdministrator = await IsAdministratorAsync(user);
-        var saved = request.Resource.SavedReport;
-        var caller = DefaultReportAccessPolicy.OwnerKey(user, reportOptions.Value.IdentityClaim);
-        var isOwner = saved is not null && caller is not null
-            && string.Equals(saved.Owner, caller, StringComparison.Ordinal);
-        var isPublic = saved is { IsGlobal: true } or { IsDefault: true };
-
-        var reportName = request.Resource.SourceReportName ?? request.Resource.ReportName;
-        var allowed = request.Action switch
-        {
-            InteractiveReportAction.ViewReport
-                or InteractiveReportAction.Query
-                or InteractiveReportAction.Export
-                or InteractiveReportAction.ListSavedReports
-                or InteractiveReportAction.CreateSavedReport =>
-                isAdministrator || await CanReadReportAsync(reportName, user, cancellationToken),
-
-            // A saved view shows the report's rows, so someone who may no longer read the report, such as a member removed from
-            // its groups, keeps no way into it through their own views or the shared ones.
-            InteractiveReportAction.ReadSavedReport =>
-                isAdministrator || (isPublic || isOwner) && await CanReadReportAsync(reportName, user, cancellationToken),
-
-            InteractiveReportAction.UpdateSavedReport
-                or InteractiveReportAction.DeleteSavedReport =>
-                isAdministrator || isOwner && await CanReadReportAsync(reportName, user, cancellationToken),
-
-            _ => isAdministrator,
-        };
-        logger.LogDebug(
-            "Report authorization: {Action} on {Report} for {Identity} ({AuthenticationType}) administrator={Administrator} owner={Owner} public={Public} => {Allowed}; administrator groups [{Groups}]",
-            request.Action, request.Resource.ReportName, caller, user.Identity?.AuthenticationType,
-            isAdministrator, isOwner, isPublic, allowed, string.Join(", ", AdministratorGroups()));
+        var allowed = await ReportAccessRules.AuthorizeAsync(request, this, reportOptions.Value.IdentityClaim, CanReadReportAsync, cancellationToken);
+        logger.LogDebug("Report authorization: {Action} on {Report} for {AuthenticationType} => {Allowed}",
+            request.Action, request.Resource.ReportName, user.Identity?.AuthenticationType, allowed);
         return allowed;
     }
 

@@ -12,7 +12,7 @@ namespace UmbracoAppHost.Authentication;
 
 /// <summary>Creates or reuses the website member for a newly provisioned backoffice user.</summary>
 internal sealed class BackOfficeMemberProvisioning(IMemberService members, IMemberManager manager,
-    ICoreScopeProvider scopes, IOptions<AccountsSettings> accounts, IConfiguration configuration) : IUserValidator<BackOfficeIdentityUser>, DirectoryAccounts.IProvisionedMember
+    ICoreScopeProvider scopes, IOptions<AccountsSettings> accounts, IConfiguration configuration) : IUserValidator<BackOfficeIdentityUser>, DirectoryAccounts.IBackOfficeMemberProvisioner
 {
     // Return the conflict through Identity's normal validation response in the backoffice and SSO.
     public Task<IdentityResult> ValidateAsync(UserManager<BackOfficeIdentityUser> userManager, BackOfficeIdentityUser user)
@@ -47,26 +47,27 @@ internal sealed class BackOfficeMemberProvisioning(IMemberService members, IMemb
         return IdentityResult.Success;
     }
 
-    public Guid GetKey(string username, string email)
+    // The repository and directory service can use different DI scopes within one Umbraco
+    // transaction. Share the exact outcome only for that transaction and account.
+    public Task<Guid> EnsureAsync(string username, string email, string? name)
     {
-        var match = Match(username, email, out var member);
-        if (!match.Succeeded || member is null)
-            throw new InvalidOperationException("The provisioned member could not be matched to the new backoffice user.");
-        return member.Key;
+        if (scopes.Context is not { } transaction) return ProvisionAsync(username, email, name);
+        var key = $"AppHost.BackOfficeMember:{username.Length}:{username}:{email}";
+        return transaction.Enlist(key, () => ProvisionAsync(username, email, name), null)!;
     }
 
-    public async Task<IdentityResult> EnsureAsync(string username, string email, string? name)
+    private async Task<Guid> ProvisionAsync(string username, string email, string? name)
     {
         using var scope = scopes.CreateCoreScope();
         scope.WriteLock(Constants.Locks.MemberTree);
         var match = Match(username, email, out var member);
-        if (!match.Succeeded) return match;
+        if (!match.Succeeded) throw new InvalidOperationException(string.Join(" ", match.Errors.Select(error => error.Description)));
         if (member is null)
         {
             member = members.CreateMemberWithIdentity(username, email, string.IsNullOrWhiteSpace(name) ? username : name,
                 accounts.Value.MemberTypeAlias, isApproved: true);
             if (!member.HasIdentity)
-                return IdentityResult.Failed(new IdentityError { Description = $"Creation of member '{username}' was cancelled." });
+                throw new InvalidOperationException($"Creation of member '{username}' was cancelled.");
             await ProvisionedMemberPassword.InitializeAsync(member, manager);
         }
 
@@ -76,9 +77,9 @@ internal sealed class BackOfficeMemberProvisioning(IMemberService members, IMemb
             members.AssignRoles([member.Id], roles);
             var missing = roles.Except(members.GetAllRoles(member.Id), StringComparer.OrdinalIgnoreCase).ToArray();
             if (missing.Length > 0)
-                return IdentityResult.Failed(new IdentityError { Description = $"Could not grant member '{member.Username}' the groups {string.Join(", ", missing)}." });
+                throw new InvalidOperationException($"Could not grant member '{member.Username}' the groups {string.Join(", ", missing)}.");
         }
         scope.Complete();
-        return IdentityResult.Success;
+        return member.Key;
     }
 }

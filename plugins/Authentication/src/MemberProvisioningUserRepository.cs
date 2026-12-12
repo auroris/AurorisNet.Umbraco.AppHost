@@ -15,9 +15,8 @@ internal sealed class MemberProvisioningUserRepository(IUserRepository inner, IS
         if (!user.HasIdentity && user.Kind != UserKind.Api)
         {
             using var scope = services.CreateScope();
-            var result = scope.ServiceProvider.GetRequiredService<BackOfficeMemberProvisioning>()
+            scope.ServiceProvider.GetRequiredService<DirectoryAccounts.IBackOfficeMemberProvisioner>()
                 .EnsureAsync(user.Username, user.Email, user.Name).GetAwaiter().GetResult();
-            if (!result.Succeeded) throw new InvalidOperationException(string.Join(" ", result.Errors.Select(error => error.Description)));
         }
         inner.Save(user);
     }
