@@ -37,23 +37,13 @@ public sealed class ReinstallAccountTests
     [Fact]
     public Task Configured_BreakGlass_applies_to_the_restored_administrator() => RoundTrip(false, breakGlass: true);
 
-    [Theory]
-    [InlineData("BeforeCommit")]
-    [InlineData("AfterDrop")]
-    [InlineData("BeforeRecord")]
-    [InlineData("AfterRecord")]
-    public Task Interrupted_sqlite_reinstall_resumes_from_the_database(string step) => RoundTrip(false, crash: step);
-
-    [Fact]
-    public Task A_corrected_release_is_staged_after_a_partial_install() => RoundTrip(false, crash: "BeforeRecord", corrected: true);
-
     [Fact]
     public Task Restoring_the_database_restores_its_release_state() => RoundTrip(false, restoreBackup: true);
 
     [LocalDbFact]
     public Task A_blocked_sql_server_drop_preserves_the_original_install() => RoundTrip(true, crash: "BeforeCommit");
 
-    private static async Task RoundTrip(bool sqlServer, bool breakGlass = false, string? crash = null, bool corrected = false, bool restoreBackup = false)
+    internal static async Task RoundTrip(bool sqlServer, bool breakGlass = false, string? crash = null, bool corrected = false, bool restoreBackup = false)
     {
         var ct = TestContext.Current.CancellationToken;
         var temp = Directory.CreateTempSubdirectory("apphost-account-reinstall-").FullName;
