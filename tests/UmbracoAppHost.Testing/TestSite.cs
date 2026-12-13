@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Configuration.Memory;
@@ -159,8 +160,10 @@ public sealed partial class TestSite : IAsyncDisposable
             {
                 [AppHostProject.RootSetting] = project,
                 ["InstanceRoot"] = Path.Combine(root, "instance"),
-                // Without pooling, sites started one after another in a process never hold each other's files.
-                ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(root, "umbraco.db")};Pooling=False",
+                // Pooled like a deployed site's, since a new connection for every scope makes an install crawl where opening a
+                // file is slow. Shutting a site down empties the pools, so sites started one after another never hold each
+                // other's files.
+                ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(root, "umbraco.db")}",
                 ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
                 ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = options.AdminPassword,
                 [RunnerAssemblyExclusionSetting] = builder.Configuration[RunnerAssemblyExclusionSetting] ?? "xunit.",
@@ -462,6 +465,7 @@ public sealed partial class TestSite : IAsyncDisposable
         finally
         {
             await app.DisposeAsync();
+            SqliteConnection.ClearAllPools();
             ResetStatics();
         }
     }
