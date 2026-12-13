@@ -109,13 +109,17 @@ function Invoke-Project([string] $projectFile) {
         $failed = $true
         Write-Host "$($tests.Count) tests were listed and $ran ran."
     }
-    if ($RecordTimings -and !$failed) {
-        $seconds = @{}
-        foreach ($report in Get-ChildItem -LiteralPath $Results -Recurse -Filter *.trx) {
-            foreach ($result in ([xml](Get-Content -LiteralPath $report.FullName -Raw)).TestRun.Results.UnitTestResult) {
-                if (" $($result.testName)" -match $testName) { $seconds[$Matches[1]] += [timespan]::Parse($result.duration).TotalSeconds }
-            }
+    $seconds = @{}
+    foreach ($report in Get-ChildItem -LiteralPath $Results -Recurse -Filter *.trx) {
+        foreach ($result in ([xml](Get-Content -LiteralPath $report.FullName -Raw)).TestRun.Results.UnitTestResult) {
+            if (" $($result.testName)" -match $testName) { $seconds[$Matches[1]] += [timespan]::Parse($result.duration).TotalSeconds }
         }
+    }
+    # The slowest classes show which ones to give a timing, or a process of their own.
+    foreach ($class in @($seconds.Keys | Sort-Object { $seconds[$_] } -Descending | Select-Object -First 5)) {
+        Write-Host ('  {0,5:0}s {1}{2}' -f $seconds[$class], $class, $(if ($timings.ContainsKey($class)) { " (recorded $($timings[$class])s)" } else { ' (no recorded timing)' }))
+    }
+    if ($RecordTimings -and !$failed) {
         $rounded = $timings
         foreach ($class in $seconds.Keys | Sort-Object) { $rounded[$class] = [Math]::Max(1, [int][Math]::Round($seconds[$class])) }
         Set-Content -LiteralPath $timingsFile -Value ($rounded | ConvertTo-Json)

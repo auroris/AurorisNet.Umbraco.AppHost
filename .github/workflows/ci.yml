@@ -1,16 +1,19 @@
 name: CI
 
 # Tests each pull request on the Umbraco release that Directory.Packages.props pins, and merges a Dependabot update that
-# passes. An update of a package the library references ships in the next weekly release.
+# passes. An update of a package the library references ships in the next weekly release. The Release workflow calls
+# this workflow to test a commit that no CI run started by hand has passed.
 on:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
+# The workflow's name keeps a release's own test run apart from a CI run of the same commit.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 defaults:
