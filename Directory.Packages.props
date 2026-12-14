@@ -3,7 +3,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <PropertyGroup>
-    <AppBlocksVersion>0.1.0-alpha.12</AppBlocksVersion>
+    <AppBlocksVersion>0.1.0-alpha.13</AppBlocksVersion>
     <UmbracoVersion>18.4.0</UmbracoVersion>
     <SqliteVersion>10.0.16</SqliteVersion>
     <EmbeddedFileProviderVersion>10.0.16</EmbeddedFileProviderVersion>
