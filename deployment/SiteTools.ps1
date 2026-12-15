@@ -377,11 +377,21 @@ function Compare-HostSyncFolders([string] $Working, [string] $LibraryExport, [st
     return $differences
 }
 
+function Add-InstanceDefaults([Collections.IDictionary] $Settings, [Collections.IDictionary] $Defaults) {
+    foreach ($entry in $Defaults.GetEnumerator()) {
+        if (!$Settings.Contains($entry.Key)) {
+            $Settings[$entry.Key] = $entry.Value
+        } elseif ($Settings[$entry.Key] -is [Collections.IDictionary] -and $entry.Value -is [Collections.IDictionary]) {
+            Add-InstanceDefaults $Settings[$entry.Key] $entry.Value
+        }
+    }
+}
+
 function New-InstanceSettings([string] $Root, [string] $Name) {
     $settingsPath = Get-SafePath $Root instance.json
     if (Test-Path -LiteralPath $settingsPath) { throw "Instance settings already exist: $settingsPath" }
     foreach ($folder in @('data', 'media', 'uSync', '.apphost')) { New-Item -ItemType Directory -Force (Get-SafePath $Root $folder) | Out-Null }
-    Write-JsonFile $settingsPath ([ordered]@{
+    $settings = [ordered]@{
         Urls = 'https://localhost:' + (Get-Random -Minimum 44400 -Maximum 44500)
         UmbracoAppHost = @{ RedirectToHttps = $false }
         Umbraco = @{ CMS = @{
@@ -394,5 +404,11 @@ function New-InstanceSettings([string] $Root, [string] $Name) {
                 UnattendedUserPassword = 'Start!' + [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(20)) + 'a9'
             }
         } }
-    })
+    }
+    # A downstream site can supply additional sections, but never replace the generated identity or credentials.
+    $template = Get-SafePath $Root 'app/instance.template.json'
+    if (Test-Path -LiteralPath $template -PathType Leaf) {
+        Add-InstanceDefaults $settings (Read-JsonFile $template)
+    }
+    Write-JsonFile $settingsPath $settings
 }

@@ -23,6 +23,9 @@ pwsh E:/Sites/MyWebsite/start-site.ps1
   to the site folder.
 - `instance.json` receives a new site identity, image signing key and administrator password,
   an HTTPS address on a random local port, and `Umbraco:CMS:Hosting:Debug` set to `false`.
+  If the project publishes `app/instance.template.json`, the script copies missing settings
+  from it, including entries inside existing sections. Generated values such as the site name
+  and credentials take precedence. Keep the template free of secrets since it travels with the build.
 - `uSync/` receives the saved uSync export.
 
 The first start installs Umbraco and imports that folder. For the first sign-in at `/umbraco`,
