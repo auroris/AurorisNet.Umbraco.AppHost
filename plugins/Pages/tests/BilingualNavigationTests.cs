@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,20 +9,36 @@ using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
+using Umbraco.Community.UmbNav.Core.Converters;
 using UmbracoAppHost.Testing;
+using UmbracoAppHost.Website;
 
 namespace UmbracoAppHost.Pages.Tests;
 
 [Collection("Pages sites")]
 public sealed class BilingualNavigationTests
 {
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("  ", false)]
+    [InlineData("null", false)]
+    [InlineData("[]", false)]
+    [InlineData(" [ \r\n ] ", false)]
+    [InlineData("[{}]", true)]
+    [InlineData("{\"legacy\":true}", true)]
+    [InlineData("[broken", true)]
+    public void Only_empty_menu_values_skip_conversion(string? source, bool authored)
+        => Assert.Equal(authored, PageNavigation.HasAuthoredMenu(source));
+
     [Fact]
     public async Task Menus_fall_back_on_the_nearest_page_and_redirects_preserve_the_requested_site_and_culture()
     {
         var cancellation = TestContext.Current.CancellationToken;
+        var menuLog = new MenuLog();
         await using var site = await TestSite.StartAsync(new TestSiteOptions
         {
             Application = GetType().Assembly,
+            ConfigureBuilder = builder => builder.Services.AddSingleton<ILogger<UmbNavValueConverter>>(menuLog),
             FirstBootGroup = "Settings",
             UseInstallSnapshot = false,
             WaitForAdministratorRename = false,
@@ -79,7 +96,11 @@ public sealed class BilingualNavigationTests
         static string Menu(string name) => JsonSerializer.Serialize(new[] { new { key = Guid.NewGuid(), name, itemType = "Title", children = Array.Empty<object>() } });
         static string LinkTo(IContent target) => JsonSerializer.Serialize(new[] { new { name = target.Name, udi = $"umb://document/{target.Key:N}", queryString = "?p=1#part" } });
 
-        var home = Publish("Home", "Accueil", Constants.System.Root, page => page.SetValue("topNavigationMenu", Menu("Ancestor French"), "fr"));
+        var home = Publish("Home", "Accueil", Constants.System.Root, page =>
+        {
+            page.SetValue("topNavigationMenu", Menu("Ancestor English"), "en");
+            page.SetValue("topNavigationMenu", Menu("Ancestor French"), "fr");
+        });
         var other = Publish("Other", "Autre", Constants.System.Root);
         var domains = services.GetRequiredService<IDomainService>();
         foreach (var (root, host) in new[] { (home, "one"), (other, "two") })
@@ -94,6 +115,13 @@ public sealed class BilingualNavigationTests
             })).Success);
         }
         var menu = Publish("Menu", "Menu", home.Id, page => page.SetValue("topNavigationMenu", Menu("Local English"), "en"));
+        Publish("Unset", "Unset", home.Id);
+        Publish("Empty", "Empty", home.Id, page => page.SetValue("topNavigationMenu", "[]", "en"));
+        Publish("Cleared", "Cleared", home.Id, page =>
+        {
+            page.SetValue("topNavigationMenu", Menu("Local English"), "en");
+            page.SetValue("topNavigationMenu", "[]", "fr");
+        });
         var contact = Publish("Contact", "Ecrire", other.Id);
         Publish("Across", "Across", home.Id, page => page.SetValue("destination", LinkTo(contact), "en"));
         var sameSite = Publish("Within", "Within", home.Id, page => page.SetValue("destination", LinkTo(menu), "en"));
@@ -107,12 +135,29 @@ public sealed class BilingualNavigationTests
             Assert.Contains("Local English", html);
             Assert.DoesNotContain("Ancestor French", html);
 
+            var ancestor = culture == "fr" ? "Ancestor French" : "Ancestor English";
+            Assert.Contains(ancestor, await client.GetStringAsync("/unset/", cancellation));
+            Assert.Contains(ancestor, await client.GetStringAsync("/empty/", cancellation));
+            Assert.Contains(culture == "fr" ? ancestor : "Local English", await client.GetStringAsync("/cleared/", cancellation));
+
             using var across = await client.GetAsync("/across/", cancellation);
             Assert.Equal(HttpStatusCode.Found, across.StatusCode);
             Assert.Equal($"http://two-{culture}.pages.test/{slug}/?p=1#part", across.Headers.Location?.OriginalString);
             using var within = await client.GetAsync("/within/", cancellation);
             Assert.Equal(HttpStatusCode.Found, within.StatusCode);
             Assert.Equal("/menu/?p=1#part", within.Headers.Location?.OriginalString);
+        }
+        Assert.Empty(menuLog.Warnings);
+    }
+
+    private sealed class MenuLog : ILogger<UmbNavValueConverter>
+    {
+        public ConcurrentQueue<string> Warnings { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel)) Warnings.Enqueue(formatter(state, exception));
         }
     }
 }

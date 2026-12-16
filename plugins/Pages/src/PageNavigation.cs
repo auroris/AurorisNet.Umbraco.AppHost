@@ -1,9 +1,10 @@
+using AurorisNet.AppBlocks.Blocks;
+using AurorisNet.AppBlocks.Documents.PaperReports;
+using AurorisNet.Umbraco.CultureFallback;
+using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services.Navigation;
 using Umbraco.Community.UmbNav.Core.Models;
-using AurorisNet.AppBlocks.Documents.PaperReports;
-using AurorisNet.AppBlocks.Blocks;
-using System.Text.Json;
 
 namespace UmbracoAppHost.Website;
 
@@ -43,24 +44,30 @@ public static class PageNavigation
     {
         foreach (var node in page.AncestorsOrSelf(navigation, published).OrderByDescending(node => node.Level))
         {
-            var menu = node.Value<IEnumerable<UmbNavItem>>(propertyAlias)?.ToArray();
-            if (menu is { Length: > 0 }) return menu;
-            // An authored menu can convert to no visible entries. It still takes precedence over an ancestor.
-            if (HasAuthoredMenu(node.GetProperty(propertyAlias)?.GetSourceValue())) return [];
+            // UmbNav warns on both missing values and valid empty arrays. Only convert the selected menu.
+            if (node.GetProperty(propertyAlias) is not { } property || !HasAuthoredMenu(MenuSource(property))) continue;
+            // An authored menu still takes precedence when none of its entries are visible to this visitor.
+            return node.Value<IEnumerable<UmbNavItem>>(propertyAlias)?.ToArray() ?? [];
         }
+        return null;
+    }
+
+    private static object? MenuSource(IPublishedProperty property)
+    {
+        if (property.HasValue()) return property.GetSourceValue();
+        // A missing translation can use the same page's fallback language. An explicit [] inherits from the parent.
+        var languages = StaticServiceProvider.Instance.GetRequiredService<LanguageFallbacks>();
+        foreach (var culture in languages.Chain().Skip(1))
+            if (property.HasValue(culture)) return property.GetSourceValue(culture);
         return null;
     }
 
     public static bool HasAuthoredMenu(object? source)
     {
-        if (string.IsNullOrWhiteSpace(source?.ToString())) return false;
-        try
-        {
-            using var json = JsonDocument.Parse(source.ToString()!);
-            return json.RootElement.ValueKind == JsonValueKind.Array && json.RootElement.GetArrayLength() > 0;
-        }
-        // An invalid local value must not accidentally reveal another owner's menu either.
-        catch (JsonException) { return true; }
+        // Leave parsing (including legacy formats and diagnostics for malformed data) to UmbNav.
+        var value = (source?.ToString()).AsSpan().Trim();
+        if (value.IsEmpty || value is "null") return false;
+        return value is not ['[', .. var items, ']'] || !items.IsWhiteSpace();
     }
 
     public static IReadOnlyList<SiteNavigationItem> LocalNavigation(this IPublishedContent page,
