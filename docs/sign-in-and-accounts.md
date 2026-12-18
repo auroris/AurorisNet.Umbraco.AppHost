@@ -226,24 +226,17 @@ In Umbraco Public Access, select the published page containing the block as the 
 
 Website blocks, data endpoints and website report routes use the member session. Umbraco Public Access and the member’s groups decide which protected content they can open. The **Account menu** under Navigation uses the Umbraco menu editor. Its `{{user.signout}}` item signs out the website member. The backoffice session stays open. A site-specific browser preference pauses automatic member sign-in after logout. Signing in deliberately restores automatic sign-in for future visits.
 
-### Who a protected page admits
+### Who can open a protected page
 
-A page under Umbraco **Public Access** admits:
+The backoffice is a trusted workspace across all AppHost applications. When you use Umbraco
+**Public Access** to restrict a page to member groups, backoffice editors with **Update**
+permission can still open that page and manage its reports. This also applies when the page
+inherits protection from a parent. Forms, reports and data sources check access to records
+separately.
 
-- **Members in the page's groups**, signed in as members.
-- **Any signed-in member** when the entry's rule is of type `AppHostSignedInMember`, or another type
-  registered with `services.AddSignedInMemberRuleType(...)`.
-- **Backoffice editors** with Umbraco's **Update** permission on the page, without signing in as a
-  member, so they can check what they edit. Report management on the page follows the same rule.
-- **Not those editors on a members-only branch.** A Web Page's **Members only** setting, on its
-  **Access** tab, keeps them out of the page and every page below it unless they are signed in as a
-  member the page admits. A page whose Public Access admits any signed-in member is members-only
-  too.
-
-**Members only** is a page setting, so an editor with **Update** and **Publish** permission on the
-branch can turn it off, publish, and then reach the branch as an editor. Where that matters, keep
-the setting out of their reach: Umbraco's property permissions can hide or lock the property for a
-user group, or those editors get no Publish permission on the branch.
+Some sites allow any signed-in member to open a page. These pages always require a member
+session, including for editors. AppHost recognises the `AppHostSignedInMember` rule and
+any rule registered with `services.AddSignedInMemberRuleType(...)`.
 
 ## Add from directory
 

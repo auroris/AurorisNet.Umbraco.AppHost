@@ -93,9 +93,9 @@ Use Umbraco **Public Access** on the application's Web Site to choose the member
 login page and the access-denied page. Its pages inherit the protection, and the public site
 stays open. Keep the login and access-denied pages outside the protected branch. uSync does not
 export Public Access rules, so set them in each installation.
-[Who a protected page admits](sign-in-and-accounts.md#who-a-protected-page-admits) describes how
-backoffice editors reach a protected page. Turn on **Members only** on a Web Page to keep them out of
-its branch unless they sign in as a member it admits.
+
+Backoffice editors can [open group-protected pages](sign-in-and-accounts.md#who-can-open-a-protected-page)
+they have permission to update. The data sources on those pages still enforce their own permissions.
 
 **On a page without Public Access, a C# form class decides for an anonymous visitor**, so a
 class with no check of its own is public. Report blocks need an account in this host unless

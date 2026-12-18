@@ -3,7 +3,7 @@
 This plan covers the AppHost changes that let the RDAO Service Portal drop most of its startup and rendering code: `Program.cs` and `HostConfiguration.cs`'s schema and access registrations, the **Page link card** (`rdaoPageCard`), and the directory cache's writer (`RequestPeopleSelection`, `DirectoryCache.StoreAsync`, `UnitChoices`). The aim is a site that is uSync files, media and Office documents, with as little C# of its own as possible. AppBlocks' own part, the save shortcut, the return address and **Use my details**, is in AppBlocks' `docs/design/form-actions.md`.
 
 - **Site schema by convention (H1).** A `Schema/<dialect>/` folder in the site project becomes the schema of the site's application database, with no code. A setting names the connection.
-- **Members-only pages (H2).** A Web Page setting that keeps backoffice editors from bypassing Public Access on a branch.
+- **Backoffice access (H2).** Editors can view group-protected pages they have permission to update.
 - **Page link card (H4).** One card that links to a chosen page, beside the existing child-page cards.
 - **Saving chosen people (H5).** Configuration beside the directory settings names a table; a People picker switch writes the chosen person to it. Unit suggestions need no new code.
 - **Use my details on the People picker (H6).** AppHost's half of AppBlocks' Q4.
@@ -66,33 +66,20 @@ Moves its tables to `Schema/sqlite/migrations/` and `Schema/sqlserver/migrations
 | `src/UmbracoAppHost.Web` | Nothing: the reference site keeps its sample database in code. |
 | Tests | `tests/UmbracoAppHost.Tests/DownstreamProjectTests`: the downstream project drops its `ConfigureConnections` and sets `UmbracoAppHost:SchemaConnection`; its `Schema/sqlite/migrations/0001-rows.sql` and `Schema/Views/sqlite/010-row-files.sql` create the table and a view that joins an attachment table on first open, record `Schema/migrations/0001-rows.sql` and `Views/010-row-files.sql`, and keep the attachments in the same database. A project without the folder has no site schema, and the connection defaults to `AppBlocksDb`. SQLite only; LocalDB is not available here, and SQL Server is reasoned about from the SQLite case. |
 
-## H2. Members-only pages
+## H2. Backoffice access
 
-### What the portal does today
+The Umbraco backoffice is a trusted workspace in every AppHost application. When Public Access
+restricts a page to member groups, `EditorPageAdmission` checks the active editor’s Umbraco
+**Update** permission on that page. The same check applies when a page inherits protection from
+its parent. Visitors still need to belong to an allowed member group.
 
-`builder.Services.RequireMemberOnlyAccess(staff, deletion, doa-paper)` adds three page keys to `ProtectedPageAdmissionOptions.MemberOnlyPageKeys`. `EditorPageAdmission` then refuses to admit a backoffice editor past Public Access on those pages and their descendants, even one with Umbraco's Update permission, so only a member in the page's groups gets in.
+Access to the page does not grant access to the records on it. For example, RDAO editors can
+open **Reporting** while the report data sources check the portal’s staff groups. See
+[Who can open a protected page](../sign-in-and-accounts.md#who-can-open-a-protected-page)
+for pages that require a member session.
 
-### Behaviour
-
-- **The setting.** The **Web Page** document type (`webPage`) gains **Members only** (`membersOnly`, true/false) on a new **Access** tab. Description: "Backoffice editors cannot open this page or the pages below it through Public Access unless they are signed in as a member it admits."
-- **What it does.** `EditorPageAdmission.IsMemberOnly` answers true when the page or any published ancestor has **Members only** on, read from the published content cache along the page's path. It still answers true for a page whose Public Access admits any signed-in member, as now.
-- **Removed.** `RequireMemberOnlyAccess`, `ProtectedPageAdmissionOptions.MemberOnlyPageKeys` and the key walk in `IsMemberOnly`.
-- **Only Web Pages carry it**, so a branch is marked at a Web Page. A Paper report can sit under a Web Page (Reports allows it), so it is covered by its parent's setting.
-- **The trust change.** Today the member-only list is in code. As a page property, any editor with Update and Publish permission on the branch can turn **Members only** off, publish, and then reach the branch as an editor: the bypass the setting exists to stop. The guide says so and names the mitigations: Umbraco's property permissions, which can hide or lock the property for a user group, or no Publish permission on the branch for editors who are not trusted with it. The owner accepted this on 2026-12-10.
-
-### What the portal changes
-
-Turns on **Members only** on **Staff**, which covers **Delete submissions** beneath it, moves the **DoA assignment record** paper report from the root to under **Staff** (it has its own Public Access entry with the same groups), and deletes the `RequireMemberOnlyAccess` call.
-
-### Files
-
-| File | Change |
-|---|---|
-| `Migrations/1.0.0-Current/Pages/uSync/ContentTypes/webpage.config`, and Base | The property and the tab. |
-| `plugins/Authentication/src/EditorPageAdmission.cs`, `SignedInMemberAccess.cs` | Read the property; remove the key list and its extension method. |
-| `docs/sign-in-and-accounts.md` | A section **Who a protected page admits**, which `application-blocks.md` already links to and which does not exist: members in the page's groups; backoffice editors with Update permission; not those editors on a members-only branch, and who can turn that off; the signed-in-member rule type. |
-| `docs/application-blocks.md` | One sentence in **Protect a branch** pointing at **Members only**. |
-| Tests | `tests/UmbracoAppHost.Tests/MembersOnlyPageTests`, on the reference site, which has both Pages and Authentication: an editor with Update permission is admitted to a protected page, refused on a page whose parent has **Members only**, and a member in the group is admitted to both. `FoundationFingerprintTests` values change with the definition. |
+`EditorPageAccessTests` covers both a protected page and its child. `DefinitionInstallTests`
+checks the Web Page definition after a fresh install.
 
 ## H4. Page link card
 
@@ -236,7 +223,7 @@ The endpoint and its checks are AppBlocks'. The portal turns it on for the incum
 The owner decided on 2026-12-10, adopting the review's recommendations:
 
 1. **The site database is named by a setting** beside the connection strings, `UmbracoAppHost:SchemaConnection`, defaulting to `AppBlocksDb`.
-2. **Members only is an editor-settable Web Page property**, with the trust change documented.
+2. **The backoffice is a trusted workspace in every application** (revised 2026-12-18).
 3. **No site stylesheet or script feature.** The portal uses the Web Site's Code tab.
 4. **Saved people are configured beside the directory settings** and validated at startup, with a per-picker switch.
 5. **Directory contact refresh and linking old submissions at sign-in are dropped.**
