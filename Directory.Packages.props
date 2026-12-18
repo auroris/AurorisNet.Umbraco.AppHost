@@ -18,7 +18,7 @@
     <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.InteractiveReports" Version="$(AppBlocksVersion)" />
     <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.ScheduleFormComponent" Version="$(AppBlocksVersion)" />
     <PackageVersion Include="AurorisNet.Umbraco.AppBlocks.Testing" Version="$(AppBlocksVersion)" />
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="$(SqliteVersion)" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="Oracle.ManagedDataAccess.Core" Version="23.26.401" />
