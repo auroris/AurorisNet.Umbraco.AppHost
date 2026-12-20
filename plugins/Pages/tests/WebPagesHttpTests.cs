@@ -47,6 +47,24 @@ public sealed class WebPagesHttpTests
         var overview = await client.GetStringAsync("/portal/overview/", cancellation);
         Assert.Contains("overview-marker", overview);
         Assert.DoesNotContain("class=\"app-cards\"", overview);
+        // The web page has no look of its own, so it comes under the host's layout as the home page does.
+        Assert.Contains("<main>", overview);
+
+        // A page that chose a template of its own keeps it, and so does a request that names another template.
+        Assert.True((await templates.CreateAsync("Own look", "OwnLook", "@inherits UmbracoViewPage\n<p>own-look-of-@(Model.Name)</p>", Constants.Security.SuperUserKey)).Success);
+        var service = Publish("Service desk", "webPage", home.Id, "service-desk-marker", cards: false);
+        service.TemplateId = (await templates.GetAsync("OwnLook"))!.Id;
+#pragma warning disable CS0618
+        Assert.True(contents.Save(service).Success);
+        Assert.True(contents.Publish(service, ["en"]).Success);
+#pragma warning restore CS0618
+        await site.WaitForPublishedAsync(service.Key);
+        var own = await client.GetStringAsync("/portal/service-desk/", cancellation);
+        Assert.Contains("own-look-of-Service desk", own);
+        Assert.DoesNotContain("<main>", own);
+        var alternate = await client.GetStringAsync("/portal/overview/?altTemplate=OwnLook", cancellation);
+        Assert.Contains("own-look-of-Overview", alternate);
+        Assert.DoesNotContain("<main>", alternate);
 
         IContent Publish(string name, string alias, int parent, string marker, bool cards)
         {
