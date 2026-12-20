@@ -36,9 +36,10 @@ dotnet pack ../AurorisNet.Umbraco.CultureFallback/src/AurorisNet.Umbraco.Culture
 ./Migrations/Tests/Test-PackageInstall.ps1 (Get-Item artifacts/packages/AurorisNet.Umbraco.AppHost.[0-9]*.nupkg).FullName
 ```
 
+CI also runs the browser tests in `tests/ui`, in the runner's Edge. To run them yourself, build both themes and `src/UmbracoAppHost.Web`, then run `npm ci --prefix tests/ui` and `node --test "tests/ui/*.browser.test.mjs"`. They exercise keyboard, pointer, CSP and JavaScript-disabled navigation, the grid's layout, the People picker and two sites behind one origin. Set `BROWSER_PATH` to a Chromium or Edge when Playwright's own browser is not installed.
+
 Local-only checks:
 
-- After building both themes, run `npm ci --prefix tests/ui` and `node --test tests/ui/application-menu.browser.test.mjs tests/ui/website-menu.browser.test.mjs` to exercise keyboard, pointer, CSP and JavaScript-disabled navigation in Chromium.
 - `deployment/test-sites.ps1` — publish, create two sites, update one, rehearse a second release.
 - `deployment/test-downstream.ps1` — test a downstream consumer project update.
 - `deployment/test-capture-usync.ps1` — verify export selection and ownership using the built reference site.

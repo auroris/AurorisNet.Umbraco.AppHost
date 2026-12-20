@@ -82,8 +82,9 @@ Shared types live in `UmbracoAppHost.PeoplePicker`:
 
 ```powershell
 dotnet test --project plugins/PeoplePicker/tests/UmbracoAppHost.PeoplePicker.Tests.csproj
+dotnet build src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj
 npm ci --prefix tests/ui
 node --test tests/ui/people-picker.browser.test.mjs
 ```
 
-The browser fixture serves the plugin's public assets from its SDK static web asset manifest. Set `BUILD_CONFIGURATION` for a Release build or `BROWSER_PATH` for a local Chromium installation.
+The browser fixture serves the plugin's public assets from the SDK static web asset manifest that the reference site's build writes. Set `BUILD_CONFIGURATION` for a Release build or `BROWSER_PATH` for a local Chromium installation.

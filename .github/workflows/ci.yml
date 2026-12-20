@@ -106,10 +106,50 @@ jobs:
           ./Migrations/Tests/Test-Package.ps1 $package
           ./Migrations/Tests/Test-PackageInstall.ps1 $package
 
+  # The tests in tests/ui drive the built themes, the People picker and two sites behind one origin in a browser.
+  # Playwright's own browser is not downloaded: the runner's Edge takes its place, as on a developer's machine.
+  browser:
+    needs: plan
+    if: needs.plan.outputs.has_checks == 'true'
+    name: tests/ui
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      BROWSER_PATH: C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+
+      - name: Build host frontend assets
+        run: ./build/Build-Frontends.ps1
+
+      # The People picker test reads the reference site's static web asset manifest, and the two-site test starts
+      # the site this builds.
+      - name: Build the reference site
+        run: |
+          dotnet build src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj
+          if ($LASTEXITCODE -ne 0) { throw 'Could not build the reference site.' }
+
+      - name: Test in a browser
+        run: |
+          npm ci --prefix tests/ui --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Could not restore the browser tests.' }
+          node --test --test-concurrency=1 "tests/ui/*.browser.test.mjs"
+          if ($LASTEXITCODE -ne 0) { throw 'The browser tests failed.' }
+
   # A workflow that runs for Dependabot gets a read-only token unless the job asks for more.
   dependabot:
     name: Merge Dependabot update
-    needs: test
+    needs: [test, browser]
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
