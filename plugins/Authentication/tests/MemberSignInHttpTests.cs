@@ -301,6 +301,8 @@ public sealed class MemberSignInHttpTests
         Assert.Equal(prefix + "/", ended.Headers.Location!.OriginalString);
         var signedOut = SignedOutCookie(ended);
         Assert.NotNull(signedOut);
+        // Like the site's other cookies it is this installation's own, so a sibling site under the same host is not signed out with it.
+        Assert.Equal(MemberSignOut.Cookie + site.Services.GetRequiredService<InstallationCookies>().Suffix, signedOut.Name.ToString());
         Assert.Equal(prefix, signedOut.Path.ToString());
         Assert.True(signedOut.HttpOnly);
         Assert.Equal(Microsoft.Net.Http.Headers.SameSiteMode.Lax, signedOut.SameSite);
@@ -322,6 +324,7 @@ public sealed class MemberSignInHttpTests
         Assert.Contains("member-page-marker", returnedPage);
         var cleared = SignedOutCookie(returned);
         Assert.NotNull(cleared);
+        Assert.Equal(signedOut.Name, cleared.Name);
         Assert.Equal(prefix, cleared.Path.ToString());
         Assert.True(cleared.Expires <= DateTimeOffset.UtcNow);
         Assert.Null(cleared.MaxAge);
@@ -353,7 +356,7 @@ public sealed class MemberSignInHttpTests
 
     private static SetCookieHeaderValue? SignedOutCookie(HttpResponseMessage response)
         => response.Headers.TryGetValues(HeaderNames.SetCookie, out var values)
-            ? values.Select(value => SetCookieHeaderValue.Parse(value)).SingleOrDefault(cookie => cookie.Name == MemberSignOut.Cookie)
+            ? values.Select(value => SetCookieHeaderValue.Parse(value)).SingleOrDefault(cookie => cookie.Name.StartsWith(MemberSignOut.Cookie, StringComparison.Ordinal))
             : null;
 
     /// <summary>
