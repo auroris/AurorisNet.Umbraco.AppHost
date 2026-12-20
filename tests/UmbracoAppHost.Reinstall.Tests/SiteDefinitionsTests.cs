@@ -56,6 +56,13 @@ public sealed class SiteDefinitionsTests
                     using var response = await client.GetAsync(path, cancellationToken);
                     Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
                     Assert.True(response.Headers.CacheControl?.NoStore);
+                    // The answer tells a client when to come back, and a visitor in both languages that the page will.
+                    Assert.Equal(TimeSpan.FromSeconds(15), response.Headers.RetryAfter?.Delta);
+                    Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+                    var page = await response.Content.ReadAsStringAsync(cancellationToken);
+                    Assert.Contains("http-equiv=\"refresh\" content=\"15\"", page);
+                    Assert.Contains("Site upgrade in progress", page);
+                    Assert.Contains("Mise à jour du site en cours", page);
                 }
             }
             if (log.FailWith is { } message) throw new InvalidOperationException(message);

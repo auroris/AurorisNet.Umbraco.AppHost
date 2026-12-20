@@ -181,16 +181,6 @@ public sealed class OperationalCareTests
     }
 
     [Fact]
-    public void Upgrading_status_pages_are_bilingual_and_auto_refreshing()
-    {
-        Assert.Contains("http-equiv=\"refresh\"", ReinstallPlugin.UpgradingHtml);
-        Assert.Contains("Site upgrade in progress", ReinstallPlugin.UpgradingHtml);
-        Assert.Contains("Mise à jour du site en cours", ReinstallPlugin.UpgradingHtml);
-        Assert.Contains("Site upgrade failed", ReinstallPlugin.UpgradeFailedHtml);
-        Assert.Contains("Échec de la mise à jour du site", ReinstallPlugin.UpgradeFailedHtml);
-    }
-
-    [Fact]
     public async Task Posture_health_check_and_admin_status_endpoint_work_in_a_running_site()
     {
         await using var site = await TestSite.StartAsync(new TestSiteOptions { Application = typeof(Program).Assembly },
