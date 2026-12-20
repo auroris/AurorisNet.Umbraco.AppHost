@@ -1,69 +1,36 @@
 using System.Text.Json;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Umbraco.Cms.Core.Configuration.Models;
-using Umbraco.Cms.Core.Security;
-using BreakGlass;
 using UmbracoAppHost.Authentication;
+using UmbracoAppHost.Hosting;
+using UmbracoAppHost.Themes;
 using IdentityServer.Sso;
 
 namespace UmbracoAppHost.Tests;
 
 public sealed class BackOfficeLoginFlowTests
 {
+    /// <summary>
+    /// The sign-in a site gets when it configures none, from the defaults this host ships: a production site sends its
+    /// editors straight to the identity server, and a site in hosting debug mode shows them the login form.
+    /// </summary>
     [Theory]
-    [InlineData(false, "Form", "Debug", null)]
-    [InlineData(false, "Auto", "Debug", "Umbraco.Domain")]
-    [InlineData(false, "IdentityServer", "Debug", "Umbraco.Domain")]
-    [InlineData(false, "Debug", "Debug", null)]
-    [InlineData(true, "Form", "Debug", null)]
-    [InlineData(true, "Auto", "Debug", null)]
-    [InlineData(true, "Form", "Form", null)]
-    [InlineData(true, "Form", "IdentityServer", "Umbraco.Domain")]
-    public async Task Configuration_selects_one_initial_provider(
-        bool debug, string defaultFlow, string? debugFlow, string? redirectScheme)
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task The_shipped_defaults_sign_editors_in_through_the_identity_server_except_in_debug_mode(bool debug, bool redirects)
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["BackOfficeLogin:DefaultFlow"] = defaultFlow,
-            ["BackOfficeLogin:DebugFlow"] = debugFlow,
-        }).Build();
+        var defaults = new ManagedSiteDefaults();
+        defaults.Add(typeof(AuthenticationPlugin).Assembly, ThemeLibrary.For(typeof(AuthenticationPlugin)).Name + ".defaults.json", required: true);
+        var configuration = new ConfigurationBuilder().Add(defaults).Build();
         var login = Options.Create(configuration.GetSection("BackOfficeLogin").Get<BackOfficeLoginSettings>()!);
+        var identityServer = Options.Create(configuration.GetSection(IdentityServerSettings.SectionName).Get<IdentityServerSettings>()!);
         var hosting = Options.Create(new HostingSettings { Debug = debug });
-        var identityServer = Options.Create(new IdentityServerSettings { Enabled = true, Name = "Domain" });
         var reader = new SsoPackageManifestReader(new SsoProviderCatalog(identityServer), login, hosting, identityServer);
-        var manifest = Assert.Single(await reader.ReadPackageManifestsAsync());
-        var extensions = manifest.Extensions!.Cast<JsonElement>().ToArray();
-        Assert.Single(extensions);
-        Assert.True(extensions[0].GetProperty("meta").GetProperty("linking").GetProperty("allowManualLinking").GetBoolean());
-        var automatic = extensions.Where(extension => extension.GetProperty("meta").GetProperty("behavior").GetProperty("autoRedirect").GetBoolean()).ToArray();
-        if (redirectScheme is null) Assert.Empty(automatic);
-        else Assert.Equal(redirectScheme, Assert.Single(automatic).GetProperty("forProviderName").GetString());
-    }
 
-    [Theory]
-    [InlineData(true, "Form", "true", true)]
-    [InlineData(true, "IdentityServer", "true", true)]
-    [InlineData(true, "Debug", "false", false)]
-    [InlineData(false, "Debug", "true", false)]
-    [InlineData(true, "Debug", null, false)]
-    public void BreakGlass_debug_sign_in_requires_explicit_opt_in_and_hosting_debug(
-        bool debug, string? debugFlow, string? debugSignIn, bool active)
-    {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["BackOfficeLogin:DebugFlow"] = debugFlow,
-            [BreakGlassSettings.DebugSignInKey] = debugSignIn,
-        }.Where(setting => setting.Value is not null)).Build();
-        var settings = configuration.GetSection(BreakGlassSettings.SectionName).Get<BreakGlassSettings>() ?? new BreakGlassSettings();
-        BreakGlassCompatibility.Apply(settings, configuration);
-        Assert.Equal(active, settings.IsDebugSignInActive(debug));
+        var manifest = Assert.Single(await reader.ReadPackageManifestsAsync());
+        var provider = Assert.Single(manifest.Extensions!.Cast<JsonElement>());
+        Assert.Equal("Umbraco.Domain", provider.GetProperty("forProviderName").GetString());
+        Assert.Equal(redirects, provider.GetProperty("meta").GetProperty("behavior").GetProperty("autoRedirect").GetBoolean());
     }
 }

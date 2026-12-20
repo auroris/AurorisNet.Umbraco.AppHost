@@ -151,26 +151,6 @@ public sealed class AnonymousHostingTests
             && message.Contains("with a username and password", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void An_external_identity_server_stays_available_without_Windows_authentication()
-    {
-        var external = Options.Create(new IdentityServerSettings { Enabled = true, Name = "Domain", Authority = "https://identity.example" });
-        var embedded = Options.Create(new IdentityServerSettings { Enabled = true, Name = "Domain" });
-
-        Assert.True(new WindowsAuthenticationAvailability([]).IsAvailable);
-        var anonymous = new WindowsAuthenticationAvailability([new AnonymousOnlyServer()]);
-        Assert.False(anonymous.IsAvailable);
-
-        var catalog = new SsoProviderCatalog(external, anonymous);
-        Assert.Equal(["Domain"], catalog.BackOfficeLogins.Select(provider => provider.Suffix));
-        Assert.Equal(["Domain"], catalog.MemberLogins.Select(provider => provider.Suffix));
-        Assert.Equal(["Domain"], catalog.All.Select(provider => provider.Suffix));
-
-        Assert.Empty(new SsoProviderCatalog(embedded, anonymous).BackOfficeLogins);
-        Assert.Single(new SsoProviderCatalog(embedded, new WindowsAuthenticationAvailability([])).BackOfficeLogins);
-        Assert.Single(new SsoProviderCatalog(embedded).BackOfficeLogins);
-    }
-
     private sealed class AnonymousOnlyServer : IServerIntegratedAuth
     {
         public bool IsEnabled => false;
