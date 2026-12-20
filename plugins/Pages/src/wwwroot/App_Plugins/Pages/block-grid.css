@@ -16,7 +16,8 @@
     the cap matches no rule and takes the weightless default instead of inheriting an outer grid's value: a grid of
     more than 24 columns lays out as 12, a wider span fills its row, and a taller row span is one row.
 
-    Pages and BlockPreviews each ship an identical copy for the partials they own; tests/ui checks that they match.
+    Pages and BlockPreviews each ship an identical copy for the partials they own; GridStylesheetTests and tests/ui check
+    that they match.
 */
 :where(.umb-block-grid[data-grid-columns], .umb-block-grid__area[data-grid-columns]) { --umb-block-grid--grid-columns: 12; }
 :where(.umb-block-grid__layout-item[data-col-span]) { --umb-block-grid--item-column-span: var(--umb-block-grid--grid-columns, 12); }
