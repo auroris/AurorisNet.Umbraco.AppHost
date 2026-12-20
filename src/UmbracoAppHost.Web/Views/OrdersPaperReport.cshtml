@@ -66,6 +66,6 @@
     {
         <p>@Word("No orders match these parameters.", "Aucune commande ne correspond à ces paramètres.")</p>
     }
-    <footer>@Model.Rows.Count @Word("order(s)", "commande(s)")</footer>
+    <footer>@Model.Rows.Count @(Model.Rows.Count == 1 ? Word("order", "commande") : Word("orders", "commandes"))</footer>
 </body>
 </html>

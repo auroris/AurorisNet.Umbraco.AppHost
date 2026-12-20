@@ -62,12 +62,12 @@ export default class WelcomeDashboard extends UmbLitElement {
                 <div class="posture-banner ${hasError ? "danger" : ""}" role="alert">
                     <strong>Administrator attention required</strong>
                     <ul>
-                        ${this.alerts.map(a => html`<li>${a.title} — ${a.detail}</li>`)}
+                        ${this.alerts.map(a => html`<li>${a.title}: ${a.detail}</li>`)}
                     </ul>
                     <p style="margin:8px 0 0;font-size:0.88rem;">Open <strong>Settings → Site Status</strong> or <strong>Settings → Health Check → AppHost</strong> for details.</p>
                 </div>
             ` : html``}
-			<h1>Latest Changes</h1>
+			<h1>Latest changes</h1>
                 ${this.ready ? html`
                     <interactive-report
                         report="umbraco-recent-pages"
@@ -77,7 +77,7 @@ export default class WelcomeDashboard extends UmbLitElement {
                         empty-message="No pages match this view."
                     ></interactive-report>
                 ` : this.error ? html`
-                    <p class="error" role="alert">The report could not be loaded.</p>
+                    <p class="error" role="alert">Could not load the recent changes report.</p>
                     <uui-button look="secondary" label="Try again" @click=${this.loadReport}>Try again</uui-button>
                 ` : html`<p role="status">Loading recently changed pages…</p>`}
         `;

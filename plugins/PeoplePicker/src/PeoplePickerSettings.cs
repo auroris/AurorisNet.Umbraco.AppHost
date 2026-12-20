@@ -109,9 +109,9 @@ public sealed record PeoplePickerSettings : AccountPickerSettings
         if (targets.Distinct(StringComparer.Ordinal).Count() != targets.Length || FallbackFields.Any(p => !FieldMappings.Values.Contains(p.Key)
             || !FieldName.IsMatch(p.Value) || targets.Contains(p.Value)) || FallbackFields.Values.Distinct().Count() != FallbackFields.Count
             || CompactUpperFields.Any(f => !FieldMappings.Values.Contains(f)))
-            throw new DirectoryQueryException("Map each field once. Fallback fields must name a mapped field and a separate read-only directory-value field.");
+            throw new DirectoryQueryException("Map each form field once. Each fallback entry must pair a mapped field with a separate read-only directory field.");
         if (AdditionalFilter.Length > 2048 || (AdditionalFilter.Length > 0 && !ValidFilter(AdditionalFilter)))
-            throw new DirectoryQueryException("Additional LDAP filter must be a complete, balanced parenthesized assertion.");
+            throw new DirectoryQueryException("Enter a complete LDAP filter wrapped in balanced parentheses, for example (department=Finance).");
         if (ExcludedAccountPattern.Length > 256) throw new DirectoryQueryException("The excluded account pattern is too long.");
         try { if (ExcludedAccountPattern.Length > 0) _ = new Regex(ExcludedAccountPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50)); }
         catch (ArgumentException) { throw new DirectoryQueryException("The excluded account name pattern is not a valid regular expression."); }

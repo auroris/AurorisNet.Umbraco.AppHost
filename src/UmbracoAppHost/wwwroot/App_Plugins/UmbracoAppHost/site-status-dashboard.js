@@ -147,7 +147,7 @@ export default class SiteStatusDashboard extends UmbLitElement {
                                 </tbody>
                             </table>
                         ` : html``}
-                    ` : html`<p class="muted">Running directly from a project checkout (no .apphost/instance.json deployment manifest).</p>`}
+                    ` : html`<p class="muted">Running from a local project checkout. Deployment provenance appears for packaged instances.</p>`}
                 </uui-box>
                 <uui-box headline="Active Plugins & Themes">
                     <p class="muted" style="margin-top:0;">Enabled AppHost plugins</p>
@@ -161,13 +161,13 @@ export default class SiteStatusDashboard extends UmbLitElement {
                 </uui-box>
                 <uui-box headline="Backups & Last Reinstall">
                     <dl>
-                        <dt>App Backups</dt><dd class="text">${s.backups?.appBackupCount ?? 0} folder(s) (${formatBytes(s.backups?.appBackupBytes ?? 0)})</dd>
-                        <dt>SQLite Upgrade Backups</dt><dd class="text">${s.backups?.databaseBackupCount ?? 0} file(s) (${formatBytes(s.backups?.databaseBackupBytes ?? 0)})</dd>
+                        <dt>App Backups</dt><dd class="text">${s.backups?.appBackupCount ?? 0} ${(s.backups?.appBackupCount ?? 0) === 1 ? "folder" : "folders"} (${formatBytes(s.backups?.appBackupBytes ?? 0)})</dd>
+                        <dt>SQLite Upgrade Backups</dt><dd class="text">${s.backups?.databaseBackupCount ?? 0} ${(s.backups?.databaseBackupCount ?? 0) === 1 ? "file" : "files"} (${formatBytes(s.backups?.databaseBackupBytes ?? 0)})</dd>
                     </dl>
                     ${s.lastReinstallWarnings?.length ? html`
                         <p class="muted" style="margin-top:14px;">Last reinstall notes:</p>
                         <ul>${s.lastReinstallWarnings.map(w => html`<li>${w}</li>`)}</ul>
-                    ` : html`<p class="muted" style="margin-top:14px;">No reinstall warnings recorded. Run <strong>Health Check → AppHost</strong> before upgrading.</p>`}
+                    ` : html`<p class="muted" style="margin-top:14px;">The last reinstall finished with no warnings. Run <strong>Settings → Health Check → AppHost</strong> before upgrading.</p>`}
                 </uui-box>
             </div>
         `;

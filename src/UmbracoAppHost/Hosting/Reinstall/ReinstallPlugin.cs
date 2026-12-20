@@ -52,10 +52,10 @@ internal static class ReinstallPlugin
     internal const string UpgradeFailedHtml = """
         <!doctype html>
         <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>Site upgrade stopped / Échec de la mise à jour</title>
+        <title>Site upgrade failed / Échec de la mise à jour</title>
         <style>body{font:1rem/1.55 system-ui,sans-serif;max-width:40rem;margin:10vh auto;padding:0 1.5rem;color:#202631}h1{font-size:1.75rem;margin-bottom:.5rem}p{color:#415064}.fr{margin-top:2rem;padding-top:1.5rem;border-top:1px solid #d7dde6}</style>
         </head><body><main>
-        <section lang="en"><h1>Site upgrade failed</h1><p>This site's upgrade could not complete. Check the site log for details, resolve the problem, and restart the site.</p></section>
+        <section lang="en"><h1>Site upgrade failed</h1><p>The site upgrade could not complete. Check the site log for details, resolve the problem, and restart the site.</p></section>
         <section class="fr" lang="fr"><h1>Échec de la mise à jour du site</h1><p>La mise à jour de ce site n’a pas pu se terminer. Consultez le journal du site pour plus de détails, corrigez le problème, puis redémarrez le site.</p></section>
         </main></body></html>
         """;

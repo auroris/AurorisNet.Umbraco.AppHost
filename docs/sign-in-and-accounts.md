@@ -260,6 +260,10 @@ A value set in the `Directory` section takes precedence. The library's other def
 empty `UserRoot` and `UserRootGlobal`, which search the whole domain, `GlobalSearchMinLength` 2,
 `GlobalSearchSizeLimitBuffer` 20, `DefaultTake` 20 and `MaxTake` 50.
 
+The dialog searches `UserRoot` only. `UserRootGlobal` is for looking a person up by SID, so an
+account that has moved out of `UserRoot` still resolves. The people picker block searches
+`UserRoot` too, when its own Search OU is blank.
+
 With the default `Directory:Source` of `Auto`, the people come from:
 
 - **Active Directory**, queried by the site as its process account, when the site signs in

@@ -10,7 +10,7 @@ using Umbraco.Cms.Core.HealthChecks;
 namespace UmbracoAppHost.Hosting;
 
 [HealthCheck("6b78d3c2-2d1b-4b6b-9f1a-0c8e7a94e512", "Operational posture", Group = "AppHost",
-    Description = "Checks for active recovery settings, lingering upgrade backups, initial credentials, IIS/URL configuration, stale application DLLs, whether registered AppBlocks databases open, and dependencies contributed by active plugins. Pressroom servers and connection configuration problems are reported by the AppBlocks \"Application blocks\" check.")]
+    Description = "Checks recovery settings, upgrade backups, initial credentials, IIS/URL configuration, stale application DLLs, registered AppBlocks database connectivity and active plugin dependencies. Pressroom servers and connection configuration issues appear under the AppBlocks \"Application blocks\" check.")]
 public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : HealthCheck
 {
     private const string RemoveUnattendedPasswordAlias = "removeUnattendedPassword";
@@ -34,7 +34,7 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
 
         if (posture.Alerts.Count == 0)
         {
-            results.Add(new HealthCheckStatus("Configuration &amp; hygiene — No active recovery overrides, dry-run flags, lingering upgrade backups, or unexpected DLLs were found.")
+            results.Add(new HealthCheckStatus("Configuration and hygiene: all operational posture checks passed.")
             {
                 ResultType = StatusResultType.Success,
             });
@@ -43,7 +43,7 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
         {
             foreach (var alert in posture.Alerts)
             {
-                var status = new HealthCheckStatus(WebUtility.HtmlEncode($"{alert.Title} — {alert.Detail}"))
+                var status = new HealthCheckStatus(WebUtility.HtmlEncode($"{alert.Title}: {alert.Detail}"))
                 {
                     ResultType = MapSeverity(alert.Severity),
                 };
@@ -67,7 +67,7 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
         SiteHosting.CheckAddresses(routing, hosting.ApplicationVirtualPath, configuration["urls"], iis?.ApplicationVirtualPath, addressLog);
         if (addressLog.Messages.Count == 0)
         {
-            results.Add(new HealthCheckStatus("Addresses &amp; hosting — Public URL and virtual path configuration look consistent.")
+            results.Add(new HealthCheckStatus("Addresses and hosting: public URL and virtual path configuration look consistent.")
             {
                 ResultType = StatusResultType.Success,
             });
@@ -75,7 +75,7 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
         else
         {
             foreach (var warning in addressLog.Messages)
-                results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"Addresses & hosting — {warning}")) { ResultType = StatusResultType.Warning });
+                results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"Addresses and hosting: {warning}")) { ResultType = StatusResultType.Warning });
         }
 
         // Open registered AppBlocks connections (look-only, short timeout). Configuration problems and Pressroom
@@ -87,7 +87,7 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
         // Include live dependency probes contributed by active plugins (e.g., Authentication OIDC authority).
         foreach (var probe in posture.Probes)
         {
-            results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"{probe.Label} — {probe.Detail}"))
+            results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"{probe.Label}: {probe.Detail}"))
             {
                 ResultType = MapSeverity(probe.Severity),
             });
@@ -103,7 +103,7 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
         using var scope = scopes.CreateScope();
         var instance = scope.ServiceProvider.GetService<AppHostInstance>();
         if (instance is null)
-            return new HealthCheckStatus("This site does not use a managed instance.json file.") { ResultType = StatusResultType.Warning };
+            return new HealthCheckStatus("This site runs without a managed instance.json file, so there is no initial password to remove.") { ResultType = StatusResultType.Warning };
         try
         {
             var removed = AppHostSiteStatus.RemoveUnattendedPasswordFromInstanceSettings(instance.SettingsPath);
@@ -182,7 +182,7 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
             catch (Exception error)
             {
                 problemCount++;
-                results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"Database '{info.Name}' ({info.DatabaseType}) — Could not connect: {error.Message}"))
+                results.Add(new HealthCheckStatus(WebUtility.HtmlEncode($"Database '{info.Name}' ({info.DatabaseType}): could not connect: {error.Message}"))
                 {
                     ResultType = StatusResultType.Warning,
                 });
@@ -193,12 +193,12 @@ public sealed class AppHostPostureHealthCheck(IServiceScopeFactory scopes) : Hea
         {
             var notOpened = new List<string>();
             if (skippedCount > 0)
-                notOpened.Add($"{skippedCount} misconfigured connection(s) were not opened; see Connections in the AppBlocks \"Application blocks\" check");
+                notOpened.Add($"{skippedCount} misconfigured {(skippedCount == 1 ? "connection was" : "connections were")} not opened; see Connections in the AppBlocks \"Application blocks\" check");
             if (notCreatedCount > 0)
-                notOpened.Add($"{notCreatedCount} SQLite database file(s) do not exist yet and were not opened");
+                notOpened.Add($"{notCreatedCount} SQLite database {(notCreatedCount == 1 ? "file does" : "files do")} not exist yet and {(notCreatedCount == 1 ? "was" : "were")} not opened");
             var message = notOpened.Count == 0
-                ? $"Application databases — All {openedCount} configured connection(s) responded."
-                : $"Application databases — {openedCount} connection(s) responded; {string.Join("; ", notOpened)}.";
+                ? $"Application databases: all {openedCount} configured {(openedCount == 1 ? "connection" : "connections")} responded."
+                : $"Application databases: {openedCount} {(openedCount == 1 ? "connection" : "connections")} responded; {string.Join("; ", notOpened)}.";
             results.Add(new HealthCheckStatus(WebUtility.HtmlEncode(message))
             {
                 ResultType = skippedCount == 0 ? StatusResultType.Success : StatusResultType.Info,
