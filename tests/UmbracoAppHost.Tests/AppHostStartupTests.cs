@@ -27,6 +27,56 @@ public sealed class AppHostStartupTests
     }
 
     [Theory]
+    [InlineData("ForwardLimit", "0")]
+    [InlineData("ForwardLimit", "-1")]
+    [InlineData("AllowedHosts:0", null)]
+    [InlineData("AllowedHosts:0", "bad host")]
+    [InlineData("AllowedHosts:0", "*.example.org")]
+    [InlineData("AllowedHosts:1", "*")]
+    [InlineData("KnownProxies:0", null)]
+    public void Forwarding_refuses_a_setting_that_would_believe_any_proxy_host_or_number_of_hops(string key, string? value)
+    {
+        var settings = TrustedProxy();
+        Assert.Equal(1, UmbracoAppHostExtensions.ProxyHeaders(Section(settings)).ForwardLimit);
+        if (value is null) settings.Remove(key);
+        else settings[key] = value;
+        var refusal = Assert.Throws<InvalidOperationException>(() => UmbracoAppHostExtensions.ProxyHeaders(Section(settings)));
+        Assert.Contains("UmbracoAppHost:ReverseProxy", refusal.Message);
+    }
+
+    /// <summary>
+    /// ASP.NET trusts the loopback addresses until they are cleared, which would let anything on the server itself name
+    /// the visitor's address, scheme and host.
+    /// </summary>
+    [Fact]
+    public void Forwarding_believes_only_the_configured_proxies_networks_and_hosts()
+    {
+        var settings = TrustedProxy();
+        settings["KnownProxies:1"] = "2001:db8::10";
+        settings["KnownNetworks:0"] = "198.51.100.0/24";
+        settings["AllowedHosts:1"] = "www.example.org";
+        settings["ForwardLimit"] = "2";
+        var options = UmbracoAppHostExtensions.ProxyHeaders(Section(settings));
+        const Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders all = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+            | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost;
+        Assert.Equal(all, options.ForwardedHeaders);
+        Assert.Equal(2, options.ForwardLimit);
+        Assert.Equal(new[] { IPAddress.Parse("192.0.2.10"), IPAddress.Parse("2001:db8::10") }, options.KnownProxies);
+        Assert.Equal(IPNetwork.Parse("198.51.100.0/24"), Assert.Single(options.KnownIPNetworks));
+        Assert.Equal(new[] { "portal.example.org", "www.example.org" }, options.AllowedHosts);
+    }
+
+    private static Dictionary<string, string?> TrustedProxy() => new()
+    {
+        ["KnownProxies:0"] = "192.0.2.10",
+        ["AllowedHosts:0"] = "portal.example.org",
+    };
+
+    private static IConfigurationSection Section(Dictionary<string, string?> settings)
+        => new ConfigurationBuilder().AddInMemoryCollection(settings.Select(setting =>
+            KeyValuePair.Create("UmbracoAppHost:ReverseProxy:" + setting.Key, setting.Value))).Build().GetSection("UmbracoAppHost:ReverseProxy");
+
+    [Theory]
     [InlineData("lock", "instance lock")]
     [InlineData("update", "update-site.ps1")]
     [InlineData("settings", "Check instance.json")]
