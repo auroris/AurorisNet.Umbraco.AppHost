@@ -157,7 +157,8 @@ public sealed class MemberSignInHttpTests
             Assert.Contains("Sign in with your member account to continue.", await Page(administrator, destination + "&sso-local=1"));
             using var preview = await administrator.PostAsync(prefix + "/__tests/preview", null, TestContext.Current.CancellationToken);
             Assert.True(await preview.Content.ReadFromJsonAsync<bool>(TestContext.Current.CancellationToken));
-            Assert.Contains("app-login-form", await Page(administrator, prefix + "/sign-in/"));
+            // The page that sent this session to the provider a moment ago shows its form in preview.
+            Assert.Contains("app-login-form", await Page(administrator, destination));
         }
 
         var automatic = await browser.GetAsync(destination, TestContext.Current.CancellationToken);
@@ -243,6 +244,117 @@ public sealed class MemberSignInHttpTests
         using var explicitChallenge = await browser.PostAsync(explicitLogin.Action, new FormUrlEncodedContent(explicitLogin.Fields), TestContext.Current.CancellationToken);
         Assert.Equal("identity.example.invalid", explicitChallenge.Headers.Location!.Host);
     }
+
+    /// <summary>
+    /// Signing out leaves a cookie behind, because without one the next page that signs members in automatically
+    /// would sign the person straight back in.
+    /// </summary>
+    [Fact]
+    public async Task Signing_out_needs_the_forms_token_stays_on_this_site_and_holds_off_automatic_sign_in_until_the_next_sign_in()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        await using var site = await TestSite.StartAsync(new TestSiteOptions
+        {
+            Application = typeof(MemberSignInHttpTests).Assembly,
+            VirtualPath = prefix,
+            StartSettings =
+            {
+                ["IdentityServer:Enabled"] = "true",
+                ["IdentityServer:Name"] = "Test Identity",
+                ["IdentityServer:Authority"] = "https://identity.example.invalid",
+                ["IdentityServer:BackOfficeEnabled"] = "false",
+                ["EmbeddedIdentityServer:Enabled"] = "false",
+                ["Accounts:MembersManagedBy"] = "Umbraco",
+            },
+            ConfigureBuilder = builder => UseTestProvider(builder, new ProviderProbe()),
+        }, cancellation);
+        await SignInPages.InstallAsync(site);
+        var member = site.CreateMember("sign-out", "sign-out@example.invalid", "Sign out");
+        const string password = "Local-test-only-Member91!";
+        await site.SetPasswordAsync(member, password);
+        using var browser = site.CreateClient();
+        // This page signs members in automatically, which a first visit shows.
+        const string destination = prefix + "/orders-form/";
+        using (var automatic = await browser.GetAsync(destination, cancellation))
+            Assert.Equal(HttpStatusCode.Redirect, automatic.StatusCode);
+
+        await SignIn(await Page(browser, destination + "?sso-local=1"));
+        var memberPage = await Page(browser, destination);
+        Assert.Contains("member-page-marker", memberPage);
+        var logout = ReadForm(memberPage, form => form.Contains("/application/account/logout", StringComparison.Ordinal));
+        Assert.Equal(prefix + "/application/account/logout", logout.Action);
+
+        // Another site's page can post this form too, but not with the token, so it cannot sign the member out.
+        var forged = new Dictionary<string, string>(logout.Fields);
+        forged.Remove("__RequestVerificationToken");
+        using (var refused = await browser.PostAsync(logout.Action, new FormUrlEncodedContent(forged), cancellation))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Null(SignedOutCookie(refused));
+        }
+        Assert.Contains("member-page-marker", await Page(browser, destination));
+
+        // The address to return to is the form's to say, and only an address on this site is taken from it.
+        logout.Fields["returnUrl"] = "https://evil.example/";
+        using var ended = await browser.PostAsync(logout.Action, new FormUrlEncodedContent(logout.Fields), cancellation);
+        Assert.Equal(HttpStatusCode.Redirect, ended.StatusCode);
+        Assert.Equal(prefix + "/", ended.Headers.Location!.OriginalString);
+        var signedOut = SignedOutCookie(ended);
+        Assert.NotNull(signedOut);
+        Assert.Equal(prefix, signedOut.Path.ToString());
+        Assert.True(signedOut.HttpOnly);
+        Assert.Equal(Microsoft.Net.Http.Headers.SameSiteMode.Lax, signedOut.SameSite);
+        Assert.Equal(TimeSpan.FromDays(365), signedOut.MaxAge);
+
+        // The same page now waits for the person to sign in, while a browser that never signed out is still sent on.
+        var afterSignOut = await Page(browser, destination);
+        Assert.DoesNotContain("member-page-marker", afterSignOut);
+        Assert.Contains("app-login-form", afterSignOut);
+        using (var elsewhere = site.CreateClient())
+        using (var automatic = await elsewhere.GetAsync(destination, cancellation))
+            Assert.Equal(HttpStatusCode.Redirect, automatic.StatusCode);
+
+        // Signing in again ends that: the next page takes the cookie away, at the path it was set on.
+        await SignIn(afterSignOut);
+        using var returned = await browser.GetAsync(destination, cancellation);
+        Assert.Equal(HttpStatusCode.OK, returned.StatusCode);
+        var returnedPage = await returned.Content.ReadAsStringAsync(cancellation);
+        Assert.Contains("member-page-marker", returnedPage);
+        var cleared = SignedOutCookie(returned);
+        Assert.NotNull(cleared);
+        Assert.Equal(prefix, cleared.Path.ToString());
+        Assert.True(cleared.Expires <= DateTimeOffset.UtcNow);
+        Assert.Null(cleared.MaxAge);
+        using (var settled = await browser.GetAsync(destination, cancellation))
+            Assert.Null(SignedOutCookie(settled));
+
+        foreach (var (returnUrl, expected) in new[]
+                 {
+                     ("//evil.example/", prefix + "/"), ("/elsewhere/", prefix + "/"), (prefix + "/sign-in/?from=menu", prefix + "/sign-in/?from=menu"),
+                 })
+        {
+            var form = ReadForm(await Page(browser, destination), form => form.Contains("/application/account/logout", StringComparison.Ordinal));
+            form.Fields["returnUrl"] = returnUrl;
+            using var response = await browser.PostAsync(form.Action, new FormUrlEncodedContent(form.Fields), cancellation);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Equal(expected, response.Headers.Location!.OriginalString);
+            await SignIn(await Page(browser, destination));
+        }
+
+        async Task SignIn(string html)
+        {
+            var login = ReadForm(html, form => form.Contains("class=\"app-login-form\"", StringComparison.Ordinal));
+            login.Fields["loginModel.Username"] = member.Username;
+            login.Fields["loginModel.Password"] = password;
+            using var signedIn = await browser.PostAsync(login.Action, new FormUrlEncodedContent(login.Fields), cancellation);
+            Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
+        }
+    }
+
+    private static SetCookieHeaderValue? SignedOutCookie(HttpResponseMessage response)
+        => response.Headers.TryGetValues(HeaderNames.SetCookie, out var values)
+            ? values.Select(value => SetCookieHeaderValue.Parse(value)).SingleOrDefault(cookie => cookie.Name == MemberSignOut.Cookie)
+            : null;
 
     /// <summary>
     /// Automatic sign-in goes through a URL the site protects and then reads back, so each site in a process has to use
