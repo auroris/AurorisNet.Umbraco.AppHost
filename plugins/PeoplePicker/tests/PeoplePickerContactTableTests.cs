@@ -59,6 +59,42 @@ public sealed class PeoplePickerContactTableTests
         Assert.Equal(0L, database.Scalar("SELECT COUNT(*) FROM ACTIVE_DIRECTORY"));
     }
 
+    /// <summary>
+    /// SQL Server and Oracle differ from SQLite in how a name is quoted and a parameter is named. SQLite reads both forms,
+    /// so it can at least run the statements written for them, against a table named with its schema as a site names it.
+    /// </summary>
+    [Theory]
+    [InlineData(DatabaseDialect.Sqlite)]
+    [InlineData(DatabaseDialect.SqlServer)]
+    [InlineData(DatabaseDialect.Oracle)]
+    public async Task The_statements_for_each_engine_write_to_a_table_named_with_its_schema(DatabaseDialect engine)
+    {
+        using var database = new Database { Engine = engine };
+        var table = database.Table(Settings(("Directory:SavedPeople:Table", "main.ACTIVE_DIRECTORY")));
+        var picker = new PeoplePickerDefinition(Guid.NewGuid(), Guid.NewGuid(), Saving);
+        await table.SelectedAsync(Submission, picker, new(Person), TestContext.Current.CancellationToken);
+        Assert.Equal(["S-1-5-21-1-2-3-1001", "Example J@4 WING HQ@CAF", "person@example.invalid", "A12 345 678", null], database.Row());
+        await table.SelectedAsync(Submission, picker, new(Person with { DisplayName = "Renamed" }), TestContext.Current.CancellationToken);
+        Assert.Equal(["S-1-5-21-1-2-3-1001", "Renamed", "person@example.invalid", "A12 345 678", null], database.Row());
+        Assert.Equal(1L, database.Scalar("SELECT COUNT(*) FROM ACTIVE_DIRECTORY"));
+    }
+
+    [Fact]
+    public async Task A_picker_that_returns_no_saved_attribute_records_the_person_once_and_leaves_the_row_alone()
+    {
+        using var database = new Database();
+        var table = database.Table();
+        var picker = new PeoplePickerDefinition(Guid.NewGuid(), Guid.NewGuid(), Saving with { ReturnedAttributes = ["department"] });
+        await table.SelectedAsync(Submission, picker, new(Person), TestContext.Current.CancellationToken);
+        Assert.Equal(["S-1-5-21-1-2-3-1001", null, null, null, null], database.Row());
+
+        // What another picker wrote for the same person stays when this one meets them again.
+        database.Execute("UPDATE ACTIVE_DIRECTORY SET DISPLAY_NAME = 'Kept name'");
+        await table.SelectedAsync(Submission, picker, new(Person), TestContext.Current.CancellationToken);
+        Assert.Equal(["S-1-5-21-1-2-3-1001", "Kept name", null, null, null], database.Row());
+        Assert.Equal(1L, database.Scalar("SELECT COUNT(*) FROM ACTIVE_DIRECTORY"));
+    }
+
     [Fact]
     public async Task A_write_that_fails_refuses_the_selection_with_the_message()
     {
@@ -117,7 +153,10 @@ public sealed class PeoplePickerContactTableTests
 
         public DbConnection CreateConnection(string name)
             => name == "SiteDb" ? new SqliteConnection($"Data Source={file};Pooling=False") : throw new ConnectionNotRegisteredException(name);
-        public DatabaseDialect Dialect(string name) => DatabaseDialect.Sqlite;
+        /// <summary>The engine the statements are written for; the file itself is always SQLite.</summary>
+        public DatabaseDialect Engine { get; init; } = DatabaseDialect.Sqlite;
+
+        public DatabaseDialect Dialect(string name) => Engine;
         public void SetDetectedDialect(string name, DatabaseDialect dialect) { }
 
         public void Execute(string sql)

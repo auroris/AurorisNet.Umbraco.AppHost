@@ -70,6 +70,10 @@ public sealed class OperationalCareTests
 
             File.WriteAllText(Path.Combine(site, "instance.json"), "{}");
             Assert.Equal(site, InstanceConfiguration.ResolveInstanceRoot(null, app));
+            // An instance that keeps its settings in its state folder is found the same way.
+            File.Move(Path.Combine(site, "instance.json"), Path.Combine(Directory.CreateDirectory(Path.Combine(site, ".apphost")).FullName, "instance.json"));
+            Assert.Equal(site, InstanceConfiguration.ResolveInstanceRoot(null, app));
+            Assert.Equal(site, InstanceConfiguration.ResolveInstanceRoot(" ", app + Path.DirectorySeparatorChar));
             // Explicit InstanceRoot always wins.
             var custom = Path.Combine(site, "custom");
             Assert.Equal(custom, InstanceConfiguration.ResolveInstanceRoot(custom, app));

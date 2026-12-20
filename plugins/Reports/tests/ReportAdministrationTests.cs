@@ -77,6 +77,14 @@ public sealed class ReportAdministrationTests
         users.Save(appBlocksAdministrator);
         Assert.False(await policy.IsAdministratorAsync(BackOffice(appBlocksAdministrator)));
         Assert.False(await policy.IsAdministratorAsync(Member(linkedMember)));
+
+        // A locked-out account is in no better standing, for itself or for the member linked to it.
+        link.LinkedUser = () => users.GetAsync(hostAdministrator.Key);
+        Assert.True(await policy.IsAdministratorAsync(Member(linkedMember)));
+        hostAdministrator.IsLockedOut = true;
+        users.Save(hostAdministrator);
+        Assert.False(await policy.IsAdministratorAsync(BackOffice(hostAdministrator)));
+        Assert.False(await policy.IsAdministratorAsync(Member(linkedMember)));
     }
 
     private sealed class TestAccountLink : IMemberBackOfficeLink

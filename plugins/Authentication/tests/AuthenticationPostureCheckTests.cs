@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using BreakGlass;
 using IdentityServer.Sso;
 using Microsoft.Extensions.Options;
@@ -87,6 +88,48 @@ public sealed class AuthenticationPostureCheckTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => check.CheckAsync(report, new CancellationToken(true)));
         Assert.Single(report.Probes);
+    }
+
+    [Theory]
+    [InlineData("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}", "success", "Discovery metadata reachable at ")]
+    [InlineData("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", "warning", "Discovery endpoint returned HTTP 500 from ")]
+    // The server takes the connection and closes it without an answer.
+    [InlineData("", "warning", "Could not reach ")]
+    public async Task The_identity_servers_answer_to_a_discovery_request_is_reported_as_it_came(string answer, string severity, string detail)
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var address = $"http://{listener.LocalEndpoint}";
+        var serving = Task.Run(async () =>
+        {
+            using var connection = await listener.AcceptTcpClientAsync(cancellation);
+            await using var stream = connection.GetStream();
+            var request = new StringBuilder();
+            var buffer = new byte[1024];
+            while (!request.ToString().Contains("\r\n\r\n", StringComparison.Ordinal))
+            {
+                var read = await stream.ReadAsync(buffer, cancellation);
+                if (read == 0) break;
+                request.Append(Encoding.ASCII.GetString(buffer, 0, read));
+            }
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(answer), cancellation);
+            return request.ToString();
+        }, cancellation);
+        var check = new AuthenticationPostureCheck(
+            new StaticOptionsMonitor<BreakGlassSettings>(new BreakGlassSettings()),
+            Options.Create(new HostingSettings()),
+            // The authority as a site would write it, with a slash at its end.
+            Options.Create(new IdentityServerSettings { Enabled = true, Authority = address + "/" }));
+        var report = new AppHostPostureReport(includeNetworkProbes: true);
+        await check.CheckAsync(report, cancellation);
+
+        Assert.StartsWith("GET /.well-known/openid-configuration HTTP/1.1\r\n", await serving);
+        var probe = Assert.Single(report.Probes);
+        Assert.Equal("IdentityServer", probe.Label);
+        Assert.Equal(severity, probe.Severity);
+        Assert.StartsWith(detail + address, probe.Detail);
+        Assert.Empty(report.Alerts);
     }
 
     private sealed class StaticOptionsMonitor<T>(T value) : IOptionsMonitor<T>
