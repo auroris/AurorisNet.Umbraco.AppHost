@@ -314,8 +314,12 @@ public static class UmbracoAppHostExtensions
         };
         options.KnownProxies.Clear();
         options.KnownIPNetworks.Clear();
-        foreach (var address in addresses) options.KnownProxies.Add(System.Net.IPAddress.Parse(address));
-        foreach (var network in networks) options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+        foreach (var address in addresses)
+            options.KnownProxies.Add(System.Net.IPAddress.TryParse(address, out var proxyAddress) ? proxyAddress
+                : throw new InvalidOperationException($"UmbracoAppHost:ReverseProxy:KnownProxies has '{address}', which is not an IP address."));
+        foreach (var network in networks)
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.TryParse(network, out var proxyNetwork) ? proxyNetwork
+                : throw new InvalidOperationException($"UmbracoAppHost:ReverseProxy:KnownNetworks has '{network}', which is not a network in CIDR notation such as 10.0.0.0/8."));
         foreach (var host in hosts) options.AllowedHosts.Add(host);
         return options;
     }

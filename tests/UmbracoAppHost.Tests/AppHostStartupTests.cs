@@ -66,6 +66,25 @@ public sealed class AppHostStartupTests
         Assert.Equal(new[] { "portal.example.org", "www.example.org" }, options.AllowedHosts);
     }
 
+    /// <summary>A mistyped entry stops the start with the setting and the value, so the administrator knows which line to fix.</summary>
+    [Theory]
+    [InlineData("KnownProxies:1", "192.0.2.300", "UmbracoAppHost:ReverseProxy:KnownProxies")]
+    [InlineData("KnownProxies:1", "proxy.example.org", "UmbracoAppHost:ReverseProxy:KnownProxies")]
+    [InlineData("KnownProxies:1", "192.0.2.0/24", "UmbracoAppHost:ReverseProxy:KnownProxies")]
+    [InlineData("KnownProxies:1", "", "UmbracoAppHost:ReverseProxy:KnownProxies")]
+    [InlineData("KnownNetworks:0", "198.51.100.0", "UmbracoAppHost:ReverseProxy:KnownNetworks")]
+    [InlineData("KnownNetworks:0", "198.51.100.0/33", "UmbracoAppHost:ReverseProxy:KnownNetworks")]
+    [InlineData("KnownNetworks:0", "198.51.100.0/", "UmbracoAppHost:ReverseProxy:KnownNetworks")]
+    [InlineData("KnownNetworks:0", "office", "UmbracoAppHost:ReverseProxy:KnownNetworks")]
+    public void Forwarding_names_the_setting_and_the_value_of_a_proxy_or_network_it_cannot_read(string key, string value, string setting)
+    {
+        var settings = TrustedProxy();
+        settings[key] = value;
+        var refusal = Assert.Throws<InvalidOperationException>(() => UmbracoAppHostExtensions.ProxyHeaders(Section(settings)));
+        Assert.Contains(setting, refusal.Message);
+        Assert.Contains($"'{value}'", refusal.Message);
+    }
+
     private static Dictionary<string, string?> TrustedProxy() => new()
     {
         ["KnownProxies:0"] = "192.0.2.10",
