@@ -59,6 +59,8 @@
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
     <PackageReference Include="uSync" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <!-- Not used directly. Other packages bring these at a version with a known vulnerability; a site gets the patched one. -->
+    <PackageReference Include="System.Text.Json" />
   </ItemGroup>
 
   <ItemGroup>
