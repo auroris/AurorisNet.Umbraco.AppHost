@@ -70,12 +70,13 @@ public sealed class StandaloneReportAccessTests
         var member = site.CreateMember("live-member", "live-member@example.invalid", "Live Member");
         var editor = await site.CreateUserAsync("live-editor", "live-editor@example.invalid", "Live Editor");
 
-        static InteractiveReportAuthorizationRequest Request(ClaimsPrincipal principal, InteractiveReportAction action, IServiceProvider services) => new()
+        static InteractiveReportAuthorizationRequest Request(ClaimsPrincipal principal, InteractiveReportAction action, IServiceProvider services,
+            string name = reportName) => new()
         {
             User = principal,
             Action = action,
             RequestServices = services,
-            Resource = new() { ReportName = reportName },
+            Resource = new() { ReportName = name },
         };
         static ClaimsPrincipal MemberPrincipal(int id) =>
             new(new ClaimsIdentity([new(ClaimTypes.NameIdentifier, id.ToString())], IdentityConstants.ApplicationScheme));
@@ -91,7 +92,19 @@ public sealed class StandaloneReportAccessTests
                 Assert.True(await policy.AuthorizeAsync(Request(BackOfficePrincipal(editor.Key), action, activeScope.ServiceProvider), ct));
             }
 
-            // Unprovisioned Windows/Negotiate principals must never be treated as signed-in Umbraco readers.
+            // A name that starts with two underscores is one of the engine's own reports, such as every user's saved views.
+            // The same two accounts may not read one, whether the engine has it or not; an administrator may.
+            var administrator = await site.CreateUserAsync("live-administrator", "live-administrator@example.invalid", "Live Administrator", Constants.Security.AdminGroupAlias);
+            foreach (var reserved in new[] { "__saved-reports", "__anything-else", "__" + reportName })
+                foreach (var action in new[] { InteractiveReportAction.ViewReport, InteractiveReportAction.Query, InteractiveReportAction.Export })
+                {
+                    Assert.False(await policy.AuthorizeAsync(Request(MemberPrincipal(member.Id), action, activeScope.ServiceProvider, reserved), ct));
+                    Assert.False(await policy.AuthorizeAsync(Request(BackOfficePrincipal(editor.Key), action, activeScope.ServiceProvider, reserved), ct));
+                    Assert.True(await policy.AuthorizeAsync(Request(BackOfficePrincipal(administrator.Key), action, activeScope.ServiceProvider, reserved), ct));
+                }
+            // One underscore is an ordinary name.
+            Assert.True(await policy.AuthorizeAsync(Request(MemberPrincipal(member.Id), InteractiveReportAction.ViewReport, activeScope.ServiceProvider, "_" + reportName), ct));
+
             ClaimsPrincipal[] windowsPrincipals =
             [
                 new(new ClaimsIdentity([new(ClaimTypes.Name, @"DOMAIN\unprovisioned"), new(ClaimTypes.PrimarySid, "S-1-5-21-100-200-300-1001")], "Negotiate")),

@@ -95,6 +95,37 @@ public sealed class PeoplePickerContactTableTests
         Assert.Equal(1L, database.Scalar("SELECT COUNT(*) FROM ACTIVE_DIRECTORY"));
     }
 
+    /// <summary>
+    /// Two saves can meet a person for the first time together. The other save's row arrives here between this save's
+    /// update, which found nobody, and its insert, which then fails on the key.
+    /// </summary>
+    [Fact]
+    public async Task A_person_another_save_recorded_first_is_updated_instead_of_refusing_the_selection()
+    {
+        using var database = new Database();
+        var others = 0;
+        database.BeforeInsert = () =>
+        {
+            others++;
+            database.Execute("INSERT INTO ACTIVE_DIRECTORY (SID, DISPLAY_NAME, TELEPHONE) VALUES ('S-1-5-21-1-2-3-1001', 'Written by the other save', '555-0199')");
+        };
+        var picker = new PeoplePickerDefinition(Guid.NewGuid(), Guid.NewGuid(), Saving);
+        await database.Table().SelectedAsync(Submission, picker, new(Person), TestContext.Current.CancellationToken);
+        Assert.Equal(1, others);
+        // This picker's attributes are written over the other save's; the column it does not return stays.
+        Assert.Equal(["S-1-5-21-1-2-3-1001", "Example J@4 WING HQ@CAF", "person@example.invalid", "A12 345 678", "555-0199"], database.Row());
+        Assert.Equal(1L, database.Scalar("SELECT COUNT(*) FROM ACTIVE_DIRECTORY"));
+
+        // An insert that fails for a reason of its own leaves no row to update, and the selection is refused.
+        database.BeforeInsert = null;
+        database.Execute("DELETE FROM ACTIVE_DIRECTORY");
+        database.Execute("CREATE TRIGGER NO_NEW_PEOPLE BEFORE INSERT ON ACTIVE_DIRECTORY BEGIN SELECT RAISE(ABORT, 'No new people today'); END");
+        var refused = await Assert.ThrowsAsync<AccountPickerException>(() => database.Table().SelectedAsync(Submission, picker, new(Person), TestContext.Current.CancellationToken));
+        Assert.Equal(PeoplePickerContactTable.Refusal, refused.Message);
+        Assert.True(refused.Unavailable);
+        Assert.Equal(0L, database.Scalar("SELECT COUNT(*) FROM ACTIVE_DIRECTORY"));
+    }
+
     [Fact]
     public async Task A_write_that_fails_refuses_the_selection_with_the_message()
     {
@@ -151,8 +182,14 @@ public sealed class PeoplePickerContactTableTests
         public PeoplePickerContactTable Table(IConfiguration? configuration = null)
             => new(configuration ?? Settings(), this, NullLogger<PeoplePickerContactTable>.Instance);
 
+        /// <summary>Runs just before the table's INSERT, as another save would between this one's two statements.</summary>
+        public Action? BeforeInsert { get; set; }
+
         public DbConnection CreateConnection(string name)
-            => name == "SiteDb" ? new SqliteConnection($"Data Source={file};Pooling=False") : throw new ConnectionNotRegisteredException(name);
+            => name != "SiteDb" ? throw new ConnectionNotRegisteredException(name)
+                : BeforeInsert is { } rival ? new Rivalled(ConnectionString, rival) : new SqliteConnection(ConnectionString);
+
+        private string ConnectionString => $"Data Source={file};Pooling=False";
         /// <summary>The engine the statements are written for; the file itself is always SQLite.</summary>
         public DatabaseDialect Engine { get; init; } = DatabaseDialect.Sqlite;
 
@@ -161,7 +198,7 @@ public sealed class PeoplePickerContactTableTests
 
         public void Execute(string sql)
         {
-            using var connection = CreateConnection("SiteDb");
+            using var connection = new SqliteConnection(ConnectionString);
             connection.Open();
             using var command = connection.CreateCommand();
             command.CommandText = sql;
@@ -170,7 +207,7 @@ public sealed class PeoplePickerContactTableTests
 
         public object? Scalar(string sql)
         {
-            using var connection = CreateConnection("SiteDb");
+            using var connection = new SqliteConnection(ConnectionString);
             connection.Open();
             using var command = connection.CreateCommand();
             command.CommandText = sql;
@@ -179,7 +216,7 @@ public sealed class PeoplePickerContactTableTests
 
         public string?[] Row()
         {
-            using var connection = CreateConnection("SiteDb");
+            using var connection = new SqliteConnection(ConnectionString);
             connection.Open();
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT SID, DISPLAY_NAME, EMAIL, SN_PRI, TELEPHONE FROM ACTIVE_DIRECTORY";
@@ -189,5 +226,19 @@ public sealed class PeoplePickerContactTableTests
         }
 
         public void Dispose() => SqliteConnection.ClearAllPools();
+
+        private sealed class Rivalled(string connectionString, Action rival) : SqliteConnection(connectionString)
+        {
+            public override SqliteCommand CreateCommand() => new BeforeInsertCommand(rival) { Connection = this };
+        }
+
+        private sealed class BeforeInsertCommand(Action rival) : SqliteCommand
+        {
+            public override int ExecuteNonQuery()
+            {
+                if (CommandText.StartsWith("INSERT", StringComparison.Ordinal)) rival();
+                return base.ExecuteNonQuery();
+            }
+        }
     }
 }
