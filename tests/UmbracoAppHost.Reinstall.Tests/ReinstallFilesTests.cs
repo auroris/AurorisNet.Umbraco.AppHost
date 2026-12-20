@@ -251,4 +251,83 @@ public sealed class ReinstallFilesTests
         }
         finally { root.Delete(true); }
     }
+
+    /// <summary>The release is put together before a site's export is rewritten, so what it cannot tell apart has to stop it.</summary>
+    [Fact]
+    public void A_host_export_that_repeats_a_key_or_changes_a_shipped_item_without_a_merge_is_refused()
+    {
+        var root = Directory.CreateTempSubdirectory("apphost-compose-");
+        try
+        {
+            var working = Path.Combine(root.FullName, "working");
+            var shipped = ReinstallFiles.Compose(ReferenceFoundation.Libraries, null, working, []);
+            var item = shipped.Files.Single(f => f.Path.Equals("ContentTypes/webpagecontent.config", StringComparison.OrdinalIgnoreCase));
+
+            var repeated = Path.Combine(root.FullName, "repeated");
+            var key = Guid.NewGuid();
+            Save(repeated, "Dictionary/one.config", new XElement("Dictionary", new XAttribute("Key", key), new XAttribute("Alias", "one")));
+            Save(repeated, "Dictionary/two.config", new XElement("Dictionary", new XAttribute("Key", key), new XAttribute("Alias", "two")));
+            Assert.Contains("Duplicate shipped uSync identity " + key, Refusal(repeated));
+
+            // The key of a content type the host ships, on another kind of item.
+            var reused = Path.Combine(root.FullName, "reused");
+            Save(reused, "Dictionary/reused.config", new XElement("Dictionary", new XAttribute("Key", item.Item.Key), new XAttribute("Alias", "reused")));
+            Assert.Contains($"The uSync key {item.Item.Key} is shared by ContentType and Dictionary", Refusal(reused));
+
+            // The shipped content type itself: an identical copy changes nothing, and a changed one has to be merged by uSync.
+            var copied = Path.Combine(root.FullName, "copied");
+            Save(copied, item.Path, new XElement(item.Xml));
+            Assert.Equal(shipped.Fingerprint, ReinstallFiles.Compose(ReferenceFoundation.Libraries, copied, working, []).Fingerprint);
+            var changed = new XElement(item.Xml);
+            changed.Add(new XElement("HostNote", "changed by the host"));
+            Save(copied, item.Path, changed);
+            Assert.Contains("No uSync merge tracker is available for ContentTypes", Refusal(copied));
+
+            string Refusal(string export)
+                => Assert.Throws<InvalidDataException>(() => ReinstallFiles.Compose(ReferenceFoundation.Libraries, export, working, [])).Message;
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public void Inspection_stops_at_a_working_file_without_a_key_a_delete_marker_for_a_live_item_and_a_language_exported_twice()
+    {
+        var root = Directory.CreateTempSubdirectory("apphost-inspect-");
+        try
+        {
+            var working = Path.Combine(root.FullName, "working");
+            var release = ReinstallFiles.Compose(ReferenceFoundation.Libraries, null, working, []);
+            var live = Guid.NewGuid();
+            Save(working, "Content/live.config", new XElement("Content", new XAttribute("Key", live), new XAttribute("Alias", "Live page")));
+            Save(working, "Content/gone.config", new XElement("Empty", new XAttribute("Key", Guid.NewGuid()), new XAttribute("Change", "Delete")));
+            Assert.Empty(ReinstallFiles.InspectFolder(working, release, null).Problems);
+
+            // The site's own page still exists, so a marker that would delete it on import is not the site's intent.
+            Save(working, "Content/live-marker.config", new XElement("Empty", new XAttribute("Key", live), new XAttribute("Change", "Delete")));
+            var marked = ReinstallFiles.InspectFolder(working, release, null);
+            Assert.Contains("Content/live-marker.config", Assert.Single(marked.Problems));
+            Assert.Contains(live.ToString(), Assert.Single(marked.Problems));
+            Assert.Throws<InvalidOperationException>(() => ReinstallFiles.Stage(working, release, marked));
+            File.Delete(Path.Combine(working, "Content/live-marker.config"));
+
+            // A language is known by its ISO code, whatever the two files' keys and casing say.
+            Save(working, "Languages/de-de.config", new XElement("Language", new XAttribute("Key", Guid.NewGuid()), new XElement("IsoCode", "de-DE")));
+            Assert.Empty(ReinstallFiles.InspectFolder(working, release, null).Problems);
+            Save(working, "Languages/german.config", new XElement("Language", new XAttribute("Key", Guid.NewGuid()), new XElement("IsoCode", "de-de")));
+            var twice = Assert.Single(ReinstallFiles.InspectFolder(working, release, null).Problems);
+            Assert.Contains("Multiple uSync files for language de-DE", twice, StringComparison.OrdinalIgnoreCase);
+            File.Delete(Path.Combine(working, "Languages/german.config"));
+
+            Save(working, "Content/keyless.config", new XElement("Content", new XAttribute("Alias", "No key")));
+            Assert.Contains("Content/keyless.config", Assert.Throws<InvalidDataException>(() => ReinstallFiles.InspectFolder(working, release, null)).Message);
+        }
+        finally { root.Delete(true); }
+    }
+
+    private static void Save(string folder, string path, XElement xml)
+    {
+        var target = Path.Combine(folder, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        xml.Save(target);
+    }
 }

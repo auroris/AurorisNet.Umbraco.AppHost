@@ -7,6 +7,48 @@ namespace UmbracoAppHost.Reinstall.Tests;
 
 public sealed class USyncWorkingCopyTests
 {
+    /// <summary>
+    /// An inventory says which files of a host export are the build's own copies. One that cannot be read must stop the
+    /// release rather than turn every listed file into the host's edit.
+    /// </summary>
+    [Theory]
+    [InlineData("abc123\tDictionary/probe.config")]
+    [InlineData("{hash} Dictionary/probe.config")]
+    [InlineData("{hash}\t")]
+    [InlineData("{hash}0\tDictionary/probe.config")]
+    [InlineData("{not-hex}\tDictionary/probe.config")]
+    public void An_inventory_line_that_is_not_a_hash_a_tab_and_a_path_is_refused(string line)
+    {
+        var root = Directory.CreateTempSubdirectory("apphost-inventory-");
+        try
+        {
+            var export = Directory.CreateDirectory(Path.Combine(root.FullName, "export"));
+            Directory.CreateDirectory(Path.Combine(export.FullName, "Dictionary"));
+            File.WriteAllText(Path.Combine(export.FullName, ".apphost-plugin.files"),
+                line.Replace("{hash}", new string('a', 64)).Replace("{not-hex}", new string('z', 64)));
+            var refusal = Assert.Throws<InvalidDataException>(() => ReinstallFiles.Compose([], export.FullName, Path.Combine(root.FullName, "working"), []));
+            Assert.Contains("Invalid uSync file entry", refusal.Message);
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void A_file_that_two_inventories_list_is_refused()
+    {
+        var root = Directory.CreateTempSubdirectory("apphost-inventory-");
+        try
+        {
+            var export = Directory.CreateDirectory(Path.Combine(root.FullName, "export"));
+            Directory.CreateDirectory(Path.Combine(export.FullName, "Dictionary"));
+            // The same file, as the two plugins' builds on Windows and elsewhere would write its path.
+            File.WriteAllText(Path.Combine(export.FullName, ".apphost-first.files"), new string('a', 64) + "\tDictionary/probe.config");
+            File.WriteAllText(Path.Combine(export.FullName, ".apphost-second.files"), new string('b', 64) + "\tDictionary\\probe.config");
+            var refusal = Assert.Throws<InvalidDataException>(() => ReinstallFiles.Compose([], export.FullName, Path.Combine(root.FullName, "working"), []));
+            Assert.Contains("Multiple uSync inventories list Dictionary/probe.config", refusal.Message);
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
     [Fact]
     public void A_disabled_plugins_physical_file_becomes_a_host_override_only_after_an_edit()
     {
