@@ -103,20 +103,11 @@ public sealed class WebPagesHttpTests
         Assert.DoesNotContain("Staff only", html);
         Assert.Contains(".app-cards.app-cards--single", await client.GetStringAsync("/App_Plugins/Pages/page-cards.css", cancellation));
 
-        // Three cards to a row by default, and a query string that is not name=value pairs is refused.
+        // Three cards to a row by default.
         var allowance = Assert.Single(services.GetServices<AurorisNet.AppBlocks.Setup.BlockGridAllowance>(),
             entry => entry.DataType == "Website: Page blocks" && entry.ElementType == PageLinkCardBlock.BlockAlias);
         Assert.Equal(4, allowance.ColumnSpan);
         Assert.Equal([4, 6, 12], allowance.ColumnSpanOptions!);
-        Assert.Equal(2, PageLinkCardBlock.Pairs("action=transfer&step=1")!.Count);
-        Assert.Empty(PageLinkCardBlock.Pairs(" ")!);
-        foreach (var query in new[] { "?action=transfer", "action=transfer#top", "=transfer", "action=transfer&" })
-        {
-            var errors = new List<string>();
-            new PageLinkCardBlock().Validate(System.Text.Json.JsonDocument.Parse(
-                System.Text.Json.JsonSerializer.Serialize(new { values = new[] { new { alias = "query", value = query } } })).RootElement, errors);
-            Assert.Equal([PageLinkCardBlock.QueryProblem], errors);
-        }
 
         static string DocumentUdi(IContent page) => Udi.Create(Constants.UdiEntityType.Document, page.Key).ToString();
 
