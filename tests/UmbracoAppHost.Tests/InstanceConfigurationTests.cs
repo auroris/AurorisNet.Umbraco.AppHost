@@ -70,19 +70,27 @@ public sealed class InstanceConfigurationTests
     public void AppBlocks_keeps_its_files_in_the_instance_data_folder()
     {
         var root = Directory.CreateTempSubdirectory("instance-config-").FullName;
-        var configuration = Apply(root, configured: null);
-        Assert.Equal(Path.Combine(root, "instance", "data"), configuration["AppBlocks:DataRoot"]);
-        Assert.Equal(configuration["UmbracoAppHost:DataRoot"], configuration["AppBlocks:DataRoot"]);
+        try
+        {
+            var configuration = Apply(root, configured: null);
+            Assert.Equal(Path.Combine(root, "instance", "data"), configuration["AppBlocks:DataRoot"]);
+            Assert.Equal(configuration["UmbracoAppHost:DataRoot"], configuration["AppBlocks:DataRoot"]);
+        }
+        finally { Directory.Delete(root, recursive: true); }
     }
 
     [Fact]
     public void A_host_that_configured_the_AppBlocks_folder_keeps_it()
     {
         var root = Directory.CreateTempSubdirectory("instance-config-").FullName;
-        var configured = Path.Combine(root, "appblocks");
-        var configuration = Apply(root, configured);
-        Assert.Equal(configured, configuration["AppBlocks:DataRoot"]);
-        Assert.Equal(Path.Combine(root, "instance", "data"), configuration["UmbracoAppHost:DataRoot"]);
+        try
+        {
+            var configured = Path.Combine(root, "appblocks");
+            var configuration = Apply(root, configured);
+            Assert.Equal(configured, configuration["AppBlocks:DataRoot"]);
+            Assert.Equal(Path.Combine(root, "instance", "data"), configuration["UmbracoAppHost:DataRoot"]);
+        }
+        finally { Directory.Delete(root, recursive: true); }
     }
 
     [Fact]
@@ -150,18 +158,22 @@ public sealed class InstanceConfigurationTests
     private static BreakGlassSettings BreakGlassSettingsFor(params Dictionary<string, string?>[] layers)
     {
         var root = Directory.CreateTempSubdirectory("instance-config-").FullName;
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        try
         {
-            ContentRootPath = root, ApplicationName = typeof(Program).Assembly.GetName().Name, EnvironmentName = "Production",
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["InstanceRoot"] = Path.Combine(root, "instance") });
-        foreach (var layer in layers) builder.Configuration.AddInMemoryCollection(layer);
-        InstanceConfiguration.Apply(builder);
-        using (var services = builder.Services.BuildServiceProvider())
-            services.GetRequiredService<AppHostInstance>().Dispose();
-        var settings = builder.Configuration.GetSection(BreakGlassSettings.SectionName).Get<BreakGlassSettings>() ?? new BreakGlassSettings();
-        BreakGlassCompatibility.Apply(settings, builder.Configuration);
-        return settings;
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+            {
+                ContentRootPath = root, ApplicationName = typeof(Program).Assembly.GetName().Name, EnvironmentName = "Production",
+            });
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["InstanceRoot"] = Path.Combine(root, "instance") });
+            foreach (var layer in layers) builder.Configuration.AddInMemoryCollection(layer);
+            InstanceConfiguration.Apply(builder);
+            using (var services = builder.Services.BuildServiceProvider())
+                services.GetRequiredService<AppHostInstance>().Dispose();
+            var settings = builder.Configuration.GetSection(BreakGlassSettings.SectionName).Get<BreakGlassSettings>() ?? new BreakGlassSettings();
+            BreakGlassCompatibility.Apply(settings, builder.Configuration);
+            return settings;
+        }
+        finally { Directory.Delete(root, recursive: true); }
     }
 
     private static IConfiguration Apply(string root, string? configured)

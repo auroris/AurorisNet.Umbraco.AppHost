@@ -9,6 +9,8 @@ using UmbracoAppHost.Testing;
 
 namespace UmbracoAppHost.Tests;
 
+/// <summary>Builds an Umbraco service collection, which a site running in another collection must not overlap with.</summary>
+[Collection("Reports sites")]
 public sealed class SavedReportOptionsTests
 {
     [Theory]
