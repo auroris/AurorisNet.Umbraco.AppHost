@@ -36,7 +36,7 @@ public sealed class AppHostServicesTests
     public void A_decorated_service_lives_as_long_as_it_did_and_the_container_still_disposes_the_one_inside(ServiceLifetime lifetime)
     {
         var created = new List<Name>();
-        var services = new ServiceCollection();
+        IServiceCollection services = new ServiceCollection();
         services.Add(ServiceDescriptor.Describe(typeof(IName), _ =>
         {
             created.Add(new Name("inner"));
