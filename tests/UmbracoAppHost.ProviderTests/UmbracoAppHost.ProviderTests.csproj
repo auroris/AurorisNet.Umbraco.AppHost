@@ -10,6 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <!-- Umbraco brings 10.0.14, which has known vulnerabilities, into a project that is not a web project. -->
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" />
     <!-- AppBlocks leaves these optional drivers to the consuming host. -->
     <PackageReference Include="Npgsql" />
     <PackageReference Include="Oracle.ManagedDataAccess.Core" />

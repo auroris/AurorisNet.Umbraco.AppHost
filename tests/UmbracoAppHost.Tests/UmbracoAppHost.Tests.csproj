@@ -12,6 +12,8 @@
     <Compile Include="../Shared/*.cs" />
     <Compile Include="../../Migrations/Tests/*.cs" />
     <PackageReference Include="xunit.v3" />
+    <!-- Umbraco brings 10.0.14, which has known vulnerabilities, into a project that is not a web project. -->
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" />
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
     <ProjectReference Include="../../src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj" />
     <ProjectReference Include="../UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj" />
