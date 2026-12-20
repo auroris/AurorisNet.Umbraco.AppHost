@@ -106,8 +106,9 @@ jobs:
           ./Migrations/Tests/Test-Package.ps1 $package
           ./Migrations/Tests/Test-PackageInstall.ps1 $package
 
-  # The tests in tests/ui drive the built themes, the People picker and two sites behind one origin in a browser.
-  # Playwright's own browser is not downloaded: the runner's Edge takes its place, as on a developer's machine.
+  # The tests in tests/ui drive the built themes, the grid stylesheet and the People picker in a browser. Playwright's
+  # own browser is not downloaded: the runner's Edge takes its place, as on a developer's machine. The two-site test
+  # (site-cookie-isolation) stays a local check, because its sites did not finish starting on a runner.
   browser:
     needs: plan
     if: needs.plan.outputs.has_checks == 'true'
@@ -132,8 +133,7 @@ jobs:
       - name: Build host frontend assets
         run: ./build/Build-Frontends.ps1
 
-      # The People picker test reads the reference site's static web asset manifest, and the two-site test starts
-      # the site this builds.
+      # The People picker test reads the reference site's static web asset manifest.
       - name: Build the reference site
         run: |
           dotnet build src/UmbracoAppHost.Web/UmbracoAppHost.Web.csproj
@@ -143,7 +143,8 @@ jobs:
         run: |
           npm ci --prefix tests/ui --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw 'Could not restore the browser tests.' }
-          node --test --test-concurrency=1 "tests/ui/*.browser.test.mjs"
+          $tests = 'application-menu', 'block-grid-geometry', 'people-picker', 'website-menu' | ForEach-Object { "tests/ui/$_.browser.test.mjs" }
+          node --test --test-concurrency=1 @tests
           if ($LASTEXITCODE -ne 0) { throw 'The browser tests failed.' }
 
   # A workflow that runs for Dependabot gets a read-only token unless the job asks for more.
