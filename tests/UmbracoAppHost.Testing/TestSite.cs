@@ -169,6 +169,10 @@ public sealed partial class TestSite : IAsyncDisposable
                 [RunnerAssemblyExclusionSetting] = builder.Configuration[RunnerAssemblyExclusionSetting] ?? "xunit.",
                 ["Umbraco:CMS:Global:UseHttps"] = "false",
                 ["Umbraco:CMS:Hosting:Debug"] = "false",
+                // Keep Umbraco's background jobs, cache sync and server registration from writing to SQLite while a test does.
+                ["Umbraco:CMS:DistributedJobs:Delay"] = "01:00:00",
+                ["Umbraco:CMS:Global:DatabaseServerMessenger:TimeBetweenSyncOperations"] = "01:00:00",
+                ["Umbraco:CMS:Global:DatabaseServerRegistrar:WaitTimeBetweenCalls"] = "01:00:00",
                 ["uSync:Settings:ImportAtStartup"] = "None",
                 ["uSync:Settings:ExportOnSave"] = "None",
                 ["uSync:Settings:FirstBootGroup"] = options.FirstBootGroup,

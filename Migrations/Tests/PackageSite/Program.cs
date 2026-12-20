@@ -33,6 +33,10 @@ builder.Configuration["BlockPreview:BlockGrid:Enabled"] = "true";
 #endif
 builder.WebHost.UseUrls("http://127.0.0.1:0");
 builder.Configuration["InstanceRoot"] = Path.Combine(builder.Environment.ContentRootPath, "instance");
+// Keep Umbraco's background jobs from writing to SQLite while the checks below do.
+builder.Configuration["Umbraco:CMS:DistributedJobs:Delay"] = "01:00:00";
+builder.Configuration["Umbraco:CMS:Global:DatabaseServerMessenger:TimeBetweenSyncOperations"] = "01:00:00";
+builder.Configuration["Umbraco:CMS:Global:DatabaseServerRegistrar:WaitTimeBetweenCalls"] = "01:00:00";
 builder.AddUmbracoAppHost();
 
 await using var app = builder.Build();

@@ -104,7 +104,12 @@ test("two installations share an HTTPS origin and keep independent backoffice se
             await mkdir(join(site.root, "wwwroot"), { recursive: true });
             await writeFile(join(site.root, "appsettings.json"), JSON.stringify({
                 Kestrel: { Certificates: { Default: { Path: pfx, Password: password } } },
-                Umbraco: { CMS: { Hosting: { ApplicationVirtualPath: "/" + site.name, SiteName: "Shared Test Site" } } },
+                Umbraco: { CMS: {
+                    Hosting: { ApplicationVirtualPath: "/" + site.name, SiteName: "Shared Test Site" },
+                    // Keep background jobs from writing to SQLite while the test signs in and out.
+                    DistributedJobs: { Delay: "01:00:00" },
+                    Global: { DatabaseServerMessenger: { TimeBetweenSyncOperations: "01:00:00" }, DatabaseServerRegistrar: { WaitTimeBetweenCalls: "01:00:00" } },
+                } },
                 IdentityServer: { Enabled: false }, EmbeddedIdentityServer: { Enabled: false }, BackOfficeLogin: { DefaultFlow: "Form", DebugFlow: "Form" },
                 BreakGlass: { AdminUserName: "admin", AdminPassword: password, AdminEmail: `${site.name}@example.test` },
                 uSync: { Settings: { FirstBootGroup: "Settings" } },

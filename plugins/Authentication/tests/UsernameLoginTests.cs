@@ -48,6 +48,10 @@ public sealed class UsernameLoginTests
             ["Umbraco:CMS:Unattended:UnattendedUserEmail"] = email,
             ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = password,
             ["Umbraco:CMS:Hosting:Debug"] = "false",
+            // As in TestSite: keep background jobs from writing to SQLite while the test does.
+            ["Umbraco:CMS:DistributedJobs:Delay"] = "01:00:00",
+            ["Umbraco:CMS:Global:DatabaseServerMessenger:TimeBetweenSyncOperations"] = "01:00:00",
+            ["Umbraco:CMS:Global:DatabaseServerRegistrar:WaitTimeBetweenCalls"] = "01:00:00",
             [TestSite.RunnerAssemblyExclusionSetting] = "xunit.",
             ["Directory:GlobalSearchMinLength"] = "5",
             ["uSync:Settings:ExportOnSave"] = "None",

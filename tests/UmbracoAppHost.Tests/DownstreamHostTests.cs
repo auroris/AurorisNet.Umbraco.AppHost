@@ -217,6 +217,10 @@ public sealed class DownstreamHostTests
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
             ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = AdminPassword,
             ["Umbraco:CMS:Hosting:Debug"] = "false",
+            // As in TestSite: keep background jobs from writing to SQLite while the test does.
+            ["Umbraco:CMS:DistributedJobs:Delay"] = "01:00:00",
+            ["Umbraco:CMS:Global:DatabaseServerMessenger:TimeBetweenSyncOperations"] = "01:00:00",
+            ["Umbraco:CMS:Global:DatabaseServerRegistrar:WaitTimeBetweenCalls"] = "01:00:00",
             ["uSync:Settings:ExportOnSave"] = "None",
             [TestSite.ConsoleLogLevelSetting] = "Error",
             ["UmbracoAppHost:HostExport"] = export,
