@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -101,20 +102,39 @@ public sealed class AuthenticationPostureCheckTests
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var address = $"http://{listener.LocalEndpoint}";
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        var requests = new ConcurrentQueue<string>();
+        // A client may ask again on a new connection when the first closes on it, so every connection is answered alike.
         var serving = Task.Run(async () =>
         {
-            using var connection = await listener.AcceptTcpClientAsync(cancellation);
-            await using var stream = connection.GetStream();
-            var request = new StringBuilder();
-            var buffer = new byte[1024];
-            while (!request.ToString().Contains("\r\n\r\n", StringComparison.Ordinal))
+            try
             {
-                var read = await stream.ReadAsync(buffer, cancellation);
-                if (read == 0) break;
-                request.Append(Encoding.ASCII.GetString(buffer, 0, read));
+                while (true)
+                {
+                    using var connection = await listener.AcceptTcpClientAsync(stop.Token);
+                    try
+                    {
+                        await using var stream = connection.GetStream();
+                        var request = new StringBuilder();
+                        var buffer = new byte[1024];
+                        while (!request.ToString().Contains("\r\n\r\n", StringComparison.Ordinal))
+                        {
+                            var read = await stream.ReadAsync(buffer, stop.Token);
+                            if (read == 0) break;
+                            request.Append(Encoding.ASCII.GetString(buffer, 0, read));
+                        }
+                        requests.Enqueue(request.ToString());
+                        await stream.WriteAsync(Encoding.ASCII.GetBytes(answer), stop.Token);
+                    }
+                    catch (IOException)
+                    {
+                        // The client gave this connection up.
+                    }
+                }
             }
-            await stream.WriteAsync(Encoding.ASCII.GetBytes(answer), cancellation);
-            return request.ToString();
+            catch (OperationCanceledException)
+            {
+            }
         }, cancellation);
         var check = new AuthenticationPostureCheck(
             new StaticOptionsMonitor<BreakGlassSettings>(new BreakGlassSettings()),
@@ -124,7 +144,11 @@ public sealed class AuthenticationPostureCheckTests
         var report = new AppHostPostureReport(includeNetworkProbes: true);
         await check.CheckAsync(report, cancellation);
 
-        Assert.StartsWith("GET /.well-known/openid-configuration HTTP/1.1\r\n", await serving);
+        await stop.CancelAsync();
+        await serving;
+
+        Assert.NotEmpty(requests);
+        Assert.All(requests, request => Assert.StartsWith("GET /.well-known/openid-configuration HTTP/1.1\r\n", request));
         var probe = Assert.Single(report.Probes);
         Assert.Equal("IdentityServer", probe.Label);
         Assert.Equal(severity, probe.Severity);
