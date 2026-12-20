@@ -38,7 +38,9 @@ internal sealed class MemberBackOfficeLink(
         {
             var user = Guid.TryParse(link.UserId, out var userKey) ? await users.GetAsync(userKey)
                 : int.TryParse(link.UserId, out var userId) ? users.GetUserById(userId) : null;
-            if (user is null || AccountRetirement.IsRetired(user.Username) || user.Kind == UserKind.Api || (linkedUser is not null && linkedUser.Key != user.Key))
+            // A user who may not sign in lends a member nothing, whatever the caller goes on to check.
+            if (user is not { IsApproved: true, IsLockedOut: false } || AccountRetirement.IsRetired(user.Username) || user.Kind == UserKind.Api
+                || (linkedUser is not null && linkedUser.Key != user.Key))
                 return null;
             linkedUser = user;
         }

@@ -33,7 +33,7 @@ The core provides root selection, theme resolution, request preparation and pres
 
 Contribute an element offered on pages by adding a singleton `PageGridBlock` instance in `Compose`. Pages places content blocks in both of its grids and form fields in the website grid’s form-field areas. A provider can set `GridConfiguration` to its native block editor settings, such as the label and available column spans. These apply when the element is first added. Editors keep any later changes. A provider can register its element with an AppBlocks grid independently.
 
-Authentication supplies the optional `IMemberBackOfficeLink` service. Reports checks the current backoffice account directly. When a member signs in, Reports asks the registered link service for their associated backoffice account before checking its standing and groups.
+Authentication supplies the optional `IMemberBackOfficeLink` service. Reports checks the current backoffice account directly. When a member signs in, Reports asks the registered link service for their associated backoffice account before checking its standing and groups. Authentication's link answers only with an account that may sign in: approved, not locked out, not retired and not an API user.
 
 ## Definitions
 

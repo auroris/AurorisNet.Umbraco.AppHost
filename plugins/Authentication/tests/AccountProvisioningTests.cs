@@ -143,6 +143,16 @@ public sealed class AccountProvisioningTests(AuthenticationTestSite fixture)
             Assert.Equal(user.Key, (await resolver.FindAsync(member.Key.ToString()))?.Key);
         }
 
+        // The linked user's standing counts as much as the member's, for every caller of the link.
+        foreach (var (approved, lockedOut) in new[] { (false, false), (true, true) })
+        {
+            UserStanding(approved, lockedOut);
+            Assert.Null(await resolver.FindAsync(member.Key.ToString()));
+            Assert.Null(await resolver.FindAsync(member.Id.ToString()));
+            UserStanding(approved: true, lockedOut: false);
+            Assert.Equal(user.Key, (await resolver.FindAsync(member.Key.ToString()))?.Key);
+        }
+
         // A retired member keeps its links under a retired username, and stays retired even if someone enables it again.
         var retiredMember = site.CreateMember(AccountRetirement.RetiredUserNamePrefix + "standing", "retired-standing@example.invalid", "Retired member");
         site.LinkWindowsIdentity(retiredMember.Key, "retired-directory-id", provider.MemberScheme);
@@ -176,6 +186,16 @@ public sealed class AccountProvisioningTests(AuthenticationTestSite fixture)
             var stored = members.GetById(member.Key)!;
             change(stored);
             Assert.True(members.Save(stored, Constants.Security.SuperUserId).Success);
+        }
+
+        void UserStanding(bool approved, bool lockedOut)
+        {
+            var stored = users.GetUserById(user.Id)!;
+            stored.IsApproved = approved;
+            stored.IsLockedOut = lockedOut;
+            users.Save(stored);
+            var saved = users.GetUserById(user.Id)!;
+            Assert.Equal((approved, lockedOut), (saved.IsApproved, saved.IsLockedOut));
         }
     }
 
