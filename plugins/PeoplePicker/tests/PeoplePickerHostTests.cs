@@ -7,6 +7,7 @@ using HtmlAgilityPack;
 using IdentityServer.Directory;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;
@@ -51,6 +52,14 @@ public sealed class PeoplePickerHostTests
         Assert.DoesNotContain(manifests.SelectMany(manifest => manifest.Extensions), extension =>
             JsonSerializer.SerializeToElement(extension).TryGetProperty("alias", out var alias)
             && alias.GetString()?.StartsWith("DirectoryAccounts.", StringComparison.Ordinal) == true);
+        // The host assembly holds every plugin, and this site chose the picker alone.
+        Assert.DoesNotContain(controllers, action => action.ControllerTypeInfo.AsType() == typeof(UmbracoAppHost.Authentication.ApplicationAccountController));
+        Assert.DoesNotContain(services.GetRequiredService<IViewComponentDescriptorCollectionProvider>().ViewComponents.Items,
+            component => component.TypeInfo.AsType() == typeof(UmbracoAppHost.Pages.AuthoredSignInPageViewComponent));
+        var manifestIds = manifests.Select(manifest => manifest.Id ?? manifest.Name).ToArray();
+        Assert.Contains("PeoplePicker", manifestIds);
+        foreach (var leftOut in new[] { "AppHost.Authentication", "AppHost.Pages", "BackOfficeExperience" })
+            Assert.DoesNotContain(leftOut, manifestIds);
         var picker = Assert.Single(services.GetServices<IAppBlockPlugin>().OfType<PeoplePickerBlock>());
         var types = services.GetRequiredService<IContentTypeService>();
         var element = types.Get(picker.Alias);
