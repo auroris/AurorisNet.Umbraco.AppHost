@@ -16,6 +16,8 @@ internal static partial class ReinstallFiles
     internal sealed record Plan(string[] Problems, string[] Remove, string[] Keep, Dictionary<string, string> Install)
     {
         public LibraryItem[] Library { get; init; } = [];
+        /// <summary>The items the import takes from the site's own exports.</summary>
+        [JsonIgnore] public Guid[] Preserved { get; init; } = [];
     }
 
     private sealed record Node(Guid Key, string Name, string Kind);
@@ -147,7 +149,9 @@ internal static partial class ReinstallFiles
 
         // A release file at its existing path is overwritten in place. Only obsolete paths need deletion.
         var remove = removed.Except(install.Values, StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).ToArray();
-        return new Plan(problems.ToArray(), remove, keep, install) { Library = library.ToArray() };
+        return new Plan(problems.ToArray(), remove, keep, install) {
+            Library = library.ToArray(), Preserved = [.. retainedItems.Select(f => f.Key).Distinct()],
+        };
     }
 
     internal static void Stage(string workingFolder, Release release, Plan plan)

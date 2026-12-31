@@ -36,7 +36,7 @@ Open **Settings → Health Check → AppHost → uSync export coverage**. The ch
 of live pages (including drafts) and media with the item files in the instance's working folder.
 The check includes Library elements. It skips recycled items, installer-owned nodes and shipped pages and media that the release will replace. A rename or delete marker on its own counts as a missing export.
 
-The result lists a count and up to five names and keys for each kind of missing item. It also reports the items recycled or set aside in the last completed reinstall. Run a full export under **Settings → uSync** and repeat the check to capture missing items. Media exports describe the media records. The uploaded files live in the site's
+The result lists a count and up to five names and keys for each kind of missing item. It also reports the items recycled, set aside or left unpublished in the last completed reinstall. Run a full export under **Settings → uSync** and repeat the check to capture missing items. Media exports describe the media records. The uploaded files live in the site's
 media folder.
 
 ## What the export holds
@@ -164,6 +164,7 @@ AppHost records the installed release fingerprint in `appHostInstallation`. Chan
 | Shipped Library items | A site edit or deletion survives when the shipped definition matches the previous release or RC1 baseline. A changed item is replaced in full. |
 | Site-owned Library items and definitions | Their working files are preserved. |
 | Site-owned pages and media | The working uSync files supply their latest exported values. A missing export stops inspection. Earlier revisions are discarded. |
+| Unpublished changes to a published page or Library item | AppHost reads the published version and the draft from the original database. The published version is public again after the reinstall, and the draft waits on it as before, with its scheduled dates. An item whose published version can no longer be published, for example because the release made another field required, is left unpublished with its draft and listed in the report. |
 | A page whose parent or type was retired | AppHost moves the orphaned page to the recycle bin or preserves its file in the instance’s `uSync-set-aside` folder when its document type is unavailable. See **Settings → Health Check → AppHost**. |
 | AppBlocks and application-owned data sources, lists and reports | Their installers recreate them as on a fresh installation. |
 | Application database rows | Stay in the application database. The application runs its transition folders. |

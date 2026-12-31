@@ -63,7 +63,7 @@ internal static partial class ReinstallAccounts
         return report with { SkippedMembers = [.. skipped], MembersWithDefaultType = [.. fallback], DiscardedPropertyValues = [.. omitted] };
     }
 
-    private static object? PropertyValue(Row property)
+    internal static object? PropertyValue(Row property)
     {
         if (property["intValue"] is not null) return property.Number("intValue");
         if (property["decimalValue"] is { } number) return decimal.Parse(number, NumberStyles.Float, CultureInfo.InvariantCulture);

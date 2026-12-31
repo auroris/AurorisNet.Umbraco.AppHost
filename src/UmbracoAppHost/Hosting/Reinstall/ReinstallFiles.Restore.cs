@@ -13,6 +13,9 @@ internal sealed record ReinstallReport(
     string[] SkippedMembers, string[] MembersWithDefaultType, string[] DiscardedPropertyValues,
     string[] DiscardedShippedPageRules)
 {
+    /// <summary>Items whose approved version could not be published again. A property, so that a report recorded before it existed reads as empty.</summary>
+    public string[] UnpublishedPages { get; init; } = [];
+
     internal IEnumerable<(string Name, string[] Entries)> Lists()
     {
         yield return (nameof(UnprotectedPages), UnprotectedPages);
@@ -27,6 +30,7 @@ internal sealed record ReinstallReport(
         yield return (nameof(MembersWithDefaultType), MembersWithDefaultType);
         yield return (nameof(DiscardedPropertyValues), DiscardedPropertyValues);
         yield return (nameof(DiscardedShippedPageRules), DiscardedShippedPageRules);
+        yield return (nameof(UnpublishedPages), UnpublishedPages);
     }
 }
 

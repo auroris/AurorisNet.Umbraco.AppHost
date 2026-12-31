@@ -404,7 +404,7 @@ public sealed class SiteContentReinstallTests
         finally { DeleteTestSite(temp); }
     }
 
-    private static void DeleteTestSite(DirectoryInfo folder)
+    internal static void DeleteTestSite(DirectoryInfo folder)
     {
         SqliteConnection.ClearAllPools();
         try { folder.Delete(true); }
@@ -426,7 +426,7 @@ public sealed class SiteContentReinstallTests
         return page;
     }
 
-    private static string WriteType(string export, XElement template, string alias)
+    internal static string WriteType(string export, XElement template, string alias)
     {
         var type = new XElement(template);
         type.SetAttributeValue("Key", Guid.NewGuid());

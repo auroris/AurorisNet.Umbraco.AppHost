@@ -20,6 +20,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
     private string? working;
     private ReinstallFiles.Release? release;
     private byte[]? accounts;
+    private HashSet<Guid> preserved = [];
     private string[] failedImports = [];
     private bool verifyFirstImport;
     private bool groupsRestored;
@@ -148,6 +149,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             if (installed) await ReinstallDatabase.DropAsync(db!, null, hook, ct);
             await ReinstallDatabase.UpdateManifestAsync(db!, release.Manifest, ct);
         }
+        preserved = [.. plan!.Preserved];
         var temp = services.GetRequiredService<Umbraco.Cms.Core.Hosting.IHostingEnvironment>().LocalTempPath;
         if (Directory.Exists(temp)) Directory.Delete(temp, true);
         InstalledUmbraco = true;
@@ -193,6 +195,9 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         }
         report = await ReinstallFiles.TidyAsync(services.GetRequiredService<IContentService>(), services.GetRequiredService<IEntityService>(),
             working!, release.Manifest, report, ct, logger);
+        if (closed)
+            report = await ReinstallDrafts.RestoreAsync(services, ReinstallAccounts.Read(accounts!, services.GetRequiredService<IDataProtectionProvider>()),
+                preserved, report, logger, ct);
         foreach (var (name, entries) in report.Lists())
             foreach (var entry in entries) logger.LogWarning("{Category}: {Entry}", name, entry);
         if (verifyFirstImport) await services.GetRequiredService<UmbracoRelationWriter>().RebuildAsync(ct);

@@ -26,9 +26,11 @@ internal static partial class ReinstallAccounts
         public required int Version { get; init; }
         public required Dictionary<string, List<Row>> Tables { get; init; }
         public List<Row> this[string table] => Tables[table];
+        /// <summary>A table that an archive from an earlier release does not have, so that this release can finish its upgrade.</summary>
+        public List<Row> Optional(string table) => Tables.GetValueOrDefault(table) ?? [];
     }
 
-    // Only account and access records cross the reinstall. Resolve content references against the original database.
+    // Accounts and access rules cross the reinstall here, with the versions ReinstallDrafts adds. Resolve content references against the original database.
     private static readonly (string Name, string Sql)[] Queries = [
         ("Users", """
             SELECT id,[key],userDisabled,userNoConsole,userName,userLogin,userPassword,passwordConfig,userEmail,
@@ -101,7 +103,7 @@ internal static partial class ReinstallAccounts
         var snapshot = new Archive { Version = 1, Tables = [] };
         await using (var transaction = await source.BeginTransactionAsync(IsolationLevel.Serializable, ct))
         {
-            foreach (var (name, sql) in Queries)
+            foreach (var (name, sql) in Queries.Concat(ReinstallDrafts.Queries))
             {
                 using var command = source.CreateCommand();
                 command.Transaction = transaction;
