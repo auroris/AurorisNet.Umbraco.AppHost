@@ -74,9 +74,11 @@ public sealed class SiteDefinitionsTests
     {
         // A new site finishes installing after the web server has started, so the failure reaches the start that waits for it.
         var log = new StartLog { FailWith = "The application's first installation failed." };
-        var error = await Assert.ThrowsAnyAsync<Exception>(() => TestSite.StartAsync(new TestSiteOptions
+        var root = Directory.CreateTempSubdirectory("apphost-first-installation-");
+        var options = new TestSiteOptions
         {
             Application = typeof(Program).Assembly,
+            Root = root.FullName,
             UseInstallSnapshot = false,
             FirstBootGroup = "All",
             InstallTimeout = TimeSpan.FromSeconds(90),
@@ -85,9 +87,39 @@ public sealed class SiteDefinitionsTests
                 builder.Services.AddSingleton(log);
                 builder.Services.AddTransient<INotificationAsyncHandler<DefinitionsReadyNotification>, Application>();
             },
-        }, TestContext.Current.CancellationToken));
+        };
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => TestSite.StartAsync(options, TestContext.Current.CancellationToken));
         Assert.Single(log.Ready);
         Assert.Contains("The application's first installation failed.", error.ToString());
+
+        // The next start knows that the site is new, and a finished one is not.
+        var unfinished = Path.Combine(root.FullName, "instance", ".apphost", "installing");
+        Assert.True(File.Exists(unfinished));
+        log.FailWith = null;
+        await using (await TestSite.StartAsync(options, TestContext.Current.CancellationToken)) { }
+        Assert.False(File.Exists(unfinished));
+        SiteContentReinstallTests.DeleteTestSite(root);
+    }
+
+    [Fact]
+    public async Task Umbracos_background_jobs_wait_until_a_new_site_is_installed()
+    {
+        // Umbraco's own delay is a minute, and a first import can take longer. SQLite then reports "database is locked".
+        await using var site = await TestSite.StartAsync(new TestSiteOptions
+        {
+            Application = typeof(Program).Assembly,
+            UseInstallSnapshot = false,
+            FirstBootGroup = "All",
+            InstallTimeout = TimeSpan.FromSeconds(120),
+            Settings = { ["Umbraco:CMS:DistributedJobs:Delay"] = "00:00:01", ["Umbraco:CMS:DistributedJobs:Period"] = "00:00:01" },
+        }, TestContext.Current.CancellationToken);
+        await using var db = new SqliteConnection(site.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["ConnectionStrings:umbracoDbDSN"]);
+        await db.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = db.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM umbracoDistributedJob";
+        for (var attempt = 0; attempt < 100 && Convert.ToInt32(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)) == 0; attempt++)
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.NotEqual(0, Convert.ToInt32(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)));
     }
 
     [Fact]

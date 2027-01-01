@@ -163,6 +163,11 @@ internal static class AppHostSiteStatus
             report.AddAlert("warning", "unattended-password", "Initial unattended password is still stored in instance.json",
                 "Umbraco:CMS:Unattended:UnattendedUserPassword is only needed during initial installation. Remove it from instance.json once administrator sign-in is confirmed.");
 
+        if (instance is not null && USyncExportCoverage.ReadResult(instance.Root) is { Missing: > 0 } coverage)
+            report.AddAlert("warning", "usync-coverage", "The next upgrade would stop for missing exports",
+                $"{coverage.Missing} items have no file in the working uSync folder, including {string.Join(", ", coverage.Examples.Take(5))}. Run a full export in Settings → uSync.",
+                highlightOnWelcome: true);
+
         if (backups.DatabaseBackupCount > 0)
             report.AddAlert("warning", "unencrypted-db-backups", "Unencrypted pre-upgrade SQLite backups remain on disk",
                 $"{backups.DatabaseBackupCount} SQLite backup file(s) ({FormatSize(backups.DatabaseBackupBytes)}) remain in .apphost/database-backups/. They contain password hashes and 2FA secrets unencrypted; delete or archive them once the upgrade is verified.",

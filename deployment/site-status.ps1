@@ -213,6 +213,12 @@ if (Test-Path -LiteralPath $dbBackupsDir -PathType Container) {
     }
 }
 
+$coveragePath = Join-Path $stateDir 'usync-coverage.json'
+if (Test-Path -LiteralPath $coveragePath -PathType Leaf) {
+    try { $coverage = Get-Content -LiteralPath $coveragePath -Raw | ConvertFrom-Json } catch { $coverage = $null }
+    if ($coverage -and $coverage.missing -gt 0) { $warnings += "$($coverage.missing) items have no uSync export, so an upgrade would stop. Run a full export in Settings > uSync." }
+}
+
 $freeSpaceBytes = $null
 try {
     $driveRoot = [IO.Path]::GetPathRoot($root)

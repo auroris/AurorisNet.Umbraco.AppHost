@@ -29,8 +29,11 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
     private volatile bool closed;
     internal bool Closed => closed;
     internal bool InstalledUmbraco { get; private set; }
+    /// <summary>A new site, until its first installation has finished. A file in the instance carries this to the next start.</summary>
+    internal bool FirstInstallation => installing is not null;
+    private volatile string? installing;
 
-    internal async Task PrepareAsync(string instanceRoot, bool managedSqlite, string? hostExport, IEnumerable<ThemeLibrary> themes,
+    internal async Task PrepareAsync(string instanceRoot, string? hostExport, IEnumerable<ThemeLibrary> themes,
         Action<string> checkWorkingFolder, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -47,6 +50,12 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         var installed = ReinstallDatabase.HasCms(tables);
         var row = db is null ? null : await ReinstallDatabase.ReadAsync(db, tables, ct);
         accounts = row?.Accounts;
+        var unfinished = Path.Combine(state, "installing");
+        if (File.Exists(unfinished))
+        {
+            if (row?.Release is null) installing = unfinished;
+            else File.Delete(unfinished);
+        }
         var inspection = Path.Combine(state, "upgrade", "inspection.json");
         if (accounts is null && !installed)
         {
@@ -61,6 +70,9 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             }
             checkWorkingFolder(working);
             ReinstallFiles.SeedWorkingCopy(release, working);
+            Directory.CreateDirectory(state);
+            File.WriteAllText(unfinished, "");
+            installing = unfinished;
             InstalledUmbraco = true;
             verifyFirstImport = configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true);
             if (verifyFirstImport) services.GetRequiredService<ReinstallImportMonitor>().Begin();
@@ -103,6 +115,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
                     string.Join(Environment.NewLine, problems));
         }
 
+        var backupTaken = configuration[ReinstallServerBackup.Setting];
         var protection = services.GetRequiredService<IDataProtectionProvider>();
         var hook = services.GetService<ReinstallTestHook>();
         if (accounts is not null && problems.Count != 0) Check(null);
@@ -113,6 +126,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             {
                 problems.AddRange(await ReinstallDatabase.InspectAsync(db!, tables, ct));
                 plan = await ReinstallFiles.InspectAsync(db!, working, release, row?.Manifest, ct);
+                if (dryRun && await ReinstallServerBackup.InspectAsync(db!, backupTaken, release.Fingerprint, ct) is { } missing) problems.Add(missing);
             }
             else plan = ReinstallFiles.InspectFolder(working, release, row!.Manifest);
         }
@@ -128,13 +142,14 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         }
         if (accounts is null)
         {
-            var backupPath = managedSqlite
+            var backupPath = db is Microsoft.Data.Sqlite.SqliteConnection
                 ? Path.Combine(state, "database-backups", $"Umbraco-{DateTime.UtcNow:yyyyMMdd-HHmmss}.sqlite.db")
                 : null;
             if (backupPath is not null) ReinstallDatabase.CheckBackupDiskSpace(db!, backupPath);
             accounts = await ReinstallAccounts.CaptureAsync(db!, protection, ct);
             ReinstallAccounts.Read(accounts, protection);
             if (backupPath is not null) ReinstallDatabase.Backup(db!, backupPath);
+            else await ReinstallServerBackup.RunAsync(db!, backupTaken, release.Fingerprint, logger, ct);
             ReinstallFiles.Stage(working, release, plan!);
             await ReinstallDatabase.DropAsync(db!, new(null, release.Manifest, accounts, null), hook, ct);
         }
@@ -217,6 +232,8 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             await tx.CommitAsync(ct);
         }
         if (hook is not null) await hook.ReachedAsync("AfterRecord");
+        if (installing is { } mark) File.Delete(mark);
+        installing = null;
         closed = false;
         accounts = null;
         release = null;

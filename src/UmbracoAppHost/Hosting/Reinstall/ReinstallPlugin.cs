@@ -27,7 +27,12 @@ internal static class ReinstallPlugin
         builder.Services.AddSingleton(baseline);
         builder.Services.TryAddSingleton<ReinstallUpgrade>();
         builder.Services.TryAddScoped<UmbracoRelationWriter>();
-        if (managed) builder.Services.TryAddScoped<ReinstallDatabase>();
+        builder.Services.TryAddScoped<USyncExportCoverage>();
+        if (managed)
+        {
+            builder.Services.TryAddScoped<ReinstallDatabase>();
+            builder.Services.AddHostedService<USyncExportKeeper>();
+        }
         builder.Services.TryAddSingleton(provider => new ReinstallImportMonitor(provider.GetRequiredService<ILogger<ReinstallImportMonitor>>(), skippedImportMessage));
         builder.AddNotificationAsyncHandler<UnattendedInstallNotification, ReinstallNotifications>();
         // Application registrations can precede AppHost. Restore groups with their original
@@ -60,21 +65,38 @@ internal static class ReinstallPlugin
         </main></body></html>
         """;
 
-    internal static async Task PrepareAsync(WebApplication app, string root, bool managedSqlite, string? hostExport,
+    internal const string InstallFailedHtml = """
+        <!doctype html>
+        <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>Installation did not finish / Installation inachevée</title>
+        <style>body{font:1rem/1.55 system-ui,sans-serif;max-width:40rem;margin:10vh auto;padding:0 1.5rem;color:#202631}h1{font-size:1.75rem;margin-bottom:.5rem}p{color:#415064}.fr{margin-top:2rem;padding-top:1.5rem;border-top:1px solid #d7dde6}</style>
+        </head><body><main>
+        <section lang="en"><h1>Installation did not finish</h1><p>Correct the cause in the site log. Then stop the site, delete the data and uSync folders of its instance, and start it again.</p></section>
+        <section class="fr" lang="fr"><h1>Installation inachevée</h1><p>Corrigez la cause indiquée dans le journal du site. Arrêtez ensuite le site, supprimez les dossiers data et uSync de son instance, puis redémarrez-le.</p></section>
+        </main></body></html>
+        """;
+
+    /// <summary>What to do after a first installation that did not finish. Nobody has used the site yet, so nothing in it is worth a repair.</summary>
+    internal static string StartAgain(string? root)
+        => $"If restarting does not finish the first installation, stop the site, delete the data and uSync folders in {root ?? "its instance"}, empty a CMS database that is on a server, and start it again.";
+
+    internal static async Task PrepareAsync(WebApplication app, string root, string? hostExport,
         IEnumerable<ThemeLibrary> themes, Action<string> checkWorkingFolder)
     {
         var upgrade = app.Services.GetRequiredService<ReinstallUpgrade>();
-        await upgrade.PrepareAsync(root, managedSqlite, hostExport, themes, checkWorkingFolder, app.Lifetime.ApplicationStopping);
+        await upgrade.PrepareAsync(root, hostExport, themes, checkWorkingFolder, app.Lifetime.ApplicationStopping);
         app.Use(async (context, next) =>
         {
-            if (!upgrade.Closed) { await next(context); return; }
+            if (!upgrade.Closed && !upgrade.FirstInstallation) { await next(context); return; }
+            var failed = context.RequestServices.GetRequiredService<Umbraco.Cms.Core.Services.IRuntimeState>().Level == Umbraco.Cms.Core.RuntimeLevel.BootFailed;
+            if (!upgrade.Closed && !failed) { await next(context); return; }
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             context.Response.Headers.CacheControl = "no-store";
             context.Response.ContentType = "text/html; charset=utf-8";
-            if (context.RequestServices.GetRequiredService<Umbraco.Cms.Core.Services.IRuntimeState>().Level == Umbraco.Cms.Core.RuntimeLevel.BootFailed)
+            if (failed)
             {
                 if (!HttpMethods.IsHead(context.Request.Method))
-                    await context.Response.WriteAsync(UpgradeFailedHtml);
+                    await context.Response.WriteAsync(upgrade.FirstInstallation ? InstallFailedHtml : UpgradeFailedHtml);
                 return;
             }
             context.Response.Headers.RetryAfter = "15";

@@ -80,4 +80,35 @@ public sealed class USyncExportHealthCheckTests
         var missingShipped = Assert.Single(await check.GetStatusAsync(), s => s.Message?.StartsWith("Pages") == true);
         Assert.Equal(StatusResultType.Success, missingShipped.ResultType);
     }
+
+    [Fact]
+    public async Task The_running_site_exports_what_nobody_exported_and_records_what_is_left()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var site = await TestSite.StartAsync(new TestSiteOptions { Application = typeof(Program).Assembly }, ct);
+        using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var media = services.GetRequiredService<IMediaService>();
+        var folder = media.CreateMedia("diagrams", Constants.System.Root, Constants.Conventions.MediaTypes.Folder);
+        Assert.True(media.Save(folder).Success);
+        var contents = services.GetRequiredService<IContentService>();
+        var page = contents.Create("Imported page", Constants.System.Root, "webPage");
+        page.SetCultureName("Imported page", "en");
+        Assert.True(contents.Save(page).Success);
+        var blueprint = contents.Create("Starting text", Constants.System.Root, "webPage");
+        blueprint.SetCultureName("Starting text", "en");
+#pragma warning disable CS0618 // The replacement takes a management model. uSync itself saves blueprints this way.
+        contents.SaveBlueprint(blueprint, null);
+#pragma warning restore CS0618
+
+        var coverage = services.GetRequiredService<USyncExportCoverage>();
+        var missing = (await coverage.CheckAsync(ct)).SelectMany(section => section.Missing).Select(item => item.Key).ToArray();
+        Assert.Equal(new[] { folder.Key, page.Key, blueprint.Key }.Order(), missing.Order());
+        USyncExportCoverage.WriteResult(site.InstanceRoot, await coverage.CheckAsync(ct));
+        Assert.Equal(3, USyncExportCoverage.ReadResult(site.InstanceRoot)!.Missing);
+
+        await site.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<USyncExportKeeper>().Single().RunAsync(ct);
+        Assert.Empty((await coverage.CheckAsync(ct)).SelectMany(section => section.Missing));
+        Assert.Equal(0, USyncExportCoverage.ReadResult(site.InstanceRoot)!.Missing);
+    }
 }

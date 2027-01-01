@@ -175,6 +175,7 @@ public sealed partial class TestSite : IAsyncDisposable
                 ["Umbraco:CMS:Global:DatabaseServerRegistrar:WaitTimeBetweenCalls"] = "01:00:00",
                 ["uSync:Settings:ImportAtStartup"] = "None",
                 ["uSync:Settings:ExportOnSave"] = "None",
+                ["UmbracoAppHost:ExportMissing"] = "false",
                 ["uSync:Settings:FirstBootGroup"] = options.FirstBootGroup,
                 [ConsoleLogLevelSetting] = "Error",
             };
