@@ -73,8 +73,7 @@ public sealed class PagesPlugin : IComposer, IAppHostPlugin
         builder.Services.AddScoped<ISiteNavigation>(services => services.GetRequiredService<SiteMenu>());
         builder.Services.AddSingleton<NavigationUpdates>();
         builder.Services.AddScoped<IPagePreparation, PreparePage>();
-        builder.AddNotificationHandler<ContentCacheRefresherNotification, NavigationRefresh>();
-        builder.AddNotificationHandler<PublicAccessCacheRefresherNotification, NavigationRefresh>();
+        NavigationRefresh.Register(builder);
         builder.AddNotificationAsyncHandler<RoutingRequestNotification, WebsiteTemplateInheritance>();
     }
 

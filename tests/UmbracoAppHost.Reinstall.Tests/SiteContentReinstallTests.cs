@@ -173,6 +173,8 @@ public sealed class SiteContentReinstallTests
                 var definitions = original.Descendants("Definition").Where(e => Guid.TryParse(e.Value, out var key) && ownedTextKeys.Contains(key)).ToArray();
                 if (definitions.Length == 0) continue;
                 foreach (var definition in definitions) definition.Value = Constants.DataTypes.Guids.TextstringGuid.ToString();
+                // The heading of a menu group had one value for every language.
+                original.Descendants("GenericProperty").SingleOrDefault(property => (string?)property.Element("Alias") == "group")?.SetElementValue("Variations", "Nothing");
                 var path = Path.Combine(export, file.Path);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 original.Save(path);
@@ -342,7 +344,7 @@ public sealed class SiteContentReinstallTests
                 var contents = services.GetRequiredService<IContentService>();
                 var types = services.GetRequiredService<IContentTypeService>();
                 var website = contents.GetById(websiteTextKey)!;
-                Assert.Equal("Editorial group", website.GetValue<string>("group"));
+                Assert.Equal("Editorial group", website.GetValue<string>("group", "en"));
                 Assert.Equal("/previous-link", website.GetValue<string>("link", "en"));
                 Assert.Equal("Original site title", website.GetValue<string>("siteTitle", "en"));
                 Assert.Equal("Original page title", website.GetValue<string>("title", "en"));
