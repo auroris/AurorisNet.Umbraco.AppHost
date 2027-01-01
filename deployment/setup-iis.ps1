@@ -15,7 +15,7 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [string] $SiteRoot = $PSScriptRoot,
+    [string] $SiteRoot,
     [string] $AppFolder = 'app',
     [string] $IisSite = 'Default Web Site',
     [string] $ApplicationPath = '/',
@@ -49,6 +49,8 @@ function Write-CheckResult([string] $Status, [string] $Area, [string] $Message) 
     Write-Host ("[{0,-4}] {1}: {2}" -f $Status, $Area, $Message) -ForegroundColor $color
 }
 
+# Windows PowerShell leaves $PSScriptRoot empty in a parameter's default value when it runs a script with -File.
+if (!$SiteRoot) { $SiteRoot = $PSScriptRoot }
 $root = Resolve-FullPath $SiteRoot
 $appDir = Join-Path $root $AppFolder
 if (!(Test-Path -LiteralPath $appDir -PathType Container)) {

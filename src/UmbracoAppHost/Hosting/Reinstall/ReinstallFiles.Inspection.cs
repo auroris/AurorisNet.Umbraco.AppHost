@@ -119,7 +119,8 @@ internal static partial class ReinstallFiles
         }
         var sameLibrary = library.Where(i => i.Change == LibraryChange.Unchanged).Select(i => i.Key).ToHashSet();
         var real = working.Where(f => f.Marker is null).ToLookup(f => f.Key);
-        var removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // On Linux a full export adds accessPage.config beside the release's accesspage.config. Both belong to one item, and both go.
+        var removed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in working)
         {
             var shipped = file.Path.StartsWith("Languages/", StringComparison.OrdinalIgnoreCase) ? languages.Contains(file.Alias) : managed.Contains(file.Key);

@@ -8,13 +8,16 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $Site = $PSScriptRoot,
+    [string] $Site,
     [switch] $VerifyHashes,
     [switch] $Json
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+# Windows PowerShell leaves $PSScriptRoot empty in a parameter's default value when it runs a script with -File.
+if (!$Site) { $Site = $PSScriptRoot }
 
 function Format-Size([long] $Bytes) {
     if ($Bytes -ge 1GB) { return ('{0:N1} GB' -f ($Bytes / 1GB)) }

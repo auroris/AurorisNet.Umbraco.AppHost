@@ -14,7 +14,7 @@
 #>
 [CmdletBinding(DefaultParameterSetName = 'Backup')]
 param(
-    [string] $Site = $PSScriptRoot,
+    [string] $Site,
     [string] $AppFolder = 'app',
     [Parameter(Mandatory = $true, ParameterSetName = 'Backup')] [string] $Destination,
     # How many of this site's backups to keep in the destination. 0 keeps them all.
@@ -25,6 +25,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Windows PowerShell leaves $PSScriptRoot empty in a parameter's default value when it runs a script with -File.
+if (!$Site) { $Site = $PSScriptRoot }
 $app = Join-Path ([IO.Path]::GetFullPath($Site)) $AppFolder
 $settings = @(Get-ChildItem -LiteralPath $app -Filter '*.runtimeconfig.json' -File -ErrorAction SilentlyContinue)
 if ($settings.Count -ne 1) { throw "No published application found in $app. Pass -Site with the site folder." }

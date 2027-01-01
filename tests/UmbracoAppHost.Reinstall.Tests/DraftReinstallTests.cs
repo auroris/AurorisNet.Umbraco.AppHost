@@ -29,6 +29,17 @@ public sealed class DraftReinstallTests
         }
     }
 
+    /// <summary>An application whose form refuses a page until the application has installed its own list of values at start.</summary>
+    private sealed class LateApplication : INotificationHandler<ContentPublishingNotification>, INotificationHandler<UmbracoApplicationStartedNotification>
+    {
+        internal static bool Ready { get; set; }
+        public void Handle(ContentPublishingNotification notification)
+        {
+            if (!Ready && notification.PublishedEntities.Any(page => page.Name!.StartsWith("Application"))) notification.Cancel = true;
+        }
+        public void Handle(UmbracoApplicationStartedNotification notification) => Ready = true;
+    }
+
     [Fact]
     public Task Sqlite_reinstall_keeps_the_approved_page_public_and_the_draft_waiting() => RoundTrip(null);
 
@@ -73,6 +84,8 @@ public sealed class DraftReinstallTests
                     builder.Services.AddSingleton<IDataProtectionProvider>(protection);
                     builder.Services.AddSingleton(new ReinstallTestHook(step => step == interrupt ? throw new IOException("Interrupted at " + step) : Task.CompletedTask));
                     builder.Services.AddTransient<INotificationHandler<ContentPublishingNotification>, RefusePublishing>();
+                    builder.Services.AddTransient<INotificationHandler<ContentPublishingNotification>, LateApplication>();
+                    builder.Services.AddTransient<INotificationHandler<UmbracoApplicationStartedNotification>, LateApplication>();
                 },
             };
             if (sqlServer is not null)
@@ -81,7 +94,7 @@ public sealed class DraftReinstallTests
                 options.Settings["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.SqlClient";
             }
 
-            Guid home, edited, waiting, englishOnly, never, invariant, invariantNever, refused, element, shipped;
+            Guid home, edited, waiting, englishOnly, never, invariant, invariantNever, refused, element, shipped, application, applicationDraft, renamed;
             string shippedName;
             // The draft waits for a release date, until which Umbraco refuses to publish the page.
             var release = new DateTime(2099, 1, 1, 12, 0, 0, DateTimeKind.Utc);
@@ -166,6 +179,23 @@ public sealed class DraftReinstallTests
                 Assert.True(contents.Save(page).Success);
                 refused = page.Key;
 
+                page = Page("Application", "Demande", root.Id);
+                Publish(page, "en", "fr");
+                application = page.Key;
+                page = Note("Application note", "Approved application");
+                Publish(page, "*");
+                page.SetValue("text", "Unapproved application");
+                Assert.True(contents.Save(page).Success);
+                applicationDraft = page.Key;
+
+                // Umbraco remembers an address below a domain by the id of the page the domain is set on.
+                page = Page("New name", "Nouveau nom", root.Id);
+                Publish(page, "en", "fr");
+                var redirects = services.GetRequiredService<IRedirectUrlService>();
+                redirects.RegisterWithStatus($"{root.Id}/old-name", page.Key, "en");
+                redirects.RegisterWithStatus("/outside-the-domain", page.Key, null);
+                renamed = page.Key;
+
                 var elements = services.GetRequiredService<IElementService>();
                 var library = new Element("Snippet", services.GetRequiredService<IContentTypeService>().Get("draftSnippet")!);
                 library.SetValue("text", "Approved snippet");
@@ -186,6 +216,7 @@ public sealed class DraftReinstallTests
                 Assert.Contains("En attente title", await Get(before, "/fr/en-attente/"));
             }
 
+            LateApplication.Ready = false;
             await Expire(sqlServer ?? $"Data Source={Path.Combine(temp.FullName, "site", "umbraco.db")};Pooling=False", sqlServer is not null, ct);
             // A first attempt that stops after the drafts are back must leave them for the next one.
             interrupt = "BeforeRecord";
@@ -193,6 +224,7 @@ public sealed class DraftReinstallTests
             Assert.Contains("Titre non approuvé", Exported(Path.Combine(temp.FullName, "site", "instance", "uSync"), waiting));
             interrupt = null;
             RefusePublishing.Name = "Refused";
+            LateApplication.Ready = false;
 
             await using (var after = await TestSite.StartAsync(options, ct))
             {
@@ -250,6 +282,21 @@ public sealed class DraftReinstallTests
                 Assert.Equal("Approved snippet", library.GetValue<string>("text", published: true));
                 Assert.Equal("Unapproved snippet", library.GetValue<string>("text"));
 
+                // The application was not there at the import. Its pages are public again once it has started.
+                page = contents.GetById(application)!;
+                Assert.Equal(["en", "fr"], page.PublishedCultures.Order());
+                page = contents.GetById(applicationDraft)!;
+                Assert.Equal("Approved application", page.GetValue<string>("text", published: true));
+                Assert.Equal("Unapproved application", page.GetValue<string>("text"));
+
+                var redirects = services.GetRequiredService<IRedirectUrlService>();
+                var homeId = contents.GetById(home)!.Id;
+                Assert.Equal(["/outside-the-domain", $"{homeId}/old-name"], redirects.GetContentRedirectUrls(renamed).Select(redirect => redirect.Url).Order());
+                Assert.Equal(2, redirects.GetAllRedirectUrls(0, 10, out _).Count());
+                using (var client = after.CreateClient(allowRedirects: false))
+                using (var response = await after.GetPageAsync(client, "/en/old-name/"))
+                    Assert.Equal("/en/new-name/", response.Headers.Location?.OriginalString);
+
                 Assert.Equal(shippedName, contents.GetById(shipped)!.Name);
 
                 // An approved version that cannot be published again leaves the page unpublished, not its draft public.
@@ -269,6 +316,7 @@ public sealed class DraftReinstallTests
         finally
         {
             RefusePublishing.Name = null;
+            LateApplication.Ready = false;
             SiteContentReinstallTests.DeleteTestSite(temp);
         }
     }

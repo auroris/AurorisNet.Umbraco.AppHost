@@ -25,6 +25,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
     private bool verifyFirstImport;
     private bool groupsRestored;
     private bool usersRestored;
+    private ReinstallDrafts.Waiting? waiting;
     private volatile bool closed;
     internal bool Closed => closed;
     internal bool InstalledUmbraco { get; private set; }
@@ -196,10 +197,14 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         report = await ReinstallFiles.TidyAsync(services.GetRequiredService<IContentService>(), services.GetRequiredService<IEntityService>(),
             working!, release.Manifest, report, ct, logger);
         if (closed)
-            report = await ReinstallDrafts.RestoreAsync(services, ReinstallAccounts.Read(accounts!, services.GetRequiredService<IDataProtectionProvider>()),
-                preserved, report, logger, ct);
-        foreach (var (name, entries) in report.Lists())
-            foreach (var entry in entries) logger.LogWarning("{Category}: {Entry}", name, entry);
+        {
+            var data = ReinstallAccounts.Read(accounts!, services.GetRequiredService<IDataProtectionProvider>());
+            var left = await ReinstallDrafts.RestoreAsync(services, data, preserved, report, logger, ct);
+            report = left.Report;
+            if (left.Items.Count > 0) waiting = left;
+            ReinstallRedirects.Restore(services, data, logger);
+        }
+        if (waiting is null) Log(report);
         if (verifyFirstImport) await services.GetRequiredService<UmbracoRelationWriter>().RebuildAsync(ct);
         var hook = services.GetService<ReinstallTestHook>();
         if (hook is not null) await hook.ReachedAsync("BeforeRecord");
@@ -216,6 +221,35 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         accounts = null;
         release = null;
         verifyFirstImport = false;
+    }
+
+    /// <summary>
+    /// Publishes again what the upgrade could not publish. Umbraco starts the applications after the upgrade has finished, and one of
+    /// them may install what a page needs, such as the list of values its form uses. Called once they have all started.
+    /// </summary>
+    internal async Task PublishWaitingAsync(IServiceProvider services, CancellationToken ct)
+    {
+        if (waiting is not { } left) return;
+        waiting = null;
+        var report = left.Report;
+        try
+        {
+            report = (await ReinstallDrafts.RetryAsync(services, left, logger, ct)).Report;
+            await using var scope = services.CreateAsyncScope();
+            await using var db = await scope.ServiceProvider.GetRequiredService<ReinstallDatabase>().OpenAsync(ct);
+            if (db is not null) await ReinstallDatabase.UpdateReportAsync(db, report, ct);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            logger.LogError(error, "Could not publish the pages and Library items that the upgrade left unpublished");
+        }
+        Log(report);
+    }
+
+    private void Log(ReinstallReport report)
+    {
+        foreach (var (name, entries) in report.Lists())
+            foreach (var entry in entries) logger.LogWarning("{Category}: {Entry}", name, entry);
     }
 
     private static ReinstallFailure InspectionUnavailable(string reason, string remedy) => new(reason, remedy, $"{reason} {remedy}");

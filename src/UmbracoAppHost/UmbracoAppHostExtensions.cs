@@ -176,6 +176,7 @@ public static class UmbracoAppHostExtensions
                     ? native : ActivatorUtilities.CreateInstance<AppHostDocumentPresentation>(services));
         foreach (var registration in registrations) registration.Plugin.ConfigureServices(builder, configuration);
         PluginDiscovery.ApplySelection(builder, registrations.Select(r => r.Plugin.GetType()).ToHashSet());
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ApplicationsStarted>();
         return builder;
     }
 

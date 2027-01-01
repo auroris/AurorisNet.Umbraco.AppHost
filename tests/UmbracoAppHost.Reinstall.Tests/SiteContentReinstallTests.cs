@@ -371,7 +371,7 @@ public sealed class SiteContentReinstallTests
                 Assert.DoesNotContain(contents.GetVersions(page.Id), version => version.Name == previousTitle);
                 var audit = services.GetRequiredService<IAuditService>();
                 Assert.DoesNotContain((await audit.GetItemsByEntityAsync(page.Id, 0, 100)).Items, item => item.Comment == auditMarker);
-                Assert.Null(await services.GetRequiredService<IRedirectUrlService>().GetMostRecentRedirectUrlAsync("/previous-url", null));
+                Assert.Equal(retained, (await services.GetRequiredService<IRedirectUrlService>().GetMostRecentRedirectUrlAsync("/previous-url", null))?.ContentKey);
                 Assert.Empty(services.GetRequiredService<INotificationService>().GetEntityNotifications(page) ?? []);
                 var publicAccess = services.GetRequiredService<IPublicAccessService>();
                 var access = await publicAccess.GetEntryByContentKeyWithoutAncestorsAsync(page.Key);
