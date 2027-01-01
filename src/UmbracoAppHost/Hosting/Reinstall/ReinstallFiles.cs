@@ -199,7 +199,8 @@ internal static partial class ReinstallFiles
         return new Item(kind, key, alias, Hash(normalized.ToString(SaveOptions.DisableFormatting)));
     }
 
-    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+    // XElement writes the line ends of the system it runs on. One release has one fingerprint everywhere, the one Windows gives.
+    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n"))));
     private static string Identity(Item item) => item.Kind == "Language" ? "Language/" + item.Alias : item.Key.ToString("D");
 
     internal static void SeedWorkingCopy(Release release, string workingFolder)

@@ -39,8 +39,8 @@ public sealed class FoundationFingerprintTests
         Assert.Equal(152, release.Manifest.RegisteredKeys.Length);
         Assert.Equal("39b73e29de482ce6e5d74003d0998b25a734bb23bc95038b3339314afa10d57e", Digest(release.Manifest.RegisteredKeys));
         Assert.Equal(131, release.Manifest.Items.Length);
-        Assert.Equal("05df1e69886fcbc2efb569a92cc74195282479298b6f7aaf45b7ccab0eec0211", Digest(release.Manifest.Items));
-        Assert.Equal("f372e3e8beac78d61f3b20f84af65e53ac6d5b42ca643f6b03f2ad9d2f052a08", release.Fingerprint);
+        Assert.Equal("c0527a01948498b5b3b19eb657c6ef3f552f0bc66fa7543639a70ef1d4255b93", Digest(release.Manifest.Items));
+        Assert.Equal("b79b9996006377b2b25c7d70fa04d0a2739bdf70c6a46148c913005a9a3e862d", release.Fingerprint);
     }
 
     [Theory]
