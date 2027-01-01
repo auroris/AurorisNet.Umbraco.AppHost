@@ -54,11 +54,33 @@ public sealed class SiteVisitor(IMemberManager memberManager, SsoProviderCatalog
     {
         var request = httpContextAccessor.HttpContext?.Request;
         return !IsMember && !preview.IsInPreview() && AutomaticProvider is not null && request is not null
-            && !request.Cookies.ContainsKey(MemberSignOut.Cookie) && HttpMethods.IsGet(request.Method) && !hasErrors && !requiresTwoFactor
+            && !request.Cookies.ContainsKey(MemberSignOut.Cookie) && !SignInWasLost && HttpMethods.IsGet(request.Method) && !hasErrors && !requiresTwoFactor
             && !request.Query.ContainsKey("ufprt")
             && !request.Query.ContainsKey(SsoLoginUrls.LocalParameter)
             && !request.Query.ContainsKey(SsoRefusal.DeniedParameter);
     }
+
+    private const string AttemptsCookie = "AppHost.MemberSignInAttempts";
+
+    /// <summary>
+    /// Automatic sign-in ran twice within a minute and this browser is still anonymous, so a third try would end the same way. A browser
+    /// that holds the site's cookies from https does this on http, where it refuses to replace them.
+    /// </summary>
+    public bool SignInWasLost => !IsMember && httpContextAccessor.HttpContext?.Request.Cookies[AttemptsCookie] == "2";
+
+    /// <summary>Call before redirecting to <see cref="AutomaticProvider"/>.</summary>
+    public void CountAutomaticSignIn()
+    {
+        if (httpContextAccessor.HttpContext is not { } context) return;
+        // Not marked secure, so that http can write it where https wrote it before.
+        context.Response.Cookies.Append(AttemptsCookie, context.Request.Cookies.ContainsKey(AttemptsCookie) ? "2" : "1", AttemptsOptions(context.Request));
+    }
+
+    private static CookieOptions AttemptsOptions(HttpRequest request) => new()
+    {
+        HttpOnly = true, IsEssential = true, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromMinutes(1),
+        Path = request.PathBase.HasValue ? request.PathBase.ToUriComponent() : "/",
+    };
 
     /// <summary>The reason a provider put on the query string after refusing a sign-in, if any.</summary>
     public string? Denied =>
@@ -88,6 +110,8 @@ public sealed class SiteVisitor(IMemberManager memberManager, SsoProviderCatalog
                 IsMember = true;
                 if (context.Request.Cookies.ContainsKey(MemberSignOut.Cookie) && !context.Response.HasStarted)
                     context.Response.Cookies.Delete(MemberSignOut.Cookie, MemberSignOut.Options(context.Request));
+                if (context.Request.Cookies.ContainsKey(AttemptsCookie) && !context.Response.HasStarted)
+                    context.Response.Cookies.Delete(AttemptsCookie, AttemptsOptions(context.Request));
             }
         }
         return this;

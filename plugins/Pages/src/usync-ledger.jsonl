@@ -43,3 +43,7 @@
 {"Kind":"ContentType","Key":"7a4e2c91-6f3b-4d8a-9c52-1b8f0d4e3a76","Alias":"appChildPageLinks","FirstRelease":"1.0.0-Current"}
 {"Kind":"DataType","Key":"f10a6149-4e8d-47f0-a5fb-9cc5d4875701","Alias":"Pages Text","FirstRelease":"1.0.0-Current"}
 {"Kind":"ContentType","Key":"3d7f0b52-8c1e-4a9d-b6f3-2e5a9c1d7f84","Alias":"appPageLinkCard","FirstRelease":"1.0.0-Current"}
+{"Kind":"Dictionary","Key":"82a5a23a-0023-5025-a122-be0a8fa4396b","Alias":"app-restricted-groups","FirstRelease":"1.0.0-Current"}
+{"Kind":"Dictionary","Key":"fb9e6ed1-b8c7-5743-8f0e-fe38e73a0cd3","Alias":"app-restricted-member","FirstRelease":"1.0.0-Current"}
+{"Kind":"Dictionary","Key":"c91ba1a2-a674-509b-b38e-5d506fdc09a4","Alias":"app-restricted-unassigned","FirstRelease":"1.0.0-Current"}
+{"Kind":"Dictionary","Key":"a7364882-0398-5d01-bc85-b9aeac8bac8a","Alias":"app-restricted","FirstRelease":"1.0.0-Current"}

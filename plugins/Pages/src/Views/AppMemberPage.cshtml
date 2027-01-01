@@ -23,17 +23,8 @@
 }
 else if (visitor.IsSignedIn)
 {
-    <h1>Access restricted</h1>
-    @if (roles.Any(role => role.Length == 0))
-    {
-        <p>This page requires a member account.</p>
-    }
-    else if (roles.Count > 0)
-    {
-        <p>This page requires membership in @string.Join(" or ", roles).</p>
-    }
-    else
-    {
-        <p>This page is not open to member accounts yet. Ask a site administrator to assign a member role.</p>
-    }
+    <h1>@Umbraco.GetDictionaryValueOrDefault("app-restricted", "Access restricted")</h1>
+    <p>@(roles.Any(role => role.Length == 0) ? Umbraco.GetDictionaryValueOrDefault("app-restricted-member", "This page needs a member account.")
+        : roles.Count > 0 ? string.Format(Umbraco.GetDictionaryValueOrDefault("app-restricted-groups", "This page is for members of {0}."), string.Join(", ", roles))
+        : Umbraco.GetDictionaryValueOrDefault("app-restricted-unassigned", "No member group can open this page yet."))</p>
 }

@@ -83,7 +83,7 @@ public sealed class MemberSignInHttpTests
             Assert.Contains("Sign in to the portal", html);
             Assert.True(html.IndexOf("Before the form", StringComparison.Ordinal) < html.IndexOf("app-login-form", StringComparison.Ordinal));
             Assert.True(html.IndexOf("app-login-form", StringComparison.Ordinal) < html.IndexOf("After the form", StringComparison.Ordinal));
-            Assert.Equal(backOfficeFirst, html.Contains("Sign in with your member account to continue."));
+            Assert.Equal(backOfficeFirst, html.Contains("Sign in with your member account."));
             var form = ReadForm(html, form => form.Contains("class=\"app-login-form\"", StringComparison.Ordinal));
             form.Fields["loginModel.Username"] = member.Username;
             form.Fields["loginModel.Password"] = memberPassword;
@@ -154,7 +154,7 @@ public sealed class MemberSignInHttpTests
             Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
             using var providerRedirect = await administrator.GetAsync(start.Headers.Location, TestContext.Current.CancellationToken);
             Assert.Equal("identity.example.invalid", providerRedirect.Headers.Location!.Host);
-            Assert.Contains("Sign in with your member account to continue.", await Page(administrator, destination + "&sso-local=1"));
+            Assert.Contains("Sign in with your member account.", await Page(administrator, destination + "&sso-local=1"));
             using var preview = await administrator.PostAsync(prefix + "/__tests/preview", null, TestContext.Current.CancellationToken);
             Assert.True(await preview.Content.ReadFromJsonAsync<bool>(TestContext.Current.CancellationToken));
             // The page that sent this session to the provider a moment ago shows its form in preview.
@@ -188,7 +188,17 @@ public sealed class MemberSignInHttpTests
         var unavailable = await browser.GetAsync(fresh.Headers.Location, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Redirect, unavailable.StatusCode);
         Assert.StartsWith(destination + "&sso-local=1", unavailable.Headers.Location!.OriginalString);
-        Assert.Contains("The identity server is unavailable", await Page(browser, unavailable.Headers.Location.OriginalString));
+        var notice = await Page(browser, unavailable.Headers.Location.OriginalString);
+        Assert.Contains("Automatic sign-in could not be completed.", notice);
+        Assert.DoesNotContain("The identity server is unavailable", notice);
+        // Two automatic tries left this browser anonymous, so its next visit shows the form and says why.
+        using (var third = await browser.GetAsync(destination, TestContext.Current.CancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, third.StatusCode);
+            Assert.Contains("Your browser did not keep the sign-in.", await third.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        }
+        // An address cannot put its own words on the page.
+        Assert.DoesNotContain("Call the help desk", await Page(browser, destination + "&sso-local=1&sso-denied=Call%20the%20help%20desk"));
         provider.Unavailable = false;
 
         // An explicit retry is protected by antiforgery and cannot select a local cookie or backoffice scheme.
@@ -207,7 +217,7 @@ public sealed class MemberSignInHttpTests
 
         // This native callback has no external ticket. Its provider error must show a password form, not restart SSO.
         var callbackError = await Page(browser, nativeCallback);
-        Assert.Contains("Invalid response from the login provider", callbackError);
+        Assert.Contains("Automatic sign-in could not be completed.", callbackError);
         Assert.Contains("loginModel.Username", callbackError);
         var twoFactor = await Page(browser, destination + "&test-two-factor=1");
         Assert.Contains("Security code for Test authenticator", twoFactor);
@@ -221,7 +231,7 @@ public sealed class MemberSignInHttpTests
         login.Fields["loginModel.Password"] = "Wrong-password91!";
         var refusedPassword = await browser.PostAsync(login.Action, new FormUrlEncodedContent(login.Fields), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, refusedPassword.StatusCode);
-        Assert.Contains("Invalid username or password", await refusedPassword.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Contains("The username or password is not correct", await refusedPassword.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         login.Fields["loginModel.Password"] = password;
         var signedIn = await browser.PostAsync(login.Action, new FormUrlEncodedContent(login.Fields), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);

@@ -154,19 +154,6 @@
     background: #fff9eb;
     color: #624b1c;
     font-size: 0.875rem;
-
-    strong { display: block; font-weight: 600; }
-    p { margin: 0.375rem 0 0; }
-  }
-
-  summary { cursor: pointer; }
-
-  .app-signin-details {
-    margin-top: 0.625rem;
-    font-size: 0.8125rem;
-    overflow-wrap: anywhere;
-
-    summary { text-decoration: underline; text-underline-offset: 0.15em; }
   }
 
   .app-login-errors {
@@ -176,10 +163,6 @@
     background: #fff2f0;
     color: #8c2020;
     font-size: 0.9375rem;
-
-    &.validation-summary-valid { display: none; }
-    ul { margin: 0; padding-left: 1.125rem; }
-    li { margin: 0; }
   }
 
   .app-signin-admin {
