@@ -72,7 +72,7 @@ public sealed class EditorPageAccessTests(EditorPageAccessSite fixture) : IClass
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         var refusal = await denied.Content.ReadAsStringAsync(cancellation);
         Assert.DoesNotContain("private-form-marker", refusal);
-        Assert.Contains("not open to member accounts yet", refusal);
+        Assert.Contains("No member group can open this page yet.", refusal);
 
         foreach (var (path, marker) in new[] { ("/staff/", "staff-marker"), ("/staff/notes/", "notes-marker") })
         {
@@ -214,7 +214,7 @@ public sealed class EditorPageAccessTests(EditorPageAccessSite fixture) : IClass
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
             var html = await refused.Content.ReadAsStringAsync(cancellation);
             Assert.DoesNotContain("staff-desk-marker", html);
-            Assert.Contains("This page requires membership in Staff.", html);
+            Assert.Contains("This page is for members of Staff.", html);
         }
         // A role registered as empty admits any member.
         foreach (var member in new[] { staff, other })
