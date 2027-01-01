@@ -74,12 +74,6 @@ try {
 
     $pool = [xml]((& $appcmd list apppool $name /config /xml) -join "`n")
     Write-Host $pool.OuterXml
-    $workerConfiguration = "$env:SystemDrive/inetpub/temp/appPools/$name/$name.config"
-    if (Test-Path -LiteralPath $workerConfiguration) {
-        $worker = [xml](Get-Content -LiteralPath $workerConfiguration -Raw)
-        Write-Host $worker.configuration.'system.applicationHost'.applicationPools.OuterXml
-        Write-Host $worker.configuration.'system.applicationHost'.sites.OuterXml
-    }
 
     # A page is open to everyone and asks nobody for Windows credentials.
     $home_ = Invoke-WebRequest "$base/" -SkipHttpErrorCheck

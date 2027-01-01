@@ -21,5 +21,5 @@ internal static class USyncFiles
     }
 
     public static void EnsureWorkingCopy(IReadOnlyList<ThemeLibrary> foundation, string destination, string? hostExport, ILogger logger, IEnumerable<ThemeLibrary>? libraries = null)
-        => ReinstallFiles.EnsureWorkingCopy(foundation, destination, hostExport, logger, (libraries ?? []).Where(library => !foundation.Contains(library)).Select(library => library.Files));
+        => ReinstallFiles.EnsureWorkingCopy(foundation, destination, hostExport, logger, (libraries ?? []).Where(library => !foundation.Contains(library)));
 }

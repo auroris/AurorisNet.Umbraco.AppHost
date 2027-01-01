@@ -10,13 +10,13 @@ internal static partial class ReinstallFiles
     /// <paramref name="hostExport"/> at a path the library does not ship, then the same of each theme library's export.
     /// Existing files are never overwritten.
     /// </summary>
-    internal static void EnsureWorkingCopy(IReadOnlyList<ThemeLibrary> foundation, string destination, string? hostExport, ILogger logger, IEnumerable<IFileProvider> libraries)
+    internal static void EnsureWorkingCopy(IReadOnlyList<ThemeLibrary> foundation, string destination, string? hostExport, ILogger logger, IEnumerable<ThemeLibrary> libraries)
     {
         const string marker = "usync.config";
         var markerPath = Path.Combine(destination, marker);
         if (File.Exists(markerPath)) return;
         var shipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var relationships = ContentTypeRelationships.Read(foundation);
+        var relationships = ContentTypeRelationships.Read(foundation.Concat(libraries));
         foreach (var assembly in foundation.Distinct().Where(assembly => HasEmbeddedDirectory(assembly, "uSync")))
             CopyDirectory(assembly.Provider("uSync"), "/", destination);
         if (hostExport is not null)
@@ -34,7 +34,7 @@ internal static partial class ReinstallFiles
             }
             logger.LogInformation("Copied {Count} files of the host's export {HostExport} to the working uSync folder {Destination}.", copied, hostExport, destination);
         }
-        foreach (var library in libraries) CopyLibraryExport(library, "uSync", destination);
+        foreach (var library in libraries) CopyLibraryExport(library.Files, "uSync", destination);
         // A failed first boot must leave the folder eligible for another attempt.
         CopyMissing(markerPath, Marker().CreateReadStream);
 
@@ -45,7 +45,7 @@ internal static partial class ReinstallFiles
                 var target = Path.Combine(targetDirectory, file.Name);
                 if (file.IsDirectory) { CopyLibraryExport(files, sourceDirectory + "/" + file.Name, target); continue; }
                 if (!file.Name.EndsWith(".config", StringComparison.OrdinalIgnoreCase) || shipped.Contains(Path.GetRelativePath(destination, target)) || File.Exists(target)) continue;
-                CopyMissing(target, file.CreateReadStream);
+                CopyMissing(target, () => relationships.Open(file, sourceDirectory["uSync".Length..]));
             }
         }
 

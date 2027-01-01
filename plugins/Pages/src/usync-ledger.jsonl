@@ -50,3 +50,4 @@
 {"Kind":"Dictionary","Key":"9960c147-e166-54d2-9c7a-c9fd72cc3df7","Alias":"app-home","FirstRelease":"1.0.0-Current"}
 {"Kind":"Dictionary","Key":"e40c1295-faa3-5970-9e1f-33650584d083","Alias":"app-not-found","FirstRelease":"1.0.0-Current"}
 {"Kind":"Template","Key":"6ef67b91-0853-51cd-b5f5-76f38ea90e9e","Alias":"SiteNotFound","FirstRelease":"1.0.0-Current"}
+{"Kind":"Dictionary","Key":"ee50ab87-4611-5225-a6b8-e1f61d3f23d0","Alias":"app-not-translated","FirstRelease":"1.0.0-Current"}
