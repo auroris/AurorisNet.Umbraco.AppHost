@@ -330,6 +330,12 @@ foreach ($folder in $writableFolders) {
         Invoke-Icacls $folder "${identity}:(OI)(CI)M"
     }
 }
+# The identity server limits each key file to this account itself, which Modify does not allow for files that somebody else put
+# there, as a restore does.
+$keysFolder = Join-Path $instanceRoot 'data\keys'
+if ((Test-Path -LiteralPath $keysFolder -PathType Container) -and $PSCmdlet.ShouldProcess($keysFolder, "Grant Full control to '$identity'")) {
+    Invoke-Icacls $keysFolder "${identity}:(OI)(CI)F"
+}
 if (Test-Path -LiteralPath $instanceJsonPath -PathType Leaf) {
     if ($PSCmdlet.ShouldProcess($instanceJsonPath, "Grant Read to '$identity'")) {
         Invoke-Icacls $instanceJsonPath "${identity}:R"
