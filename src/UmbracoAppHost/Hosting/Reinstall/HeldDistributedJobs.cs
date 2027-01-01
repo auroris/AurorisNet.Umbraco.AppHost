@@ -1,4 +1,6 @@
+using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Infrastructure.BackgroundJobs;
+using Umbraco.Cms.Infrastructure.Notifications;
 using Umbraco.Cms.Infrastructure.Services;
 
 namespace UmbracoAppHost.Hosting;
@@ -36,4 +38,13 @@ internal sealed class HeldDistributedJobs(IDistributedJobService jobs, StartupGa
 
     public Task<IDistributedBackgroundJob?> TryTakeRunnableAsync() => jobs.TryTakeRunnableAsync();
     public Task FinishAsync(string jobName) => jobs.FinishAsync(jobName);
+}
+
+/// <summary>
+/// Umbraco runs its recurring jobs as soon as the runtime level is Run, which is before the first import. Its server registration writes
+/// 15 seconds after the start. A write between an import's read and its next write stops the import on SQLite for about ten minutes.
+/// </summary>
+internal sealed class HeldRecurringJobs(StartupGate gate) : INotificationAsyncHandler<RecurringBackgroundJobExecutingNotification>
+{
+    public Task HandleAsync(RecurringBackgroundJobExecutingNotification notification, CancellationToken ct) => gate.WaitAsync().WaitAsync(ct);
 }

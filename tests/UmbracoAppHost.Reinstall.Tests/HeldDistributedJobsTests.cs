@@ -40,6 +40,23 @@ public sealed class HeldDistributedJobsTests
     }
 
     [Fact]
+    public async Task A_recurring_job_waits_for_the_installation_or_the_stop()
+    {
+        using var lifetime = new Lifetime();
+        using var stopping = new CancellationTokenSource();
+        var gate = new StartupGate(lifetime);
+        var handler = new HeldRecurringJobs(gate);
+        var (waiting, stopped) = (handler.HandleAsync(null!, TestContext.Current.CancellationToken), handler.HandleAsync(null!, stopping.Token));
+        gate.Started();
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.False(waiting.IsCompleted);
+        await stopping.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stopped.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        gate.Installed();
+        await waiting.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task A_site_that_stops_before_it_has_installed_does_not_wait()
     {
         using var lifetime = new Lifetime();

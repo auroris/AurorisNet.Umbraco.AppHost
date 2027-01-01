@@ -78,7 +78,7 @@ public sealed class AdminPasswordTests
             Assert.True((await LockoutState(app)).Locked);
 
             // Exercise the real JSON file watcher, without calling IConfiguration.Reload().
-            await WriteSettings(root, ChangedPassword);
+            await SaveAndSettle(app, root, ChangedPassword);
             await WaitUntil(() => AcceptsPassword(app, ChangedPassword));
             await WaitUntil(async () => await LockoutState(app) == (false, 0));
             await WaitUntil(() => Task.FromResult(app.Services.GetRequiredService<IContentRoutingReadiness>().IsReady));

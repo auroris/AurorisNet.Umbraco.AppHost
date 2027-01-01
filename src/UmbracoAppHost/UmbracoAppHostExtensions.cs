@@ -9,6 +9,7 @@ using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Infrastructure.Migrations.Notifications;
+using Umbraco.Cms.Infrastructure.Notifications;
 using Umbraco.Cms.Infrastructure.Services;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using UmbracoAppHost.Hosting;
@@ -155,7 +156,8 @@ public static class UmbracoAppHostExtensions
             .AddNotificationAsyncHandler<uSyncImportStartingNotification, AppBlocksDefinitionImport>()
             .AddNotificationAsyncHandler<uSyncImportingItemNotification, AppBlocksDefinitionImport>()
             // Run application installers after uSync has imported the combined first-boot folder.
-            .AddNotificationAsyncHandler<UmbracoApplicationStartingNotification, SiteDefinitions>();
+            .AddNotificationAsyncHandler<UmbracoApplicationStartingNotification, SiteDefinitions>()
+            .AddNotificationAsyncHandler<RecurringBackgroundJobExecutingNotification, HeldRecurringJobs>();
         builder.Services.AddSingleton<StartupGate>();
         AppHostServices.Decorate<IDistributedJobService>(builder.Services, (jobs, services) =>
             new HeldDistributedJobs(jobs, services.GetRequiredService<StartupGate>()));
