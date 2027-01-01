@@ -41,3 +41,9 @@ internal sealed class ReinstallNotifications(ReinstallUpgrade upgrade, Reinstall
     }
     public Task HandleAsync(uSyncImportCompletedNotification notification, CancellationToken ct) => import.HandleAsync(notification, ct);
 }
+
+/// <summary>Registered after every composer and plugin. Umbraco calls these handlers in that order, so the applications' own installers have run.</summary>
+internal sealed class ApplicationsStarted(ReinstallUpgrade upgrade, IServiceProvider services) : INotificationAsyncHandler<UmbracoApplicationStartedNotification>
+{
+    public Task HandleAsync(UmbracoApplicationStartedNotification notification, CancellationToken ct) => upgrade.PublishWaitingAsync(services, ct);
+}

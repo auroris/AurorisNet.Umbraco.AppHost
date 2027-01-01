@@ -197,6 +197,14 @@ internal sealed class ReinstallDatabase(IOptionsMonitor<ConnectionStrings> setti
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
+    internal static async Task UpdateReportAsync(DbConnection db, ReinstallReport report, CancellationToken ct)
+    {
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "UPDATE appHostInstallation SET report=@report WHERE id=1";
+        Add(cmd, "@report", JsonSerializer.Serialize(report), System.Data.DbType.String);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
     internal static async Task DropAsync(DbConnection db, Installation? export, ReinstallTestHook? hook, CancellationToken ct)
     {
         try

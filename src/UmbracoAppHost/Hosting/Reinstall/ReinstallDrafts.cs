@@ -9,7 +9,8 @@ namespace UmbracoAppHost.Hosting;
 /// Keeps the approved version of a published page or Library item that has unpublished changes. A uSync file holds one
 /// value for each property, the last saved one, and says whether the item is published, so importing it publishes the
 /// draft. The archive carries both versions out of the original database. After the import each such item is published
-/// again as it was approved, and the imported draft is then saved over it as unpublished changes.
+/// again as it was approved, and the imported draft is then saved over it as unpublished changes. A page the import could not
+/// publish is published here, or once the applications have started and installed what it needs.
 /// </summary>
 internal static class ReinstallDrafts
 {
@@ -40,14 +41,28 @@ internal static class ReinstallDrafts
             JOIN umbracoNode n ON n.id=x.nodeId JOIN umbracoPropertyData p ON p.versionId=x.versionId
             JOIN cmsPropertyType t ON t.id=p.propertyTypeId LEFT JOIN umbracoLanguage l ON l.id=p.languageId WHERE n.trashed=0
             """),
+        // One row for each published language, or one without a language.
+        ("PublishedItems", """
+            SELECT n.uniqueId AS [key],n.[level],l.languageISOCode FROM umbracoDocument d JOIN umbracoNode n ON n.id=d.nodeId
+            LEFT JOIN umbracoDocumentCultureVariation c ON c.nodeId=d.nodeId AND c.published=1
+            LEFT JOIN umbracoLanguage l ON l.id=c.languageId WHERE d.published=1 AND n.trashed=0
+            UNION ALL
+            SELECT n.uniqueId,n.[level],l.languageISOCode FROM umbracoElement e JOIN umbracoNode n ON n.id=e.nodeId
+            LEFT JOIN umbracoElementCultureVariation c ON c.nodeId=e.nodeId AND c.published=1
+            LEFT JOIN umbracoLanguage l ON l.id=c.languageId WHERE e.published=1 AND n.trashed=0
+            """),
     ];
 
     private sealed record Value(string Alias, string? Culture, string? Segment, object? Content);
     private sealed record Version(string? Name, Guid? Template, Dictionary<string, string?> Names, Value[] Values);
 
-    /// <param name="preserved">The items the upgrade took from the site's own exports. The release's own items replace the site's.</param>
-    /// <returns>The report with the items whose approved version could not be published again. They are left unpublished, with their draft.</returns>
-    internal static async Task<ReinstallReport> RestoreAsync(IServiceProvider services, ReinstallAccounts.Archive data, HashSet<Guid> preserved,
+    /// <summary>What is left to publish once the applications have started, without the accounts the archive also holds.</summary>
+    internal sealed record Waiting(ReinstallAccounts.Archive Data, HashSet<Guid> Items, ReinstallReport Report);
+
+    /// <param name="items">The items the upgrade took from the site's own exports. The release's own items replace the site's.</param>
+    /// <returns>The items that were public before the upgrade and could not be published again, also named in the report. An item with a
+    /// draft keeps it, and is unpublished.</returns>
+    internal static async Task<Waiting> RestoreAsync(IServiceProvider services, ReinstallAccounts.Archive data, HashSet<Guid> items,
         ReinstallReport report, ILogger logger, CancellationToken ct)
     {
         using var scope = services.CreateScope();
@@ -58,11 +73,11 @@ internal static class ReinstallDrafts
         var elements = provider.GetRequiredService<IElementService>();
         var cultures = data.Optional("DraftCultures").ToLookup(row => row.Key());
         var properties = data.Optional("DraftProperties").ToLookup(row => row.Key());
-        var unpublished = new List<string>();
-        var kept = new List<string>();
+        var unpublished = new Dictionary<Guid, string>();
+        var restored = new HashSet<Guid>();
         // The working folder already holds the drafts. An export of the approved version would lose them if this start failed here.
         using var pause = provider.GetRequiredService<ISyncEventService>().ImportPause(true);
-        foreach (var versions in data.Optional("DraftVersions").GroupBy(row => row.Key()).Where(item => preserved.Contains(item.Key)))
+        foreach (var versions in data.Optional("DraftVersions").GroupBy(row => row.Key()).Where(item => items.Contains(item.Key)))
         {
             ct.ThrowIfCancellationRequested();
             if (versions.FirstOrDefault(row => row.Flag("published")) is not { } approved || versions.FirstOrDefault(row => row.Flag("current")) is not { } draft) continue;
@@ -71,15 +86,71 @@ internal static class ReinstallDrafts
             var template = change.Template is { } key ? (await templates.GetAsync(key))?.Id : null;
             var published = contents.GetById(versions.Key) is { } page ? Restore(contents, page, change, template, defaultCulture, logger)
                 : elements.GetById(versions.Key) is { } element ? Restore(elements, element, change, null, defaultCulture, logger) : (bool?)null;
-            if (published == true) kept.Add(versions.Key.ToString());
-            else if (published == false) unpublished.Add($"{approved["name"]} ({versions.Key})");
+            if (published == true) restored.Add(versions.Key);
+            else if (published == false) unpublished.Add(versions.Key, $"{approved["name"]} ({versions.Key})");
         }
-        if (kept.Count > 0) logger.LogInformation("Kept the published version and the unpublished changes of {Count} pages and Library items.", kept.Count);
-        return report with {
-            UnpublishedPages = [.. unpublished],
-            // uSync reports a draft it could not publish, such as one with an empty required field. The approved version is public again.
-            FailedImports = [.. report.FailedImports.Where(failure => !kept.Any(key => failure.Contains(key, StringComparison.OrdinalIgnoreCase)))],
-        };
+        if (restored.Count > 0) logger.LogInformation("Kept the published version and the unpublished changes of {Count} pages and Library items.", restored.Count);
+
+        var former = data.Optional("PublishedItems").GroupBy(row => row.Key())
+            .Select(rows => new Public(rows.Key, rows.First().Number("level"), rows.Select(row => row["languageISOCode"]).OfType<string>().ToArray())).ToArray();
+        var check = former.Where(item => items.Contains(item.Key) && !restored.Contains(item.Key) && !unpublished.ContainsKey(item.Key)).OrderBy(item => item.Level).ToArray();
+        var wasPublic = former.Select(item => item.Key).ToHashSet();
+        foreach (var batch in check.Chunk(200))
+        {
+            ct.ThrowIfCancellationRequested();
+            Publish(contents, batch, page => contents.GetAncestors(page).Any(parent => !parent.Published && !wasPublic.Contains(parent.Key)));
+            Publish(elements, batch, _ => false);
+        }
+
+        void Publish<T>(IPublishableContentService<T> service, Public[] batch, Func<T, bool> hidden) where T : class, IPublishableContentBase
+        {
+            var found = service.GetByIds(batch.Select(item => item.Key)).ToDictionary(item => item.Key);
+            foreach (var former in batch)
+            {
+                if (!found.TryGetValue(former.Key, out var item) || item.Trashed) continue;
+                var varies = item.ContentType.VariesByCulture();
+                var missing = !varies ? [] : former.Cultures.Where(culture => item.IsCultureAvailable(culture) && !item.IsCulturePublished(culture)).ToArray();
+                // Nobody saw a page below an unpublished one before the upgrade either.
+                if ((varies ? missing.Length == 0 && item.Published : item.Published) || hidden(item)) continue;
+                if (varies && missing.Length == 0) missing = item.IsCultureAvailable(defaultCulture) ? [defaultCulture] : item.AvailableCultures.ToArray();
+                if (PublishNow(service, item, missing, logger)) restored.Add(item.Key);
+                else unpublished.Add(item.Key, $"{item.Name} ({item.Key})");
+            }
+        }
+
+        return new(new() { Version = data.Version, Tables = data.Tables.Where(table => Queries.Any(query => query.Name == table.Key)).ToDictionary() },
+            [.. unpublished.Keys], report with {
+                UnpublishedPages = [.. unpublished.Values],
+                // uSync reports what it could not publish, such as a draft with an empty required field. The approved version is public again.
+                FailedImports = [.. report.FailedImports.Where(failure => !restored.Any(key => failure.Contains(key.ToString(), StringComparison.OrdinalIgnoreCase)))],
+            });
+    }
+
+    /// <summary>Tries once more to publish what the upgrade left unpublished, now that the applications have installed their own pages and lists.</summary>
+    internal static Task<Waiting> RetryAsync(IServiceProvider services, Waiting waiting, ILogger logger, CancellationToken ct)
+    {
+        using var scope = services.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentService>();
+        var elements = scope.ServiceProvider.GetRequiredService<IElementService>();
+        // Somebody may have published an item in the meantime.
+        var drafts = waiting.Data.Optional("DraftVersions").Select(row => row.Key()).ToHashSet();
+        var items = waiting.Items.Where(key => !drafts.Contains(key)
+            || ((IPublishableContentBase?)contents.GetById(key) ?? elements.GetById(key)) is not { Published: true }).ToHashSet();
+        return RestoreAsync(services, waiting.Data, items, waiting.Report, logger, ct);
+    }
+
+    private sealed record Public(Guid Key, int Level, string[] Cultures);
+
+    private static bool PublishNow<T>(IPublishableContentService<T> service, T item, string[] cultures, ILogger logger) where T : class, IPublishableContentBase
+    {
+        try
+        {
+            var result = service.SaveAndPublish(item, cultures);
+            if (result.Success) return true;
+            logger.LogDebug("Could not publish {Name} ({Key}): {Result}", item.Name, item.Key, result.Result);
+        }
+        catch (Exception error) { logger.LogWarning(error, "Could not publish {Name} ({Key})", item.Name, item.Key); }
+        return false;
     }
 
     /// <summary>What the published version has that differs from the draft, or null when nothing a visitor sees does.</summary>
