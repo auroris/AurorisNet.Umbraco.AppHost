@@ -4,6 +4,7 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
 @inject Umbraco.Cms.Web.Common.Hosting.IBackOfficePathGenerator BackOffice
 @inject Umbraco.Cms.Core.Services.IUserService UserService
+@inject SiteLanguages Languages
 @{
     Layout = null;
     var showPage = ViewData["WebsiteTheme.SignIn"] is not true && Context.Response.StatusCode < 400;
@@ -17,6 +18,8 @@
     var site = pageState.Site;
     var shellPage = showPage ? Model : site;
     var pageUpdateDate = pageState.UpdateDate;
+    var served = showPage ? Languages.ServedFrom(Model) : null;
+    var notice = served is null ? null : Umbraco.GetDictionaryValue("app-not-translated");
 }
 <!doctype html>
 <html dir="ltr" lang="@Model.GetCultureFromDomains()">
@@ -29,7 +32,7 @@
         <meta name="dcterms.creator" content="@(Model.WriterName(UserService))" />
         <meta name="dcterms.modified" content="@(pageUpdateDate.ToString("s"))" />
     }
-    <title>@AppHostPage.Title(showPage || Context.Response.StatusCode == 404 ? Model : site, Context)</title>
+    <title lang="@served">@AppHostPage.Title(showPage || Context.Response.StatusCode == 404 ? Model : site, Context)</title>
     <link rel="stylesheet" href="~/dist/css/site.css" asp-append-version="true" nonce="@AppPageAssets.Nonce(Context)" />
     @AppHostPage.RenderPageHeaders(Context)
 </head>
@@ -53,7 +56,11 @@
     }
     <main id="content" class="site-main" tabindex="-1">
         <div class="site-container site-content">
-            <article class="site-article">
+            @if (!string.IsNullOrEmpty(notice))
+            {
+                <p class="site-notice">@notice</p>
+            }
+            <article class="site-article" lang="@served">
                 @RenderBody()
             </article>
             @if (showPage)

@@ -1,6 +1,7 @@
 @using UmbracoAppHost.Website
 @using AurorisNet.AppBlocks.Blocks
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
+@inject UmbracoAppHost.Website.SiteLanguages Languages
 @{
     Layout = null;
     var pageState = await AppHostPage.PrepareAsync(Model, Context, applyCacheHeaders: false);
@@ -10,6 +11,8 @@
         return;
     }
     var application = pageState.Site;
+    var served = Context.Response.StatusCode < 400 ? Languages.ServedFrom(Model) : null;
+    var notice = served is null ? null : Umbraco.GetDictionaryValue("app-not-translated");
 }
 <!doctype html>
 <html lang="@Model.GetCultureFromDomains()">
@@ -29,9 +32,14 @@
             <partial name="App/Breadcrumb" />
             @if (Context.Response.StatusCode < 400)
             {
-                <h1 class="app-page-title">@Model.PageTitle()</h1>
+                <h1 class="app-page-title" lang="@served">@Model.PageTitle()</h1>
             }
-            @RenderBody()
+            @if (served is null) { @RenderBody() }
+            else
+            {
+                @if (!string.IsNullOrEmpty(notice)) { <p class="app-notice">@notice</p> }
+                <div lang="@served">@RenderBody()</div>
+            }
         </main>
     </div>
     <partial name="App/Footer" />

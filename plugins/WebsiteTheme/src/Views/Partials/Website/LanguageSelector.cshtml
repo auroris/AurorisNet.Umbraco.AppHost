@@ -1,19 +1,6 @@
 @inherits UmbracoViewPage
-@using System.Globalization
-@inject Umbraco.Cms.Core.Services.ILanguageService Languages
-@inject AurorisNet.Umbraco.CultureFallback.CultureFallback FallbackRoutes
-@{
-    var current = Model.GetCultureFromDomains();
-}
-@* Links to the page's other cultures, on a site that has a domain for each. *@
-@foreach (var language in await Languages.GetAllAsync())
+@inject UmbracoAppHost.Website.SiteLanguages Languages
+@foreach (var language in await Languages.OthersAsync(Model))
 {
-    var culture = language.IsoCode;
-    if (current is null || string.Equals(current, culture, StringComparison.OrdinalIgnoreCase)) { continue; }
-    if (!Model.Cultures.ContainsKey(culture) && !FallbackRoutes.CanServe(Model.Key, culture)) { continue; }
-    var url = Model.Url(culture);
-    if (!string.IsNullOrWhiteSpace(url) && url != "#")
-    {
-        <a href="@url" lang="@culture" hreflang="@culture">@CultureInfo.GetCultureInfo(culture).NativeName</a>
-    }
+    <a href="@language.Url" lang="@language.Culture" hreflang="@language.Culture">@language.Name</a>
 }

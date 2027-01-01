@@ -44,7 +44,7 @@ public sealed record ThemeLibrary(Assembly Assembly, string? Feature)
     internal static void Register(IServiceCollection services, ThemeLibrary library)
     {
         if (library.Assembly == typeof(IAppHostPlugin).Assembly && library.Feature is null) return;
-        if ((library.Has("Views") || library.Has("uSync"))
+        if ((library.Has("Views") || library.Has("uSync") || library.Has("Relationships"))
             && !services.Any(d => d.ImplementationInstance is ThemeLibrary existing && existing == library))
             services.AddSingleton(library);
         if (library.Has("Schema")
@@ -54,4 +54,19 @@ public sealed record ThemeLibrary(Assembly Assembly, string? Feature)
 
     internal static bool HasEmbeddedDirectory(Assembly assembly, string directory) => new ThemeLibrary(assembly).Has(directory);
     internal static bool HasEmbeddedContent(Assembly assembly) => HasEmbeddedDirectory(assembly, "Views") || HasEmbeddedDirectory(assembly, "uSync");
+}
+
+/// <summary>Registration helper for a library that ships parts of a site.</summary>
+public static class AppHostLibraryExtensions
+{
+    /// <summary>
+    /// Registers what <paramref name="assembly"/> embeds: its <c>Views/</c> and <c>uSync/</c> export (<see cref="ThemeLibrary"/>), what it adds
+    /// to other packages' content types (<c>Relationships/ContentTypes/</c>), and its <c>Schema/</c> (<see cref="PackageDefinitions"/>),
+    /// which is then installed at every start and before every import.
+    /// </summary>
+    public static IUmbracoBuilder AddAppHostLibrary(this IUmbracoBuilder builder, Assembly assembly)
+    {
+        ThemeLibrary.Register(builder.Services, assembly);
+        return builder;
+    }
 }

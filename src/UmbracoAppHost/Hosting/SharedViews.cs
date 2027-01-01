@@ -33,6 +33,7 @@ internal static class SharedViews
             new TemplateHostingEnvironment(native, provider.GetRequiredService<InstanceViews>()));
         services.TryAddScoped<IPageVisitor, UmbracoPageVisitor>();
         services.TryAddScoped<ISiteNavigation, EmptySiteNavigation>();
+        services.TryAddScoped<SiteLanguages>();
         services.Configure<MvcOptions>(options => options.Filters.Add(new PageCacheResponseFilter()));
 
         // Umbraco 18 uses runtime compilation for templates edited in the backoffice.

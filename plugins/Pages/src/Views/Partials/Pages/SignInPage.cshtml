@@ -11,3 +11,7 @@
 {
     @await Component.InvokeAsync("WebsiteBlocks", new { page })
 }
+else if (Context.RequestServices.GetService(typeof(UmbracoAppHost.Themes.SignInForm)) is UmbracoAppHost.Themes.SignInForm form)
+{
+    @await Html.PartialAsync(form.ViewPath, null, new ViewDataDictionary(ViewData) { Model = null })
+}

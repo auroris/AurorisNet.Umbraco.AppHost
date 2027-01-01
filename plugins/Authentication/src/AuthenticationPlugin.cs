@@ -57,6 +57,7 @@ public sealed class AuthenticationPlugin : IComposer, IAppHostPlugin
         var services = builder.Services;
         services.AddControllersWithViews().AddApplicationPart(typeof(ApplicationAccountController).Assembly);
         services.AddScoped<SiteVisitor>();
+        services.TryAddSingleton(new SignInForm(new MemberSignInBlock().ViewPath));
         services.AddScoped<IPageVisitor>(provider => provider.GetRequiredService<SiteVisitor>());
         services.TryAddScoped<ApplicationAccessPolicy>();
         services.TryAddScoped<IMemberSidResolver, WindowsMemberSidResolver>();

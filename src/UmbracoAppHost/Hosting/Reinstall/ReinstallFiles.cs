@@ -104,7 +104,7 @@ internal static partial class ReinstallFiles
 
         var appLibrary = application is null ? null : new ThemeLibrary(application);
         var themes = libraries.Distinct().ToArray();
-        var relationships = ContentTypeRelationships.Read(foundation);
+        var relationships = ContentTypeRelationships.Read(foundation.Concat(themes));
         foreach (var assembly in foundation.Distinct().Where(assembly => HasEmbeddedDirectory(assembly, "uSync")))
             AddSource(Embedded(assembly.Files, "uSync")
                 .Select(file => (file.Path, relationships.Apply(file.Xml))), owner: assembly);
@@ -112,7 +112,7 @@ internal static partial class ReinstallFiles
             AddSource(Embedded(new ManifestEmbeddedFileProvider(application), "uSync"));
         if (hostExport is not null)
             AddSource(PhysicalExport(hostExport, workingFolder));
-        foreach (var theme in themes.Where(t => t != appLibrary && !foundation.Contains(t))) AddSource(Embedded(theme.Files, "uSync"), fillMissing: true);
+        foreach (var theme in themes.Where(t => t != appLibrary && !foundation.Contains(t))) AddSource(Embedded(theme.Files, "uSync").Select(file => (file.Path, relationships.Apply(file.Xml))), fillMissing: true);
         foreach (var assembly in themes.Concat(foundation).Append(new ThemeLibrary(typeof(ReinstallFiles).Assembly)).Concat(appLibrary is null ? [] : [appLibrary]).Distinct())
             ReadParticipant(assembly);
 

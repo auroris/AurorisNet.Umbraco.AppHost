@@ -4,15 +4,15 @@ using UmbracoAppHost.Themes;
 
 namespace UmbracoAppHost.Hosting;
 
-/// <summary>Optional children and templates contributed to an installed content type before uSync merges host overrides.</summary>
+/// <summary>Children, templates and compositions that a library adds to another package's content type, before uSync merges host overrides.</summary>
 internal sealed class ContentTypeRelationships
 {
     private readonly Dictionary<Guid, List<XElement>> byContentType = [];
 
-    internal static ContentTypeRelationships Read(IReadOnlyList<ThemeLibrary> foundation)
+    internal static ContentTypeRelationships Read(IEnumerable<ThemeLibrary> libraries)
     {
         var result = new ContentTypeRelationships();
-        foreach (var owner in foundation.Distinct().Where(a => a.Has("Relationships")))
+        foreach (var owner in libraries.Distinct().Where(a => a.Has("Relationships")))
         {
             var files = owner.Files.GetDirectoryContents("Relationships/ContentTypes");
             foreach (var file in files.Where(f => !f.IsDirectory && f.Name.EndsWith(".config", StringComparison.OrdinalIgnoreCase)))
@@ -38,6 +38,7 @@ internal sealed class ContentTypeRelationships
         {
             AddEntries(result.Element("Structure"), fragment.Element("Structure"), "ContentType");
             AddEntries(result.Element("Info")?.Element("AllowedTemplates"), fragment.Element("Info")?.Element("AllowedTemplates"), "Template");
+            AddEntries(result.Element("Info")?.Element("Compositions"), fragment.Element("Info")?.Element("Compositions"), "Composition");
         }
         return result;
     }

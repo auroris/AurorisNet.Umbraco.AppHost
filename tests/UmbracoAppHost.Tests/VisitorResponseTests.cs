@@ -1,4 +1,5 @@
 using System.Net;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,8 +38,14 @@ public sealed class VisitorResponseTests
             var demo = contents.GetRootContent().Single(page => page.Name == "Website theme demo");
             // Umbraco follows a domain only once its page is published in that language.
             demo.SetCultureName("Démonstration", "fr");
+            demo.SetValue("signInPage", null);
             Assert.True(contents.Save(demo).Success);
-            Assert.True(contents.Publish(demo, ["fr"]).Success);
+            Assert.True(contents.Publish(demo, ["en", "fr"]).Success);
+            var members = contents.Create("Members", demo.Id, "webPage");
+            members.SetCultureName("Members", "en");
+            members.TemplateId = (await scope.ServiceProvider.GetRequiredService<ITemplateService>().GetAsync("AppBlocks"))!.Id;
+            Assert.True(contents.Save(members).Success);
+            Assert.True(contents.Publish(members, ["en"]).Success);
             Assert.True((await scope.ServiceProvider.GetRequiredService<IDomainService>().UpdateDomainsAsync(demo.Key, new DomainsUpdateModel
             {
                 DefaultIsoCode = "en",
@@ -50,6 +57,24 @@ public sealed class VisitorResponseTests
         Assert.Contains("<title>Page introuvable", french);
         Assert.DoesNotContain("Page not found", french);
         Assert.Contains("<a href=\"/portal/fr/\">Page d&#x2019;accueil</a>", french);
+
+        // A page without a French version answers at its French address, marked as the English it is.
+        var borrowed = await browser.GetStringAsync("/portal/fr/website-authoring/", ct);
+        Assert.Contains("Cette page n&#x2019;est pas disponible en fran&#xE7;ais.", borrowed);
+        Assert.Contains("<article class=\"site-article\" lang=\"en\">", borrowed);
+        var own = await browser.GetStringAsync("/portal/en/website-authoring/", ct);
+        Assert.Contains("<article class=\"site-article\">", own);
+        Assert.DoesNotContain("site-notice", own);
+
+        // The site map lists the public pages in the languages they have, and neither the sign-in page nor the sample's data sources.
+        var map = XDocument.Parse(await browser.GetStringAsync("/portal/sitemap.xml", ct)).Descendants().Where(element => element.Name.LocalName == "loc").Select(element => element.Value).ToArray();
+        Assert.Contains("http://localhost/portal/en/website-authoring/", map);
+        Assert.Contains("http://localhost/portal/fr/", map);
+        Assert.DoesNotContain("http://localhost/portal/fr/website-authoring/", map);
+        Assert.DoesNotContain(map, address => address.Contains("sign-in") || address.Contains("members") || address.Contains("data-sources"));
+
+        // A member page of a site without a sign-in page of its own shows AppHost's form.
+        Assert.Contains("name=\"loginModel.Username\"", await browser.GetStringAsync("/portal/en/members/", ct));
 
         using (var failed = await browser.GetAsync("/portal/__tests/fault", ct))
         {

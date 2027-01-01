@@ -1,7 +1,8 @@
 @using UmbracoAppHost.Authentication
 @using AurorisNet.AppBlocks.Publishing
 @inject UmbracoAppHost.Authentication.SiteVisitor Visitor
-@model AurorisNet.AppBlocks.Blocks.AppBlockView
+@* A site without a sign-in page shows this form without a block. *@
+@model AurorisNet.AppBlocks.Blocks.AppBlockView?
 @inject Umbraco.Cms.Web.Common.UmbracoHelper Texts
 @inject Microsoft.Extensions.Logging.ILogger<MemberSignInBlock> Log
 @using Microsoft.Extensions.Logging
@@ -14,8 +15,8 @@
     // The form carries an antiforgery token: no browser, proxy or output cache may keep it, whatever the page cache setting.
     Context.KeepOutOfCaches();
     Context.Response.Headers.CacheControl = "no-cache, no-store";
-    var fieldId = "member-signin-" + Model.Block.ContentKey.ToString("N");
-    var heading = Model.Block.Content.Value<string>("heading");
+    var fieldId = "member-signin-" + (Model?.Block.ContentKey ?? Guid.Empty).ToString("N");
+    var heading = Model?.Block.Content.Value<string>("heading");
     if (string.IsNullOrWhiteSpace(heading)) heading = Texts.GetDictionaryValueOrDefault("app-signin", "Sign in");
     var originalUrl = ViewContext.RouteData.Values.TryGetValue("returnUrl", out var routedReturnUrl)
         ? routedReturnUrl?.ToString() : Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString;
@@ -23,7 +24,7 @@
     var formUrl = SsoLoginUrls.LocalMemberUrl(Context, returnUrl);
     var providerErrors = ViewData.GetExternalSignInProviderErrors()?.Errors?.ToArray() ?? [];
     var requiresTwoFactor = ViewData.TryGetTwoFactorProviderNames(out var twoFactorProviders);
-    if (Model.Block.Content.Value<bool>("automaticSignIn") && Visitor.ShouldStartMemberSignIn(!ViewData.ModelState.IsValid || providerErrors.Length > 0, requiresTwoFactor))
+    if (Model?.Block.Content.Value<bool>("automaticSignIn") == true && Visitor.ShouldStartMemberSignIn(!ViewData.ModelState.IsValid || providerErrors.Length > 0, requiresTwoFactor))
     {
         Visitor.CountAutomaticSignIn();
         Context.Response.Redirect(SsoLoginUrls.SurfaceAction(Url, nameof(MemberLoginController.Login), "MemberLogin", new { provider = Visitor.AutomaticProvider!.MemberScheme, returnUrl }));

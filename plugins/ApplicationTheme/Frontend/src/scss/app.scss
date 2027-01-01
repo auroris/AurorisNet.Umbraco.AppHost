@@ -330,6 +330,13 @@ a {
   font-weight: 600;
 }
 
+.app-notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-inline-start: 4px solid var(--app-accent);
+  background: var(--app-surface);
+}
+
 %app-region {
   margin-bottom: 1rem;
   padding: 1rem 1.25rem;
