@@ -22,13 +22,13 @@ access to the Content section and lists only pages within the user's start nodes
 may browse. It is one of the [built-in reports](interactive-reports.md#built-in-reports), which
 `AppBlocks:IncludeBackOfficeReports` turns on.
 
-The welcome dashboard also displays a concise administrator-only warning banner when high-priority operational posture issues are active (such as a lingering `BreakGlass` password/debug sign-in, `Upgrade:ReportOnly`, unencrypted pre-upgrade SQLite backups, or unexpected DLLs in `app/`).
+The welcome dashboard also displays a concise administrator-only warning banner when high-priority operational posture issues are active (such as a lingering `BreakGlass` password/debug sign-in, `Upgrade:ReportOnly`, unencrypted pre-upgrade SQLite backups, items without a uSync export, or unexpected DLLs in `app/`).
 
 ## Site Status & Operational Posture
 
 The core package registers a **Site Status** dashboard under **Settings** (administrators only) showing runtime/hosting details, IIS mount info, deployed build ID and source repository commits (flagging builds with uncommitted changes), active plugins and themes, backup usage, and last reinstall notes.
 
-Under **Settings → Health Check → AppHost**, the **Operational posture** check complements **uSync export coverage** by checking for left-on BreakGlass recovery settings, `Upgrade:ReportOnly`, `UnattendedUserPassword` still stored in `instance.json` (with a one-click removal action), unencrypted `.apphost/database-backups/*.sqlite.db` files, IIS/URL mismatches, unexpected DLLs in `app/`, whether each correctly configured AppBlocks database opens (3 second timeout), and dependencies contributed by active plugins such as the Authentication plugin's external IdentityServer. Pressroom servers and connection configuration problems are reported by AppBlocks' own check under **Settings → Health Check → AppBlocks → Application blocks** (the **Documents** and **Connections** lines), so the Operational posture check does not repeat them.
+Under **Settings → Health Check → AppHost**, the **Operational posture** check complements **uSync export coverage** by checking for left-on BreakGlass recovery settings, `Upgrade:ReportOnly`, `UnattendedUserPassword` still stored in `instance.json` (with a one-click removal action), unencrypted `.apphost/database-backups/*.sqlite.db` files, IIS/URL mismatches, unexpected DLLs in `app/`, an IIS application pool that stops when idle or restarts at odd hours, items without a uSync export, whether each correctly configured AppBlocks database opens (3 second timeout), and dependencies contributed by active plugins such as the Authentication plugin's external IdentityServer. Pressroom servers and connection configuration problems are reported by AppBlocks' own check under **Settings → Health Check → AppBlocks → Application blocks** (the **Documents** and **Connections** lines), so the Operational posture check does not repeat them.
 
 ## Brand the login screen
 

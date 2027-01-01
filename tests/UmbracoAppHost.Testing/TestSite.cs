@@ -55,7 +55,7 @@ public sealed partial class TestSite : IAsyncDisposable
     /// <summary>
     /// The lowest level the console sink of the library's defaults writes, which a site sets to <c>Error</c>: at the
     /// default, one install puts over a thousand lines in the test run's output. Umbraco's log file under the content
-    /// root's <c>umbraco/Logs</c> still receives every event. <see cref="TestSiteOptions.Settings"/> can set another level.
+    /// root's <c>data/logs</c> still receives every event. <see cref="TestSiteOptions.Settings"/> can set another level.
     /// </summary>
     public const string ConsoleLogLevelSetting = "Serilog:WriteTo:0:Args:restrictedToMinimumLevel";
 

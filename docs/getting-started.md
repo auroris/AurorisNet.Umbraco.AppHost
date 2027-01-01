@@ -222,13 +222,13 @@ relative paths in the project's `uSync/`. Use the [capture command](usync-export
 to preview and copy selected project exports. Leave out `usync.config` and the library's
 definitions. A template is its registration under `Templates/` plus its view in `Views/`.
 
-Commit site-authored views under `Views/`. AppHost seeds published views and package templates into `data/templates/Views` under the instance root. A changed site template updates the instance copy when the site restarts.
+Commit site-authored views under `Views/`. AppHost seeds published views and package templates into `data/templates/Views` under the instance root. An edit made in the backoffice stays over restarts. When a build changes that view, the build's version replaces the edit at the next start, and the log names it in a warning.
 
 ### Bring an upstream change down
 
 1. Pull this repository, update the sibling checkouts including AppBlocks, and rebuild the host. Code, browser assets
-   and the library's export arrive through the project reference, and the shipped views are
-   rewritten at the next start.
+   and the library's export arrive through the project reference, and the shipped views that changed are
+   written at the next start.
 2. Start the host. When a start finds that the shipped exports or ledgers changed, it reinstalls Umbraco and keeps the site's own exports. Edits to shipped items are replaced, so capture them first.
    [A site takes each build's definitions](usync-exports.md#a-site-takes-each-builds-definitions)
    describes the start.

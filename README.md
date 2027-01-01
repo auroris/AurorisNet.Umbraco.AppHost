@@ -48,6 +48,10 @@ Use `AddUmbracoAppHost<Program>()` / `UseUmbracoAppHostAsync<Program>()` when im
 | `InstanceRoot` | `App_Data/UmbracoAppHost` | Instance folder holding `instance.json`, `data/`, `media/`, and `uSync/`. |
 | `UmbracoAppHost:HostExport` | `uSync` | Project's own uSync export folder copied over the library's export (empty disables). |
 | `UmbracoAppHost:ProjectRoot` | content root | Folder holding project files such as uSync exports and schema scripts. |
+| `UmbracoAppHost:ExportMissing` | `true` | Writes missing uSync exports while the site runs, so that an upgrade finds them all. |
+| `UmbracoAppHost:HealthPath` | `/healthz` | Address of the health check for a monitor (empty removes it). |
+| `UmbracoAppHost:Backup:Include` | none | Array of files and folders outside the site folder that a [backup](docs/backup-and-restore.md) takes along. |
+| `UmbracoAppHost:Upgrade:BackupTaken` | none | On SQL Server, confirms a backup of your own before an upgrade: the code that the start shows, or `always`. |
 | `UmbracoAppHost:Upgrade:ReportOnly` | `false` | Writes the reinstall inspection to `.apphost/upgrade/inspection.json` and starts the existing CMS. |
 
 Settings layer in order: library `defaults.json` → `instance.json` → `appsettings*.json` → environment variables → CLI args.
@@ -58,6 +62,7 @@ Settings layer in order: library `defaults.json` → `instance.json` → `appset
 |---|---|
 | [Getting started](docs/getting-started.md) | Reference site, using the library in another repo, testing a host |
 | [Deployment](docs/deployment.md) & [uSync exports](docs/usync-exports.md) | `new-site.ps1` / `update-site.ps1`, IIS, shared definitions |
+| [Backup and restore](docs/backup-and-restore.md) & [Umbraco updates](docs/umbraco-updates.md) | Copies of a site, restoring one, taking an Umbraco patch at once |
 | [Websites, pages and blocks](docs/application-blocks.md) & [Themes](docs/themes.md) | Page types, menus, themes, layouts, sample pages |
 | [Sign-in and accounts](docs/sign-in-and-accounts.md) & [People picker](docs/people-picker.md) | SSO, directory accounts, break glass, form people picker |
 | [Interactive Reports](docs/interactive-reports.md) & [Databases](docs/databases.md) | Reports, SQLite/SQL Server, app databases |

@@ -98,6 +98,8 @@ lists the `--app-` tokens of the blocks' own stylesheet.
 
 Pages registers its child-page cards stylesheet whenever it renders a list. Themes can brand it with `--ah-accent`, `--ah-surface`, `--ah-muted`, `--ah-radius` and `--ah-border`. Set `--apphost-signin-accent` on the sign-in shell to brand Authentication’s sign-in block.
 
+The address of a site's badge, from the page or its nearest ancestor with one, is `Model.BadgeUrl(Context.Request.PathBase)`.
+
 ## A theme library
 
 A branded theme is a Razor class library with its own frontend build. Register it from an Umbraco composer.
