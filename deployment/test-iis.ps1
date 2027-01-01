@@ -35,6 +35,7 @@ function Wait-Healthy([string] $Phase) {
     }
     Get-ChildItem (Join-Path $site 'data/logs') -File -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }
     Get-Content (Join-Path $site '.apphost/last-startup-failure.txt') -ErrorAction SilentlyContinue
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime', 'IIS AspNetCore Module V2' } -MaxEvents 4 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message }
     throw "$Phase`: the site did not become healthy. $($last.StatusCode) $($last.Content ?? $last)"
 }
 

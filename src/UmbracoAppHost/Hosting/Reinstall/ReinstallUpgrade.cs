@@ -143,7 +143,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
         if (accounts is null)
         {
             var backupPath = db is Microsoft.Data.Sqlite.SqliteConnection
-                ? Path.Combine(state, "database-backups", $"Umbraco-{DateTime.UtcNow:yyyyMMdd-HHmmss}.sqlite.db")
+                ? Path.Combine(state, "database-backups", $"Umbraco-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.sqlite.db")
                 : null;
             if (backupPath is not null) ReinstallDatabase.CheckBackupDiskSpace(db!, backupPath);
             accounts = await ReinstallAccounts.CaptureAsync(db!, protection, ct);

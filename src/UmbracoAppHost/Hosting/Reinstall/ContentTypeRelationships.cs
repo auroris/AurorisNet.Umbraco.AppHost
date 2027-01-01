@@ -19,13 +19,24 @@ internal sealed class ContentTypeRelationships
             {
                 using var stream = file.CreateReadStream();
                 var fragment = XElement.Load(stream);
-                if (fragment.Name != "ContentType" || !Guid.TryParse((string?)fragment.Attribute("Key"), out var key))
-                    throw new InvalidDataException($"Invalid content type relationship in {owner.Name}/{file.Name}.");
-                if (!result.byContentType.TryGetValue(key, out var list)) result.byContentType[key] = list = [];
-                list.Add(fragment);
+                if (!result.TryAdd(fragment)) throw new InvalidDataException($"Invalid content type relationship in {owner.Name}/{file.Name}.");
             }
         }
         return result;
+    }
+
+    internal static ContentTypeRelationships Of(XElement fragment)
+    {
+        var result = new ContentTypeRelationships();
+        return result.TryAdd(fragment) ? result : throw new InvalidDataException("Invalid content type relationship.");
+    }
+
+    private bool TryAdd(XElement fragment)
+    {
+        if (fragment.Name != "ContentType" || !Guid.TryParse((string?)fragment.Attribute("Key"), out var key)) return false;
+        if (!byContentType.TryGetValue(key, out var list)) byContentType[key] = list = [];
+        list.Add(fragment);
+        return true;
     }
 
     internal XElement Apply(XElement source)

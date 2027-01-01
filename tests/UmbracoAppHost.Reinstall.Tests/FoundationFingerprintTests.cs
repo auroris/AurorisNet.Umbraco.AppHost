@@ -36,11 +36,11 @@ public sealed class FoundationFingerprintTests
         Assert.DoesNotContain(release.Manifest.Items, item => item.Alias == "appForm");
         Assert.Contains(release.Manifest.Items, item => item.Alias == "appPeoplePicker");
         Assert.Contains(release.Manifest.Items, item => item.Alias == "appPageLinkCard");
-        Assert.Equal(121, release.Manifest.RegisteredKeys.Length);
-        Assert.Equal("0860a5a96817c8f96e18b6ab0c364e29eef0a6e3bef018598d6c7ec81dae8b19", Digest(release.Manifest.RegisteredKeys));
-        Assert.Equal(100, release.Manifest.Items.Length);
-        Assert.Equal("dfcac0d8fa5e6f3e533856130008f7d656673825dc66c6c1b1a844d1a6e36eb4", Digest(release.Manifest.Items));
-        Assert.Equal("daff88c49f9419c8950e009445a5dbde57a9d5678f5a869142ec9b21fcfbea64", release.Fingerprint);
+        Assert.Equal(152, release.Manifest.RegisteredKeys.Length);
+        Assert.Equal("39b73e29de482ce6e5d74003d0998b25a734bb23bc95038b3339314afa10d57e", Digest(release.Manifest.RegisteredKeys));
+        Assert.Equal(131, release.Manifest.Items.Length);
+        Assert.Equal("05df1e69886fcbc2efb569a92cc74195282479298b6f7aaf45b7ccab0eec0211", Digest(release.Manifest.Items));
+        Assert.Equal("f372e3e8beac78d61f3b20f84af65e53ac6d5b42ca643f6b03f2ad9d2f052a08", release.Fingerprint);
     }
 
     [Theory]
@@ -82,15 +82,15 @@ public sealed class FoundationFingerprintTests
     }
 
     [Fact]
-    public void Ordinary_libraries_fill_missing_items_without_registering_relationships()
+    public void Ordinary_libraries_fill_missing_items_and_add_their_relationships()
     {
         var pages = ThemeLibrary.For(typeof(PagesPlugin));
         var reports = ThemeLibrary.For(typeof(ReportsPlugin));
         var auth = ThemeLibrary.For(typeof(AuthenticationPlugin));
         var release = ReinstallFiles.Compose([pages], null, Path.GetTempPath(), [reports, auth]);
         var page = release.Files.Single(f => f.Path == "ContentTypes/webpage.config").Xml;
-        Assert.Equal([("appHostWebsite", 0), ("webPage", 1)], Children(page));
-        Assert.Equal(["WebPage", "AppBlocks", "AppMemberPage"], Templates(page));
+        Assert.Equal([("appHostWebsite", 0), ("webPage", 1), ("reportPage", 4), ("paperReport", 6)], Children(page));
+        Assert.Equal(["WebPage", "AppBlocks", "AppMemberPage", "SiteSignIn"], Templates(page));
         Assert.Contains(release.Files, f => f.Path == "Templates/sitesignin.config");
         Assert.Equal(["TabularPaperReport"], Templates(release.Files.Single(f => f.Path == "ContentTypes/paperreport.config").Xml));
 
@@ -107,9 +107,19 @@ public sealed class FoundationFingerprintTests
             var withHost = ReinstallFiles.Compose([reports, auth], project.FullName, Path.Combine(project.FullName, "working"), [pages]);
             Assert.True(XNode.DeepEquals(authored, withHost.Files.Single(f => f.Path == "ContentTypes/webpage.config").Xml));
             var filledWebsite = withHost.Files.Single(f => f.Path == "ContentTypes/apphostwebsite.config").Xml;
-            Assert.Equal([("appHostWebsite", 5), ("webPage", 6)], Children(filledWebsite));
+            Assert.Equal([("appHostWebsite", 5), ("webPage", 6), ("reportPage", 2), ("paperReport", 20)], Children(filledWebsite));
         }
         finally { project.Delete(true); }
+    }
+
+    [Fact]
+    public void A_relationship_can_add_a_composition()
+    {
+        var type = XElement.Parse("""<ContentType Key="da40d5c2-20a6-818d-ede6-4f163902239d" Alias="webPage"><Info><Compositions /><AllowedTemplates /></Info><Structure /></ContentType>""");
+        var fragment = XElement.Parse("""<ContentType Key="da40d5c2-20a6-818d-ede6-4f163902239d"><Info><Compositions><Composition Key="9a3f2b0c-7d41-4f0e-9f57-0d8b5b1c2a11">siteExtras</Composition></Compositions></Info></ContentType>""");
+        var merged = ContentTypeRelationships.Of(fragment).Apply(type);
+        Assert.Equal("siteExtras", Assert.Single(merged.Element("Info")!.Element("Compositions")!.Elements()).Value);
+        Assert.Empty(type.Element("Info")!.Element("Compositions")!.Elements());
     }
 
     private static (string, int)[] Children(XElement type) => type.Element("Structure")!.Elements("ContentType")

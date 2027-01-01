@@ -38,7 +38,6 @@ public sealed class VisitorResponseTests
             var demo = contents.GetRootContent().Single(page => page.Name == "Website theme demo");
             // Umbraco follows a domain only once its page is published in that language.
             demo.SetCultureName("Démonstration", "fr");
-            demo.SetValue("signInPage", null);
             Assert.True(contents.Save(demo).Success);
             Assert.True(contents.Publish(demo, ["en", "fr"]).Success);
             var members = contents.Create("Members", demo.Id, "webPage");
@@ -67,13 +66,21 @@ public sealed class VisitorResponseTests
         Assert.DoesNotContain("site-notice", own);
 
         // The site map lists the public pages in the languages they have, and neither the sign-in page nor the sample's data sources.
-        var map = XDocument.Parse(await browser.GetStringAsync("/portal/sitemap.xml", ct)).Descendants().Where(element => element.Name.LocalName == "loc").Select(element => element.Value).ToArray();
-        Assert.Contains("http://localhost/portal/en/website-authoring/", map);
-        Assert.Contains("http://localhost/portal/fr/", map);
-        Assert.DoesNotContain("http://localhost/portal/fr/website-authoring/", map);
+        var map = XDocument.Parse(await browser.GetStringAsync("/portal/sitemap.xml", ct)).Descendants().Where(element => element.Name.LocalName == "loc").Select(element => new Uri(element.Value).AbsolutePath).ToArray();
+        Assert.Contains("/portal/en/website-authoring/", map);
+        Assert.Contains("/portal/fr/", map);
+        Assert.DoesNotContain("/portal/fr/website-authoring/", map);
         Assert.DoesNotContain(map, address => address.Contains("sign-in") || address.Contains("members") || address.Contains("data-sources"));
 
         // A member page of a site without a sign-in page of its own shows AppHost's form.
+        using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentService>();
+            var demo = contents.GetRootContent().Single(page => page.Name == "Website theme demo");
+            demo.SetValue("signInPage", null);
+            Assert.True(contents.Save(demo).Success);
+            Assert.True(contents.Publish(demo, ["en", "fr"]).Success);
+        }
         Assert.Contains("name=\"loginModel.Username\"", await browser.GetStringAsync("/portal/en/members/", ct));
 
         using (var failed = await browser.GetAsync("/portal/__tests/fault", ct))

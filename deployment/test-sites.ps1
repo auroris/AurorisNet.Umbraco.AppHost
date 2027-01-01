@@ -94,7 +94,7 @@ foreach ($name in @('first', 'second')) {
         # The saved export's first root is the Sample Application, whose sign-in page names it.
         $expectedTitle = 'Sample Application'
         $response = Wait-TestSite $running $expectedTitle
-        Assert-True ($response -and $response.StatusCode -eq 200) "$name home did not render. Logs: $site/app/umbraco/Logs"
+        Assert-True ($response -and $response.StatusCode -eq 200) "$name home did not render. Logs: $site/data/logs"
         Assert-True ($response.Content -match $expectedTitle) "$name imported content missing."
         Assert-True (Test-Path (Join-Path $site 'uSync/usync.config')) 'First boot left the working folder unfinished.'
         Assert-True (Test-Path (Join-Path $site 'uSync/Content')) 'First boot did not seed the starter content.'
@@ -171,7 +171,7 @@ Assert-True ($updatedState.build -eq $published.Manifest.id -and $updatedState.a
 $running = Start-TestSite $site $updatedState.assembly
 try {
     $response = Wait-TestSite $running 'Sample Application'
-    Assert-True ($response -and $response.StatusCode -eq 200 -and $response.Content -match 'Sample Application') "The updated site did not render its home. Logs: $site/app/umbraco/Logs"
+    Assert-True ($response -and $response.StatusCode -eq 200 -and $response.Content -match 'Sample Application') "The updated site did not render its home. Logs: $site/data/logs"
     $signIn = Invoke-WebRequest "$($running.Base)/orders-form/" -SkipHttpErrorCheck
     Assert-True ($signIn.StatusCode -eq 200 -and $signIn.Content -match 'loginModel.Username') 'The updated site did not offer the member sign-in form on /orders-form/.'
     $media = Invoke-WebRequest "$($running.Base)/media/preserved.txt" -SkipHttpErrorCheck
@@ -206,7 +206,7 @@ if (!$Build) {
     try {
         $response = Wait-TestSite $running 'Skip to content, release test'
         Assert-True ((Get-Content (Join-Path $site 'uSync/Dictionary/app-skip.config') -Raw) -like '*release test*') 'Startup did not deliver the changed definition.'
-        Assert-True ($response -and $response.StatusCode -eq 200 -and $response.Content -match 'Skip to content, release test') "The site did not import the release's shared definition at its start. Logs: $site/app/umbraco/Logs"
+        Assert-True ($response -and $response.StatusCode -eq 200 -and $response.Content -match 'Skip to content, release test') "The site did not import the release's shared definition at its start. Logs: $site/data/logs"
         Write-Host 'PASS: a release that changes a shared definition reaches the site at its first start, with no step in the backoffice.'
     } finally { Stop-TestSite $running 'after-release' }
 } else { Write-Host 'SKIPPED: the release update, which publishes a second build from the checkout.' }

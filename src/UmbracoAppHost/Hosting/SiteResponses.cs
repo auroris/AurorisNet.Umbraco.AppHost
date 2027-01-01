@@ -1,4 +1,5 @@
 using System.Text.Encodings.Web;
+using AurorisNet.Umbraco.ApplicationVirtualPathFix;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.FileProviders;
 
@@ -41,7 +42,8 @@ internal static class SiteResponses
             if (IsVersioned(context.Request))
                 context.Response.OnStarting(() =>
                 {
-                    if (context.Response.StatusCode is StatusCodes.Status200OK or StatusCodes.Status304NotModified && context.Response.Headers.CacheControl.Count == 0)
+                    // A file is served with no-cache where its address could hold another version tomorrow, which this one cannot.
+                    if (context.Response.StatusCode is StatusCodes.Status200OK or StatusCodes.Status304NotModified && (string?)context.Response.Headers.CacheControl is null or "no-cache")
                         context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
                     return Task.CompletedTask;
                 });
@@ -73,6 +75,9 @@ internal static class SiteResponses
         }
         catch (IOException) { }
         context.Response.ContentType = "text/html; charset=utf-8";
-        await context.Response.WriteAsync(html.Replace("{base}", HtmlEncoder.Default.Encode(context.Request.PathBase.ToUriComponent())), context.RequestAborted);
+        // A failure leaves the part of the pipeline that takes a configured virtual path off the address.
+        var path = context.Request.PathBase.HasValue ? context.Request.PathBase
+            : new PathString("/" + context.RequestServices.GetRequiredService<IConfiguration>()[VirtualPathHosting.SettingKey]?.Trim('~', '/')).Value is { Length: > 1 } configured ? new PathString(configured) : default;
+        await context.Response.WriteAsync(html.Replace("{base}", HtmlEncoder.Default.Encode(path.ToUriComponent())), context.RequestAborted);
     }
 }
