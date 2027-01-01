@@ -5,7 +5,8 @@ updating them. Every site created from one build runs the same application. Site
 their database content and instance settings.
 
 Run the scripts with PowerShell 7 (`pwsh`). Windows PowerShell 5.1 cannot run them, so keep the
-`pwsh -File` prefix when starting them from that shell. Publishing needs the SDK, Node.js version,
+`pwsh -File` prefix when starting them from that shell. That includes `update-site.ps1` on the server.
+Only `setup-iis.ps1`, `backup-site.ps1` and `site-status.ps1` also run in 5.1. Publishing needs the SDK, Node.js version,
 and sibling checkouts listed in [Developing](developing.md). A site needs only the
 ASP.NET Core 10 runtime.
 
@@ -87,11 +88,12 @@ The build publishes the site's own views and export. AppHost seeds templates and
 | `app/` | The published application, identical in every site created from the build. |
 | `app/appsettings.json` | Settings the operator can edit. Updates keep the file. |
 | `instance.json` | The site's identity, credentials and settings. |
-| `data/` | The Umbraco database, the application databases and the sign-in keys. |
+| `data/` | The Umbraco database, the application databases, the sign-in keys and the logs (`data/logs`). |
 | `media/` | Uploaded media. |
 | `uSync/` | The site's uSync folder: the saved export at creation, then the site's own exports and refreshed definitions. |
 | `start-site.ps1` | Starts the site with Kestrel. IIS does not use it. |
 | `setup-iis.ps1` | Windows PowerShell 5.1 script to verify prerequisites, configure IIS (app pool, physical path, Windows SSO and `/umbraco` auth), apply NTFS permissions, and set `UmbracoApplicationUrl`. |
+| `backup-site.ps1` | Copies the running or stopped site, and checks such a copy. See [Backup and restore](backup-and-restore.md). |
 | `site-status.ps1` | Read-only Windows PowerShell 5.1 diagnostic script showing lock state, version/commits, stale DLLs, backups, startup failures, and active recovery flags. |
 | `default.htm` & `README-INSTALL.txt` | Root quick-start guide and a safeguard page if IIS is accidentally pointed at the site folder instead of `app/`. |
 | `.apphost/` | The installed build's file list, the run lock (`run.lock` / `run.owner.json`), local startup failure report (`last-startup-failure.txt`), and update backups. |
@@ -145,9 +147,17 @@ Leave `ASPNETCORE_FORWARDEDHEADERS_ENABLED` unset so ASP.NET Core does not apply
    powershell -ExecutionPolicy Bypass -File .\setup-iis.ps1 -IisSite 'Default Web Site' -ApplicationPath '/portal' -PublicUrl 'https://intranet.example.org/portal/'
    ```
 
-   This unblocks extracted files, creates/configures the application pool (`No Managed Code`, `Load User Profile = True`, `Overlapped Recycling = False`), points the IIS application at `app/`, grants least-privilege NTFS permissions to `IIS AppPool\<PoolName>`, enables Anonymous and Windows Authentication while turning off IIS Windows challenges under `/umbraco` (retaining the `aspNetCore` handler), and sets `Umbraco:CMS:WebRouting:UmbracoApplicationUrl` in `instance.json`. Pass `-SkipWindowsAuth` if the site does not use Windows SSO.
+   This unblocks extracted files, creates/configures the application pool (`No Managed Code`, `Load User Profile = True`, `Overlapped Recycling = False`, always running, one restart a day at 03:00 or `-RecycleAt`), points the IIS application at `app/`, grants least-privilege NTFS permissions to `IIS AppPool\<PoolName>`, enables Anonymous and Windows Authentication while turning off IIS Windows challenges under `/umbraco` (retaining the `aspNetCore` handler), and sets `Umbraco:CMS:WebRouting:UmbracoApplicationUrl` in `instance.json`. Pass `-SkipWindowsAuth` if the site does not use Windows SSO. Every IIS setting goes into `applicationHost.config`, so the application's own `web.config` stays as it was built and updates keep the settings. Pass `-AppFolder` when the application is in a folder other than `app`.
 
-   To configure IIS manually instead: create the IIS site or application with `app/` as its physical path, set the application pool to `No Managed Code` with `Load User Profile = True` and `Overlapped Recycling = False`, enable **Anonymous Authentication** and **Windows Authentication**, turn IIS Windows challenges off under `<app>/umbraco` (keeping the `aspNetCore` handler), and set `Umbraco:CMS:WebRouting:UmbracoApplicationUrl` in `instance.json` to the full public address including any sub-path. If IIS is accidentally pointed at the site root instead of `app/`, `default.htm` displays a reminder to change the physical path to `app/`.
+   The pool stays running because Umbraco publishes scheduled pages, and AppHost and its applications do their background work, only while the site runs. The *Application Initialization* feature of IIS starts the site again after a restart without waiting for a visitor.
+
+   To configure IIS manually instead: create the IIS site or application with `app/` as its physical path, set the application pool to `No Managed Code` with `Load User Profile = True`, `Disable Overlapped Recycle = True`, `Start Mode = AlwaysRunning`, `Idle Time-out = 0`, `Regular Time Interval = 0` and one `Specific Time`, set `Preload Enabled` on the application, enable **Anonymous Authentication** and **Windows Authentication**, turn IIS Windows challenges off under `<app>/umbraco` (keeping the `aspNetCore` handler), and set `Umbraco:CMS:WebRouting:UmbracoApplicationUrl` in `instance.json` to the full public address including any sub-path. If IIS is accidentally pointed at the site root instead of `app/`, `default.htm` displays a reminder to change the physical path to `app/`.
+
+### Check that the site is up
+
+`/healthz` answers `200 Healthy` while Umbraco runs and its database answers, and `503` otherwise.
+It needs no sign-in and says nothing else. Point a monitor at it. `UmbracoAppHost:HealthPath` moves it, and an empty value
+removes it.
 
 ### If the browser shows “Site startup stopped”
 
@@ -166,7 +176,7 @@ checks from running, the page asks you to restart after fixing it.
 
 For technical details, open **Event Viewer → Windows Logs → Application** and look for
 **.NET Runtime** at the time of startup. The normal Umbraco log, when available, lives in
-`app/umbraco/Logs` by default. Kestrel also writes the failure to its console. IIS must be able
+`data/logs` in the site folder by default. Kestrel also writes the failure to its console. IIS must be able
 to launch ASP.NET Core to serve this page. If IIS itself reports a missing hosting module or
 runtime, check the application's physical path and the .NET 10 Hosting Bundle first.
 
@@ -182,10 +192,9 @@ the unattended administrator's email before a Data Protection error interrupted 
 
 ## Update a site
 
-Before copying the new release over the site, stop the site and back up its files and databases.
-Keep the previous version's application files, working uSync folder, settings, media, data-protection
-keys and matching database backups until the upgrade completes and you verify that the site opens.
-Include the deployment inventory at `.apphost/instance.json`.
+Before copying the new release over the site, make a backup with `backup-site.ps1`, and back up any
+database on a server. Keep both until the upgrade completes and you verify that the site opens.
+See [Backup and restore](backup-and-restore.md).
 Keep a record of local edits to supplied files. The release replaces shipped pages and definitions.
 A shipped Library item keeps its local edits or deletion when its supplied definition is unchanged.
 
@@ -208,7 +217,7 @@ then update the sites. The update script takes the following steps.
 3. Copies the site's settings and files created through Umbraco into the staged application. A conflict with a newly shipped file stops the update.
 4. Moves the previous application to `.apphost/backups/`, installs the new application and replaces the deployment inventory. If this switch is interrupted, keep the site stopped and run the updater again.
 
-You can also copy the new application files over the stopped site and start Umbraco directly. Startup compares the incoming release with the installed release. A due reinstall begins automatically. Use the working folder from the previous installation so AppHost can inspect the site’s exports. The default `ExportOnSave` is `All`. Before the update, check **Settings → Health Check → AppHost → uSync export coverage**. If it lists missing pages or media, run a full export in the previous build and check again.
+You can also copy the new application files over the stopped site and start Umbraco directly. Startup compares the incoming release with the installed release. A due reinstall begins automatically. Use the working folder from the previous installation so AppHost can inspect the site’s exports. The default `ExportOnSave` is `All`, and AppHost writes any export that is missing while the site runs (`UmbracoAppHost:ExportMissing`, on by default). **Settings → Health Check → AppHost → uSync export coverage** lists what is still missing. `update-site.ps1` refuses to update a site with missing exports, because the new build would stop at its first start. `-SkipExportCheck` updates anyway.
 
 To rehearse on a copy, set `UmbracoAppHost:Upgrade:ReportOnly` to `true`, start the incoming build and read `.apphost/upgrade/inspection.json`. Give the copy its own copy of the database, and change its connection strings, before you start it. Disable report mode for the actual reinstall. The deployment script’s `-WhatIf` checks files before deployment.
 
@@ -216,7 +225,14 @@ Each start decides from the CMS database what to do: the release recorded in `ap
 
 The account export is kept, encrypted, in `appHostInstallation` until the upgrade completes. AppHost drops Umbraco's tables and deletes its migration rows. On the first boot Umbraco installs fresh CMS tables and uSync imports the composed working folder. The built-in administrator keeps its sign-in, and any configured BreakGlass credentials apply. The site opens after accounts, access rules, application content and unpublished changes have been restored. A page with a draft keeps its published version for visitors and its draft for editors. If AppHost cannot publish that version again, it leaves the page unpublished rather than showing the draft, logs its name and lists it under **UnpublishedPages** in the uSync export coverage health check.
 
-On a site that uses AppHost's own SQLite database, AppHost copies the database to `.apphost/database-backups/Umbraco-<time>.sqlite.db` before the drop. The copy holds password hashes and two-factor secrets unencrypted. Delete it once the upgrade is verified, or keep it under the site's backup policy.
+The addresses that Umbraco remembers for renamed and moved pages keep redirecting. Background jobs wait until the upgrade is complete. What an upgrade does not carry across:
+
+- the earlier versions of a page. Its published version and its draft stay.
+- the recycle bins.
+- the audit trail.
+- the notifications that editors asked for on a page.
+
+Before the drop, AppHost copies an SQLite database to `.apphost/database-backups/Umbraco-<time>.sqlite.db`. The copy holds password hashes and two-factor secrets unencrypted. Delete it once the upgrade is verified, or keep it under the site's backup policy. On SQL Server it takes a copy-only backup in the server's own backup folder when the site's account may do that. When it may not, the start stops before it changes anything and shows a code. Back up the database, set `UmbracoAppHost:Upgrade:BackupTaken` to that code and start the site again. The code belongs to that release. `always` leaves the backups to you from then on.
 
 To reinstall the current release, for example after deleting a required page, stop the site and run the following statement. On SQL Server use the site's database account, or qualify the table with that account's default schema. Start the site afterward.
 
@@ -251,6 +267,7 @@ Back up the stopped instance as above, rebuild the host project with the new rel
 |---|---|
 | `deployment/test-sites.ps1` | Publishes a build, or takes `-Build`. Creates two sites in a temporary folder, starts both, updates one, checks what the update keeps and refreshes, and starts the updated site. Run from the checkout, it then rehearses a release: it publishes a second build with one changed dictionary text, updates the site with it, and checks that the started site shows the new text. |
 | `deployment/test-update-recovery.ps1` | Stops copies of `update-site.ps1` at each rename of an update and of its recovery, using small generated builds and no `dotnet`, and checks that the next run installs the new build with the site's own uSync files and that `reset.ps1` refuses and changes nothing while an update's journal exists. |
+| `deployment/test-iis.ps1 -OutputRoot <new folder>` | Needs IIS and an elevated prompt. Sets up a site with `setup-iis.ps1`, checks Windows sign-in and the pool, makes a backup, restores it and updates the site. CI runs it. |
 | `deployment/test-startup.ps1 -Project <project file> -ContentRoot <temporary folder> -Reset` | Starts a built host over HTTP on a separate instance and runs the reset script against it. |
 | `deployment/test-downstream.ps1` | Creates a project that references the library in a temporary folder, with its own export, template, data source and paper report. Starts it without the samples, delivers a changed library view and definition through a rebuild and `refresh-definitions.ps1`, then resets the instance. |
 

@@ -83,15 +83,17 @@ jobs:
       contents: write
       pull-requests: write
 
-  release:
-    name: Pack and publish
+  # A test run that was cancelled or cut short is no pass. Only a run that the steps above left out on purpose may be missing.
+  pack:
+    name: Pack
     needs: [passed, test]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    if: >-
+      ${{ !cancelled() && (!inputs.test || needs.passed.result == 'success')
+      && (needs.test.result == 'success' || (needs.test.result == 'skipped' && (!inputs.test || needs.passed.outputs.run))) }}
     runs-on: windows-latest
     timeout-minutes: 30
-    permissions:
-      contents: write
-      id-token: write
+    outputs:
+      versions: ${{ steps.version.outputs.versions }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -132,9 +134,40 @@ jobs:
           ./Migrations/Tests/Test-Package.ps1 $package
           ./Migrations/Tests/Test-PackageInstall.ps1 $package
 
-      - name: Publish
-        uses: auroris/AurorisNet.Build/actions/publish@main
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          versions: ${{ steps.version.outputs.versions }}
-          dry-run: ${{ inputs.dry-run }}
+          name: packages
+          path: |
+            artifacts/packages/*.nupkg
+            artifacts/packages/*.snupkg
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job with the rights to publish. It builds nothing, so no restored package runs beside those rights.
+  publish:
+    name: Publish
+    needs: pack
+    if: ${{ !cancelled() && needs.pack.result == 'success' && !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: nuget
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: artifacts/packages
+
+      # Proves which commit and workflow built the packages: gh attestation verify <package> --repo auroris/AurorisNet.Umbraco.AppHost.
+      # nuget.org adds its own signature to a package, so the proof fits the copies on the GitHub release.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: artifacts/packages/*.nupkg
+
+      - uses: auroris/AurorisNet.Build/actions/publish@main
+        with:
+          versions: ${{ needs.pack.outputs.versions }}
           notes: ${{ inputs.notes }}
