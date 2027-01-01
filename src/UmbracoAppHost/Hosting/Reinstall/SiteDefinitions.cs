@@ -21,10 +21,20 @@ public sealed class SiteDefinitions(BlockGridAllowances allowances, IEventAggreg
     {
         if (notification.RuntimeLevel != RuntimeLevel.Run) return;
         var upgrade = services.GetRequiredService<ReinstallUpgrade>();
-        upgrade.VerifyFirstImport(services);
-        await allowances.ApplyAsync(ct);
-        await events.PublishAsync(new DefinitionsReadyNotification(upgrade.InstalledUmbraco), ct);
-        await upgrade.FinishAsync(services, ct);
+        try
+        {
+            upgrade.VerifyFirstImport(services);
+            await allowances.ApplyAsync(ct);
+            await events.PublishAsync(new DefinitionsReadyNotification(upgrade.InstalledUmbraco), ct);
+            await upgrade.FinishAsync(services, ct);
+        }
+        catch (Exception error) when (upgrade.FirstInstallation && !ct.IsCancellationRequested)
+        {
+            services.GetRequiredService<ILogger<SiteDefinitions>>().LogCritical(error, "The first installation of this site did not finish. {Remedy}",
+                ReinstallPlugin.StartAgain(services.GetService<AppHostInstance>()?.Root));
+            throw;
+        }
+        services.GetRequiredService<StartupGate>().Installed();
     }
 }
 
@@ -43,7 +53,11 @@ internal sealed class ReinstallNotifications(ReinstallUpgrade upgrade, Reinstall
 }
 
 /// <summary>Registered after every composer and plugin. Umbraco calls these handlers in that order, so the applications' own installers have run.</summary>
-internal sealed class ApplicationsStarted(ReinstallUpgrade upgrade, IServiceProvider services) : INotificationAsyncHandler<UmbracoApplicationStartedNotification>
+internal sealed class ApplicationsStarted(ReinstallUpgrade upgrade, StartupGate gate, IServiceProvider services) : INotificationAsyncHandler<UmbracoApplicationStartedNotification>
 {
-    public Task HandleAsync(UmbracoApplicationStartedNotification notification, CancellationToken ct) => upgrade.PublishWaitingAsync(services, ct);
+    public async Task HandleAsync(UmbracoApplicationStartedNotification notification, CancellationToken ct)
+    {
+        await upgrade.PublishWaitingAsync(services, ct);
+        gate.Started();
+    }
 }

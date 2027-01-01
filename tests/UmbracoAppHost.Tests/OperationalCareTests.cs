@@ -122,6 +122,7 @@ public sealed class OperationalCareTests
             Directory.CreateDirectory(Path.Combine(state, "database-backups"));
             for (var i = 0; i < 6; i++) Directory.CreateDirectory(Path.Combine(state, "backups", $"old-{i}"));
             File.WriteAllText(Path.Combine(state, "database-backups", "Umbraco-20261203.sqlite.db"), "db");
+            File.WriteAllText(Path.Combine(state, "usync-coverage.json"), """{ "checkedUtc": "2026-12-31T08:00:00Z", "missing": 2, "examples": ["Media: diagrams"] }""");
             File.WriteAllText(Path.Combine(app, "Live.dll"), "live");
             File.WriteAllText(Path.Combine(app, "LeftoverPlugin.dll"), "stale");
             File.WriteAllText(Path.Combine(state, "instance.json"), """
@@ -167,6 +168,7 @@ public sealed class OperationalCareTests
             Assert.Contains("unattended-password", codes);
             Assert.Contains("unencrypted-db-backups", codes);
             Assert.Contains("app-backups", codes);
+            Assert.Contains("Media: diagrams", Assert.Single(postureReport.Alerts, alert => alert.Code == "usync-coverage").Message);
             Assert.Contains("hosting-debug", codes);
             Assert.Contains("uncommitted-build", codes);
             Assert.Contains("stale-dlls", codes);

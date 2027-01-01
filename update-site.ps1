@@ -7,7 +7,9 @@ param(
     [string] $Project,
     [string] $Assembly,
     [string[]] $MsBuildProperties = @(),
-    [ValidateRange(0, 100)] [int] $KeepBackups = 5
+    [ValidateRange(0, 100)] [int] $KeepBackups = 5,
+    # Updates although the site has pages or media that an upgrade could not carry over. The new build then stops at its first start.
+    [switch] $SkipExportCheck
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'deployment/SiteTools.ps1')
@@ -36,6 +38,15 @@ function Assert-CompatibleBuild($State, $Incoming) {
     if (([version]$Incoming.umbraco).Major -ne ([version]$State.umbraco).Major) { throw 'A major Umbraco upgrade needs its own migration plan before it is installed.' }
 }
 
+# The running site checks its working uSync folder after each start and once a day.
+function Assert-CompleteExports([string] $SiteRoot) {
+    $path = Get-SafePath $SiteRoot '.apphost/usync-coverage.json'
+    if (![IO.File]::Exists($path)) { Write-Warning 'The installed build has not checked its uSync exports. Check Settings > Health Check > AppHost > uSync export coverage before an update.'; return }
+    $coverage = Read-JsonFile $path
+    if ($coverage.missing -eq 0) { return }
+    throw "$($coverage.missing) items have no uSync export, so the new build would stop at its first start: $(@($coverage.examples | Select-Object -First 5) -join '; '). Start the site, run a full export in Settings > uSync, restart it and update again. -SkipExportCheck updates anyway."
+}
+
 $siteRoot = (Resolve-Path -LiteralPath $Site).Path
 $statePath = Get-SafePath $siteRoot '.apphost/instance.json'
 $pending = Get-SafePath $siteRoot '.apphost/pending-update'
@@ -43,6 +54,7 @@ if (![IO.File]::Exists($statePath)) { throw "Not a site created by new-site.ps1:
 if ($WhatIfPreference) {
     if ([IO.Directory]::Exists($pending)) { throw 'An update was interrupted. Run update-site.ps1 without -WhatIf to recover it.' }
     $state = Get-InstalledState $siteRoot
+    if (!$SkipExportCheck) { Assert-CompleteExports $siteRoot }
     if ($Build -or [IO.File]::Exists((Join-Path $PSScriptRoot build.json))) {
         $published = Resolve-Build $PSScriptRoot $Build $Project $Assembly $MsBuildProperties
         Assert-CompatibleBuild $state $published.Manifest
@@ -58,6 +70,7 @@ try {
     try { Write-JsonFile $ownerPath ([ordered]@{ pid = $PID; process = 'update-site.ps1'; machine = [Environment]::MachineName; startedUtc = [DateTimeOffset]::UtcNow.ToString('O') }) } catch { }
     Resolve-PendingUpdate $siteRoot
     $state = Get-InstalledState $siteRoot
+    if (!$SkipExportCheck) { Assert-CompleteExports $siteRoot }
     $app = Get-SafePath $siteRoot app
     foreach ($path in @($state.appFiles.Keys | Where-Object { $_ -match '\.(dll|exe)$' })) {
         $probe = [IO.File]::Open((Get-SafePath $app $path), [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)

@@ -9,6 +9,7 @@ using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Infrastructure.Migrations.Notifications;
+using Umbraco.Cms.Infrastructure.Services;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using UmbracoAppHost.Hosting;
 using UmbracoAppHost.Themes;
@@ -154,6 +155,9 @@ public static class UmbracoAppHostExtensions
             .AddNotificationAsyncHandler<uSyncImportingItemNotification, AppBlocksDefinitionImport>()
             // Run application installers after uSync has imported the combined first-boot folder.
             .AddNotificationAsyncHandler<UmbracoApplicationStartingNotification, SiteDefinitions>();
+        builder.Services.AddSingleton<StartupGate>();
+        AppHostServices.Decorate<IDistributedJobService>(builder.Services, (jobs, services) =>
+            new HeldDistributedJobs(jobs, services.GetRequiredService<StartupGate>()));
 
         // The companion constructor sets AppBlocksDb. Start with an unset store so an explicit
         // choice of that same connection in configuration or a Configure callback is preserved.
@@ -228,7 +232,7 @@ public static class UmbracoAppHostExtensions
             var themes = app.Services.GetServices<ThemeLibrary>();
             try
             {
-                await ReinstallPlugin.PrepareAsync(app, instance.Root, instance.ManagedSqliteFile is not null, hostExport, themes, folder =>
+                await ReinstallPlugin.PrepareAsync(app, instance.Root, hostExport, themes, folder =>
                 {
                     var check = new AppHostStartupReport();
                     InstanceConfiguration.CheckWritableDirectory(folder, "the uSync folder", check);
@@ -237,7 +241,9 @@ public static class UmbracoAppHostExtensions
             }
             catch (ReinstallFailure error)
             {
-                throw new StartupFailure(new(error.Description, error.Remedy), error.Message, error.InnerException ?? error);
+                var remedy = app.Services.GetRequiredService<ReinstallUpgrade>().FirstInstallation
+                    ? $"{error.Remedy} {ReinstallPlugin.StartAgain(instance.Root)}" : error.Remedy;
+                throw new StartupFailure(new(error.Description, remedy), error.Message, error.InnerException ?? error);
             }
             var upgrade = app.Services.GetService<ReinstallUpgrade>();
             var mode = upgrade is null ? "Normal start"

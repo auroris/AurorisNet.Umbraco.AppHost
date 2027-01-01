@@ -42,7 +42,7 @@ internal static partial class ReinstallFiles
                     """;
                 var kinds = new Dictionary<Guid, string> {
                     [UmbracoObjectTypes.Document.GetGuid()] = "Content", [UmbracoObjectTypes.Media.GetGuid()] = "Media",
-                    [UmbracoObjectTypes.Element.GetGuid()] = "Element" };
+                    [UmbracoObjectTypes.Element.GetGuid()] = "Element", [UmbracoObjectTypes.DocumentBlueprint.GetGuid()] = "Content" };
                 await using var rows = await cmd.ExecuteReaderAsync(ct);
                 while (await rows.ReadAsync(ct))
                     if (kinds.TryGetValue(rows.GetGuid(2), out var kind))
