@@ -11,6 +11,14 @@ updates:
     schedule:
       interval: weekly
       day: friday
+    # A release that turns out to be harmful is usually withdrawn within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
+      # Our own packages, and the Umbraco releases that these follow, arrive in the week they are published.
+      exclude:
+        - "AurorisNet.*"
+        - "Umbraco.Cms*"
+        - "uSync*"
     ignore:
       # Patch and minor updates only. A new major version is rarely compatible (a package's next major usually needs the
       # next .NET), so it waits for a deliberate upgrade.
@@ -50,6 +58,9 @@ updates:
     schedule:
       interval: weekly
       day: friday
+    # A release that turns out to be harmful is usually withdrawn within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns:
