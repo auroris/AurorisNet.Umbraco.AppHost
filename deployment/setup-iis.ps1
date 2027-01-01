@@ -347,16 +347,16 @@ if ($PublicUrl) {
     if (Test-Path -LiteralPath $instanceJsonPath -PathType Leaf) {
         if ($PSCmdlet.ShouldProcess($instanceJsonPath, "Set Umbraco:CMS:WebRouting:UmbracoApplicationUrl = '$trimmedUrl'")) {
             $json = Get-Content -LiteralPath $instanceJsonPath -Raw | ConvertFrom-Json
-            if (!($json.PSObject.Properties.Name -contains 'Umbraco')) {
+            if (!($json.PSObject.Properties['Umbraco'])) {
                 $json | Add-Member -NotePropertyName 'Umbraco' -NotePropertyValue (New-Object PSObject)
             }
-            if (!($json.Umbraco.PSObject.Properties.Name -contains 'CMS')) {
+            if (!($json.Umbraco.PSObject.Properties['CMS'])) {
                 $json.Umbraco | Add-Member -NotePropertyName 'CMS' -NotePropertyValue (New-Object PSObject)
             }
-            if (!($json.Umbraco.CMS.PSObject.Properties.Name -contains 'WebRouting')) {
+            if (!($json.Umbraco.CMS.PSObject.Properties['WebRouting'])) {
                 $json.Umbraco.CMS | Add-Member -NotePropertyName 'WebRouting' -NotePropertyValue (New-Object PSObject)
             }
-            if ($json.Umbraco.CMS.WebRouting.PSObject.Properties.Name -contains 'UmbracoApplicationUrl') {
+            if ($json.Umbraco.CMS.WebRouting.PSObject.Properties['UmbracoApplicationUrl']) {
                 $json.Umbraco.CMS.WebRouting.UmbracoApplicationUrl = $trimmedUrl
             } else {
                 $json.Umbraco.CMS.WebRouting | Add-Member -NotePropertyName 'UmbracoApplicationUrl' -NotePropertyValue $trimmedUrl

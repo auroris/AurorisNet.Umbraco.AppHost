@@ -2,7 +2,9 @@
 @using AurorisNet.AppBlocks.Publishing
 @inject UmbracoAppHost.Authentication.SiteVisitor Visitor
 @model AurorisNet.AppBlocks.Blocks.AppBlockView
-@inject Umbraco.Cms.Web.Common.Hosting.IBackOfficePathGenerator BackOffice
+@inject Umbraco.Cms.Web.Common.UmbracoHelper Texts
+@inject Microsoft.Extensions.Logging.ILogger<MemberSignInBlock> Log
+@using Microsoft.Extensions.Logging
 @using Umbraco.Cms.Web.Common.Models
 @using Umbraco.Cms.Web.Website.Controllers
 @using IdentityServer.Sso
@@ -14,7 +16,7 @@
     Context.Response.Headers.CacheControl = "no-cache, no-store";
     var fieldId = "member-signin-" + Model.Block.ContentKey.ToString("N");
     var heading = Model.Block.Content.Value<string>("heading");
-    if (string.IsNullOrWhiteSpace(heading)) heading = "Sign in";
+    if (string.IsNullOrWhiteSpace(heading)) heading = Texts.GetDictionaryValueOrDefault("app-signin", "Sign in");
     var originalUrl = ViewContext.RouteData.Values.TryGetValue("returnUrl", out var routedReturnUrl)
         ? routedReturnUrl?.ToString() : Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString;
     var returnUrl = SsoLoginUrls.CleanReturnUrl(Context, originalUrl);
@@ -23,10 +25,18 @@
     var requiresTwoFactor = ViewData.TryGetTwoFactorProviderNames(out var twoFactorProviders);
     if (Model.Block.Content.Value<bool>("automaticSignIn") && Visitor.ShouldStartMemberSignIn(!ViewData.ModelState.IsValid || providerErrors.Length > 0, requiresTwoFactor))
     {
+        Visitor.CountAutomaticSignIn();
         Context.Response.Redirect(SsoLoginUrls.SurfaceAction(Url, nameof(MemberLoginController.Login), "MemberLogin", new { provider = Visitor.AutomaticProvider!.MemberScheme, returnUrl }));
         return;
     }
     var loginModel = new LoginModel();
+    foreach (var error in providerErrors) Log.LogWarning("Member sign-in was refused: {Error}", error);
+    // Only a known code has a text, so an address cannot put words of its own on this page.
+    var refusal = Visitor.Denied is { Length: < 40 } code && code.All(char.IsAsciiLetterLower) ? Texts.GetDictionaryValue("app-signin-refused-" + code) : null;
+    if (string.IsNullOrWhiteSpace(refusal) && (Visitor.Denied is not null || providerErrors.Length > 0))
+        refusal = Texts.GetDictionaryValueOrDefault("app-signin-refused-failed", "Automatic sign-in could not be completed.");
+    if (refusal is null && Visitor.SignInWasLost)
+        refusal = Texts.GetDictionaryValueOrDefault("app-signin-refused-cookies", "Your browser did not keep the sign-in. Close all its windows and try again.");
 }
 @if (Context.Items.TryAdd(typeof(MemberSignInBlock), true))
 {
@@ -41,30 +51,15 @@
                 <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
             </svg>
         </span>
-        <h2>@(requiresTwoFactor ? "Verify your sign-in" : heading)</h2>
-        <p>@(requiresTwoFactor ? "Enter your security code to finish signing in." : "Use your application account to continue.")</p>
+        <h2>@(requiresTwoFactor ? Texts.GetDictionaryValueOrDefault("app-signin-verify", "Verify your sign-in") : heading)</h2>
     </header>
-    @if (Visitor.Denied is not null || providerErrors.Length > 0)
+    @if (!string.IsNullOrEmpty(refusal))
     {
-        <div class="app-signin-notice" role="status">
-            <strong>Automatic sign-in could not be completed</strong>
-            <p>Sign in below, or try your organization’s sign-in again.</p>
-            <details class="app-signin-details">
-                <summary>Sign-in details</summary>
-                @if (Visitor.Denied is not null)
-                {
-                    <p>@Visitor.Denied</p>
-                }
-                @foreach (var error in providerErrors)
-                {
-                    <p>@error</p>
-                }
-            </details>
-        </div>
+        <p class="app-signin-notice" role="status">@refusal</p>
     }
     @if (Visitor.IsBackOfficeUser)
     {
-        <p class="app-signin-notice">You’re signed in to the <a href="@BackOffice.BackOfficePath">backoffice</a>. Sign in with your member account to continue.</p>
+        <p class="app-signin-notice">@Texts.GetDictionaryValueOrDefault("app-signin-backoffice", "Your backoffice sign-in does not open this page. Sign in with your member account.")</p>
     }
     @if (requiresTwoFactor)
     {
@@ -72,14 +67,17 @@
         {
             using (Html.BeginUmbracoForm<UmbTwoFactorLoginController>("Verify2FACode", new { returnUrl }, new { @class = "app-login-form", action = formUrl }))
             {
-                @Html.ValidationSummary(false, "", new { @class = "app-login-errors", role = "alert" })
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <p class="app-login-errors" role="alert">@Texts.GetDictionaryValueOrDefault("app-signin-code-invalid", "That code is not correct.")</p>
+                }
                 <input type="hidden" name="provider" value="@provider" />
                 <div class="app-login-field">
-                    <label>Security code for @provider
+                    <label>@string.Format(Texts.GetDictionaryValueOrDefault("app-signin-code", "Security code for {0}"), provider)
                         <input name="code" autocomplete="one-time-code" spellcheck="false" required />
                     </label>
                 </div>
-                <button type="submit" class="app-button app-signin-submit">Verify and sign in</button>
+                <button type="submit" class="app-button app-signin-submit">@Texts.GetDictionaryValueOrDefault("app-signin-code-send", "Verify")</button>
             }
         }
     }
@@ -87,23 +85,28 @@
     {
         using (Html.BeginUmbracoForm<UmbLoginController>("HandleLogin", new { RedirectUrl = returnUrl }, new { @class = "app-login-form", action = formUrl }))
         {
-            @Html.ValidationSummary(false, "", new { @class = "app-login-errors", role = "alert" })
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <p class="app-login-errors" role="alert">@Texts.GetDictionaryValueOrDefault("app-signin-invalid", "The username or password is not correct, or the account is locked.")</p>
+            }
             <div class="app-login-field">
-                <label for="@(fieldId)-username">Username</label>
+                <label for="@(fieldId)-username">@Texts.GetDictionaryValueOrDefault("app-signin-username", "Username")</label>
                 <input id="@(fieldId)-username" asp-for="@loginModel.Username" autocomplete="username" autocapitalize="none" spellcheck="false" required />
             </div>
             <div class="app-login-field">
-                <label for="@(fieldId)-password">Password</label>
+                <label for="@(fieldId)-password">@Texts.GetDictionaryValueOrDefault("app-signin-password", "Password")</label>
                 <div class="app-password-field">
                     <input id="@(fieldId)-password" asp-for="@loginModel.Password" autocomplete="current-password" required />
-                    <button type="button" class="app-password-toggle" aria-label="Show password" hidden>Show</button>
+                    <button type="button" class="app-password-toggle" aria-label="@Texts.GetDictionaryValueOrDefault("app-signin-show-password", "Show password")" hidden
+                            data-show="@Texts.GetDictionaryValueOrDefault("app-signin-show", "Show")" data-hide="@Texts.GetDictionaryValueOrDefault("app-signin-hide", "Hide")"
+                            data-show-label="@Texts.GetDictionaryValueOrDefault("app-signin-show-password", "Show password")" data-hide-label="@Texts.GetDictionaryValueOrDefault("app-signin-hide-password", "Hide password")">@Texts.GetDictionaryValueOrDefault("app-signin-show", "Show")</button>
                 </div>
             </div>
-            <button type="submit" class="app-button app-signin-submit">Sign in</button>
+            <button type="submit" class="app-button app-signin-submit">@Texts.GetDictionaryValueOrDefault("app-signin", "Sign in")</button>
         }
         if (Visitor.Providers.Count > 0)
         {
-            <div class="app-signin-divider"><span>or</span></div>
+            <div class="app-signin-divider"><span>@Texts.GetDictionaryValueOrDefault("app-signin-or", "or")</span></div>
             <div class="app-signin-providers">
                 @foreach (var provider in Visitor.Providers)
                 {
@@ -111,7 +114,7 @@
                     {
                         <input type="hidden" name="provider" value="@provider.MemberScheme">
                         <input type="hidden" name="returnUrl" value="@returnUrl">
-                        <button type="submit" class="app-button app-signin-provider">Sign in with @provider.DisplayName</button>
+                        <button type="submit" class="app-button app-signin-provider">@string.Format(Texts.GetDictionaryValueOrDefault("app-signin-with", "Sign in with {0}"), provider.DisplayName)</button>
                     }
                 }
             </div>
