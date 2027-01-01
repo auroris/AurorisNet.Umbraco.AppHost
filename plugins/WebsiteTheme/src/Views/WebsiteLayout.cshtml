@@ -29,7 +29,7 @@
         <meta name="dcterms.creator" content="@(Model.WriterName(UserService))" />
         <meta name="dcterms.modified" content="@(pageUpdateDate.ToString("s"))" />
     }
-    <title>@(showPage ? Model.PageTitle() : site.NavigationTitle())</title>
+    <title>@AppHostPage.Title(showPage || Context.Response.StatusCode == 404 ? Model : site, Context)</title>
     <link rel="stylesheet" href="~/dist/css/site.css" asp-append-version="true" nonce="@AppPageAssets.Nonce(Context)" />
     @AppHostPage.RenderPageHeaders(Context)
 </head>

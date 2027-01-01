@@ -168,7 +168,7 @@ public sealed class OperationalCareTests
             Assert.Contains("unattended-password", codes);
             Assert.Contains("unencrypted-db-backups", codes);
             Assert.Contains("app-backups", codes);
-            Assert.Contains("Media: diagrams", Assert.Single(postureReport.Alerts, alert => alert.Code == "usync-coverage").Message);
+            Assert.Contains("Media: diagrams", Assert.Single(postureReport.Alerts, alert => alert.Code == "usync-coverage").Detail);
             Assert.Contains("hosting-debug", codes);
             Assert.Contains("uncommitted-build", codes);
             Assert.Contains("stale-dlls", codes);

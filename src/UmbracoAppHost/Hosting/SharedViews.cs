@@ -69,8 +69,7 @@ internal static class SharedViews
 
     /// <summary>
     /// Writes each view name's winning version: this library's first, then each theme library's in order, so the last that ships
-    /// a name wins, as a later library overrides an earlier one. Deciding first writes an overridden view at most once, so a start
-    /// neither rewrites it twice nor reports it rewritten when the folder already holds the winner.
+    /// a name wins, and then the site's own. An edit made in the backoffice stays until the winning version itself changes.
     /// </summary>
     internal static void EnsureTemplates(string root, ILogger logger, IEnumerable<IFileProvider> sources, IFileProvider? site = null)
     {
@@ -79,40 +78,40 @@ internal static class SharedViews
         var winners = new Dictionary<string, IFileInfo>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in sources.SelectMany(files => files.GetDirectoryContents("Views"))
             .Where(file => !file.IsDirectory && file.Name.EndsWith(".cshtml", StringComparison.OrdinalIgnoreCase)))
-            winners[file.Name] = file;
-        var rewritten = new List<string>();
-        foreach (var file in winners.Values)
-        {
-            var path = Path.Combine(root, "Views", file.Name);
-            if (site?.GetFileInfo("Views/" + file.Name).Exists == true) continue;
-            var exists = File.Exists(path);
-            // A host may add its own usings to the imports.
-            if (exists && (file.Name.Equals(Imports, StringComparison.OrdinalIgnoreCase) || Text(File.ReadAllText(path)) == Text(Read(file)))) continue;
-            WriteAtomic(path, file.CreateReadStream, overwrite: exists);
-            if (exists) rewritten.Add(file.Name);
-        }
-        if (site is not null) SeedSiteViews(site, "Views", root);
-        if (rewritten.Count > 0)
-            logger.LogInformation("Rewrote the views the library ships that differed in {Views}: {Names}.",
-                Path.Combine(root, "Views"), string.Join(", ", rewritten));
+            winners["Views/" + file.Name] = file;
+        // A host may add its own usings to the imports.
+        if (File.Exists(Path.Combine(root, "Views", Imports))) winners.Remove("Views/" + Imports);
+        if (site is not null) AddSiteViews(site, "Views", winners);
+        var edited = winners.Where(view => Supply(view.Value, root, view.Key)).Select(view => view.Key).ToList();
+        if (edited.Count > 0)
+            logger.LogWarning("An update replaced these views in {Root}, which had been edited there: {Names}. Put the changes back if they are still needed.",
+                root, string.Join(", ", edited));
     }
 
-    // A changed deployment updates its templates. An unchanged deployment preserves backoffice edits.
-    private static void SeedSiteViews(IFileProvider site, string directory, string root)
+    private static void AddSiteViews(IFileProvider site, string directory, Dictionary<string, IFileInfo> winners)
     {
         foreach (var file in site.GetDirectoryContents(directory))
         {
             var relative = directory + "/" + file.Name;
-            if (file.IsDirectory) { SeedSiteViews(site, relative, root); continue; }
-            if (!relative.EndsWith(".cshtml", StringComparison.OrdinalIgnoreCase)) continue;
-            var target = Path.Combine(root, relative);
-            var stamp = Path.Combine(root, ".source", relative + ".sha256");
-            using var source = file.CreateReadStream();
-            var digest = Convert.ToHexString(SHA256.HashData(source));
-            if (File.Exists(target) && File.Exists(stamp) && File.ReadAllText(stamp) == digest) continue;
-            WriteAtomic(target, file.CreateReadStream, overwrite: true);
-            WriteAtomic(stamp, () => new MemoryStream(Encoding.ASCII.GetBytes(digest)), overwrite: true);
+            if (file.IsDirectory) AddSiteViews(site, relative, winners);
+            else if (relative.EndsWith(".cshtml", StringComparison.OrdinalIgnoreCase)) winners[relative] = file;
         }
+    }
+
+    /// <summary>Writes a view when it is new or its source changed since it was last written here. True when that replaced an edit.</summary>
+    private static bool Supply(IFileInfo source, string root, string relative)
+    {
+        static string Digest(string view) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Text(view))));
+        var target = Path.Combine(root, relative);
+        var stamp = Path.Combine(root, ".source", relative + ".sha256");
+        var shipped = Digest(Read(source));
+        var supplied = File.Exists(stamp) ? File.ReadAllText(stamp) : null;
+        var exists = File.Exists(target);
+        if (exists && supplied == shipped) return false;
+        var current = exists ? Digest(File.ReadAllText(target)) : null;
+        if (current != shipped) WriteAtomic(target, source.CreateReadStream, overwrite: exists);
+        WriteAtomic(stamp, () => new MemoryStream(Encoding.ASCII.GetBytes(shipped)), overwrite: true);
+        return current is not null && current != shipped && supplied is not null && current != supplied;
     }
 
     private static void WriteAtomic(string target, Func<Stream> openSource, bool overwrite)

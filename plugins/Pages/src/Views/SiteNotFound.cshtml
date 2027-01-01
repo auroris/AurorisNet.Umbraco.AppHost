@@ -1,0 +1,27 @@
+@using System.Globalization
+@using UmbracoAppHost.Website
+@inject Umbraco.Cms.Core.Services.Navigation.IDocumentNavigationQueryService NavigationQueryService
+@inject Umbraco.Cms.Core.Services.Navigation.IPublishedContentStatusFilteringService PublishedStatusFilteringService
+@inject Umbraco.Cms.Core.Services.ITemplateService TemplateService
+@inject Umbraco.Cms.Core.Services.ILanguageService Languages
+@inject UmbracoAppHost.Themes.SiteThemeCatalog Themes
+@inherits UmbracoViewPage
+@{
+    Layout = (await Themes.ResolveForAsync(Model, NavigationQueryService, PublishedStatusFilteringService, TemplateService)).PageLayout;
+    string Text(string key, string culture, string fallback)
+        => Umbraco.GetDictionaryValue(key, CultureInfo.GetCultureInfo(culture)) is { Length: > 0 } text ? text : fallback;
+    // Only an address below a language's own domain says which language its visitor reads.
+    var cultures = UmbracoContext.PublishedRequest?.Domain?.Culture is { } known ? [known] : (await Languages.GetAllAsync()).Select(language => language.IsoCode).ToArray();
+    AppHostPage.SetTitle(Context, string.Join(" / ", cultures.Select(culture => Text("app-not-found", culture, "Page not found")).Distinct()));
+}
+@foreach (var culture in cultures)
+{
+    var home = Model.Url(culture);
+    <section lang="@culture">
+        <h1>@Text("app-not-found", culture, "Page not found")</h1>
+        @if (home != "#")
+        {
+            <p><a href="@home">@Text("app-home", culture, "Home page")</a></p>
+        }
+    </section>
+}
