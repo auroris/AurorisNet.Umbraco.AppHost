@@ -183,6 +183,8 @@ internal static class AppHostSiteStatus
             report.AddAlert("info", "https-redirect", "HTTP-to-HTTPS redirection is disabled",
                 "UmbracoApplicationUrl uses HTTPS, but UmbracoAppHost:RedirectToHttps is false. Enable it in instance.json if the site also accepts plain HTTP traffic.");
 
+        IisPoolSettings.AddAlerts(report);
+
         if (deployment is { Committed: false })
             report.AddAlert("warning", "uncommitted-build", "Running a build made from uncommitted source changes",
                 $"Build {deployment.Build} includes uncommitted changes from: {string.Join(", ", deployment.Sources.Where(s => s.WorkingTreeChanges).Select(s => s.Name))}.");

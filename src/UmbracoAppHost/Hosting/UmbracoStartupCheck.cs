@@ -19,7 +19,7 @@ internal sealed class UmbracoStartupCheck(CmsEnvironment cms, InstanceViews view
     {
         CheckFolder(() => cms.LocalTempPath, "Umbraco’s local cache folder (normally app/umbraco/Data/TEMP, selected by Umbraco:CMS:Hosting:LocalTempStorageLocation)", report);
         CheckFolder(() => cms.TemporaryFileUploadPath, "Umbraco’s temporary upload folder (normally app/umbraco/Data/TEMP/TemporaryFile, set by Umbraco:CMS:Hosting:TemporaryFileUploadLocation)", report);
-        CheckFolder(() => logs.LogDirectory, "Umbraco’s log folder (normally app/umbraco/Logs, set by Umbraco:CMS:Logging:Directory)", report);
+        CheckFolder(() => logs.LogDirectory, "Umbraco’s log folder (normally data/logs in the instance, set by Umbraco:CMS:Logging:Directory)", report);
         CheckFolder(() => Path.Combine(views.Root, "Views"), "the instance Views folder", report);
 
         foreach (var validator in validators)

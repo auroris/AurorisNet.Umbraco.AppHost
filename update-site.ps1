@@ -122,7 +122,7 @@ try {
     }
     Write-Host "Installed build $($incoming.id). The previous application is in $backup"
     Write-UncommittedWarning $incoming
-    foreach ($helper in @('setup-iis.ps1', 'site-status.ps1', 'default.htm', 'README-INSTALL.txt')) {
+    foreach ($helper in @('setup-iis.ps1', 'backup-site.ps1', 'site-status.ps1', 'default.htm', 'README-INSTALL.txt')) {
         $helperSource = Join-Path $PSScriptRoot ('deployment/' + $helper)
         if (Test-Path -LiteralPath $helperSource -PathType Leaf) { Copy-Item -LiteralPath $helperSource -Destination $siteRoot -Force }
     }

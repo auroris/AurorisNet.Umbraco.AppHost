@@ -14,6 +14,11 @@ public static class AppHostStartup
     public static async Task RunAsync<THost>(string[] args, CancellationToken cancellationToken = default)
         where THost : IUmbracoAppHost
     {
+        if (SiteBackup.Run(args, Console.Out, Console.Error) is { } exitCode)
+        {
+            Environment.ExitCode = exitCode;
+            return;
+        }
         WebApplicationBuilder? builder = null;
         AppHostInstance? instance = null;
         WebApplication? app = null;
