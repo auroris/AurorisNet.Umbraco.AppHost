@@ -189,7 +189,8 @@ public sealed class MemberSignInHttpTests
         Assert.Equal(HttpStatusCode.Redirect, unavailable.StatusCode);
         Assert.StartsWith(destination + "&sso-local=1", unavailable.Headers.Location!.OriginalString);
         var notice = await Page(browser, unavailable.Headers.Location.OriginalString);
-        Assert.Contains("Automatic sign-in could not be completed.", notice);
+        // A later single sign-on release names this reason.
+        Assert.Matches("Automatic sign-in (could not be completed|is unavailable right now)\\.", notice);
         Assert.DoesNotContain("The identity server is unavailable", notice);
         // Two automatic tries left this browser anonymous, so its next visit shows the form and says why.
         using (var third = await browser.GetAsync(destination, TestContext.Current.CancellationToken))
@@ -197,7 +198,9 @@ public sealed class MemberSignInHttpTests
             Assert.Equal(HttpStatusCode.OK, third.StatusCode);
             Assert.Contains("Your browser did not keep the sign-in.", await third.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }
-        // An address cannot put its own words on the page.
+        // A code chooses the text, and an address cannot put its own words on the page.
+        Assert.Contains("You are in no group that can sign in to this site.", await Page(browser, destination + "&sso-local=1&sso-denied=No%20group&sso-denied-code=nogroup"));
+        Assert.Contains("Automatic sign-in could not be completed.", await Page(browser, destination + "&sso-local=1&sso-denied=Other&sso-denied-code=somethingnew"));
         Assert.DoesNotContain("Call the help desk", await Page(browser, destination + "&sso-local=1&sso-denied=Call%20the%20help%20desk"));
         provider.Unavailable = false;
 

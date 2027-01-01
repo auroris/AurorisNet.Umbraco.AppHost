@@ -28,3 +28,8 @@
 {"Kind":"Dictionary","Key":"911ff253-bb31-5c60-9620-0b0686791ce8","Alias":"app-signin-verify","FirstRelease":"1.0.0-Current"}
 {"Kind":"Dictionary","Key":"5828f898-ce3c-56f4-a07a-c1a02ed1b4ae","Alias":"app-signin-with","FirstRelease":"1.0.0-Current"}
 {"Kind":"Dictionary","Key":"d4c64aae-86f1-546e-9d83-6e52db579b41","Alias":"app-signin","FirstRelease":"1.0.0-Current"}
+{"Kind":"Dictionary","Key":"fb71ddbe-d38f-5c74-a9e9-9aeb945a0568","Alias":"app-signin-refused-administrator","FirstRelease":"1.0.0-Current"}
+{"Kind":"Dictionary","Key":"70383c1c-c719-5103-9e44-1dc7f5f9f6e0","Alias":"app-signin-refused-domain","FirstRelease":"1.0.0-Current"}
+{"Kind":"Dictionary","Key":"62fe91d2-7148-58ff-b710-1374f1d4706a","Alias":"app-signin-refused-noaccount","FirstRelease":"1.0.0-Current"}
+{"Kind":"Dictionary","Key":"dee1fe50-8505-5295-9d44-eb85c34e2690","Alias":"app-signin-refused-nogroup","FirstRelease":"1.0.0-Current"}
+{"Kind":"Dictionary","Key":"4b9e4615-f31c-50fe-b8de-5de9e1731190","Alias":"app-signin-refused-notlinked","FirstRelease":"1.0.0-Current"}

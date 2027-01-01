@@ -86,6 +86,10 @@ public sealed class SiteVisitor(IMemberManager memberManager, SsoProviderCatalog
     public string? Denied =>
         httpContextAccessor.HttpContext?.Request.Query[SsoRefusal.DeniedParameter].ToString() is { Length: > 0 } reason ? reason : null;
 
+    /// <summary>The refusal's code, for a text in the visitor's language. Single sign-on 1.1.0 and earlier send none.</summary>
+    public string? DeniedCode =>
+        httpContextAccessor.HttpContext?.Request.Query["sso-denied-code"].ToString() is { Length: > 0 } code ? code : null;
+
     /// <summary>Shares the identity lookup across callers in the current request.</summary>
     public Task<SiteVisitor> ResolveAsync()
     {

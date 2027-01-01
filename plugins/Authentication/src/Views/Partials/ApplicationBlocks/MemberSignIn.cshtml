@@ -33,7 +33,7 @@
     var loginModel = new LoginModel();
     foreach (var error in providerErrors) Log.LogWarning("Member sign-in was refused: {Error}", error);
     // Only a known code has a text, so an address cannot put words of its own on this page.
-    var refusal = Visitor.Denied is { Length: < 40 } code && code.All(char.IsAsciiLetterLower) ? Texts.GetDictionaryValue("app-signin-refused-" + code) : null;
+    var refusal = Visitor.DeniedCode is { Length: < 40 } code && code.All(char.IsAsciiLetterLower) ? Texts.GetDictionaryValue("app-signin-refused-" + code) : null;
     if (string.IsNullOrWhiteSpace(refusal) && (Visitor.Denied is not null || providerErrors.Length > 0))
         refusal = Texts.GetDictionaryValueOrDefault("app-signin-refused-failed", "Automatic sign-in could not be completed.");
     if (refusal is null && Visitor.SignInWasLost)

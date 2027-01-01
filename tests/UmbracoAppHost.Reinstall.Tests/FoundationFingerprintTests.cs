@@ -36,11 +36,11 @@ public sealed class FoundationFingerprintTests
         Assert.DoesNotContain(release.Manifest.Items, item => item.Alias == "appForm");
         Assert.Contains(release.Manifest.Items, item => item.Alias == "appPeoplePicker");
         Assert.Contains(release.Manifest.Items, item => item.Alias == "appPageLinkCard");
-        Assert.Equal(152, release.Manifest.RegisteredKeys.Length);
-        Assert.Equal("39b73e29de482ce6e5d74003d0998b25a734bb23bc95038b3339314afa10d57e", Digest(release.Manifest.RegisteredKeys));
-        Assert.Equal(131, release.Manifest.Items.Length);
-        Assert.Equal("c0527a01948498b5b3b19eb657c6ef3f552f0bc66fa7543639a70ef1d4255b93", Digest(release.Manifest.Items));
-        Assert.Equal("b79b9996006377b2b25c7d70fa04d0a2739bdf70c6a46148c913005a9a3e862d", release.Fingerprint);
+        Assert.Equal(157, release.Manifest.RegisteredKeys.Length);
+        Assert.Equal("d6ffe768c52851fc5ac74953cf63ef96a625d8e2c0519fa251d641ad8a696894", Digest(release.Manifest.RegisteredKeys));
+        Assert.Equal(136, release.Manifest.Items.Length);
+        Assert.Equal("65bda1b1175b28201de51e53b566236ecaf8653bc02cb707bf0d5fdf2914da2f", Digest(release.Manifest.Items));
+        Assert.Equal("dd954f89de7a75c70d33f01124450c4244ba73dcffda2178a01b72467732a435", release.Fingerprint);
     }
 
     [Theory]
