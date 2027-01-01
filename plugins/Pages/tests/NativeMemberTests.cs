@@ -32,6 +32,7 @@ public sealed class NativeMemberTests
                 var person = await Visitor.GetAsync();
             }
             <p>@(person.IsMember ? person.UserName : "anonymous-visitor")</p>
+            <p>@Umbraco.GetDictionaryValueOrDefault("greeting", "no greeting")</p>
             """;
         Assert.True((await templates.CreateAsync("Native member", "NativeMember", body, Constants.Security.SuperUserKey)).Success);
         var template = (await templates.GetAsync("NativeMember"))!;
@@ -62,5 +63,17 @@ public sealed class NativeMemberTests
         Assert.Contains("native-member", await personalized.Content.ReadAsStringAsync(cancellation));
         Assert.True(personalized.Headers.CacheControl?.NoStore);
         Assert.Null(personalized.Headers.ETag);
+
+        // A visitor who holds the page gets a text that was changed outside it.
+        await Task.Delay(TimeSpan.FromSeconds(2), cancellation);
+        using var current = await publicClient.GetAsync("/", cancellation);
+        publicClient.DefaultRequestHeaders.IfNoneMatch.Add(current.Headers.ETag!);
+        using (var unchanged = await publicClient.GetAsync("/", cancellation)) Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+        var language = (await services.GetRequiredService<ILanguageService>().GetAllAsync()).First();
+        Assert.True((await services.GetRequiredService<IDictionaryItemService>().CreateAsync(
+            new DictionaryItem("greeting") { Translations = [new DictionaryTranslation(language, "changed greeting")] }, Constants.Security.SuperUserKey)).Success);
+        using var changed = await publicClient.GetAsync("/", cancellation);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Contains("changed greeting", await changed.Content.ReadAsStringAsync(cancellation));
     }
 }
