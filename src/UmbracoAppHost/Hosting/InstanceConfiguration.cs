@@ -87,6 +87,8 @@ internal static class InstanceConfiguration
                 // AppBlocks keeps its files here too. A host that configured its own folder keeps it.
                 ["AppBlocks:DataRoot"] = builder.Configuration["AppBlocks:DataRoot"] ?? data,
                 ["Umbraco:CMS:Global:UmbracoMediaPhysicalRootPath"] = media,
+                // An update replaces the application folder, and its logs would go with it.
+                ["Umbraco:CMS:Logging:Directory"] = builder.Configuration["Umbraco:CMS:Logging:Directory"] ?? Path.Combine(data, "logs"),
                 ["uSync:Settings:RootFolder"] = USyncRootFolder(working, builder.Environment.ContentRootPath),
             });
             var database = Path.Combine(data, "Umbraco.sqlite.db");

@@ -111,6 +111,7 @@ public static class UmbracoAppHostExtensions
         var foundation = registrations.Select(registration => ThemeLibrary.For(registration.Plugin.GetType())).Distinct().ToArray();
         ReinstallPlugin.Register(builder, managed, new ReinstallBaseline(foundation), AppBlocksDefinitionImport.Skipped);
         SharedViews.Configure(builder.Services);
+        builder.Services.AddSingleton<SiteHealthEndpoint>();
         // Umbraco initializes publication state before uSync imports, so installation needs a
         // default language. Further languages and their settings come from the saved export.
         builder.Services.Configure<InstallDefaultDataSettings>(Umbraco.Cms.Core.Constants.Configuration.NamedOptions.InstallDefaultData.Languages,
@@ -286,6 +287,7 @@ public static class UmbracoAppHostExtensions
             {
                 u.UseBackOfficeEndpoints();
                 u.UseWebsiteEndpoints();
+                SiteHealthEndpoint.Map(u.EndpointRouteBuilder, app.Configuration);
                 foreach (var registration in registrations) registration.Plugin.ConfigureEndpoints(u);
                 configureEndpoints?.Invoke(u);
             });

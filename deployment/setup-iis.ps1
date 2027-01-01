@@ -5,14 +5,23 @@
 .DESCRIPTION
     Windows PowerShell 5.1 compatible so it can run directly on a stock Windows Server without
     installing PowerShell 7 or cloning any Git repositories. Run from an elevated prompt.
+
+    Every IIS setting goes into applicationHost.config. The application's web.config belongs to the build, and
+    update-site.ps1 refuses to update an application whose files were changed.
+.PARAMETER AppFolder
+    The folder beneath -SiteRoot that holds the published application.
+.PARAMETER RecycleAt
+    When the application pool restarts each day, in the server's time. It replaces IIS's recycle every 29 hours.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [string] $SiteRoot = $PSScriptRoot,
+    [string] $AppFolder = 'app',
     [string] $IisSite = 'Default Web Site',
     [string] $ApplicationPath = '/',
     [string] $AppPool,
     [string] $PublicUrl,
+    [ValidatePattern('^([01]?\d|2[0-3]):[0-5]\d$')] [string] $RecycleAt = '03:00',
     [switch] $SkipWindowsAuth,
     [switch] $SkipUnblock,
     [switch] $CheckOnly
@@ -41,12 +50,23 @@ function Write-CheckResult([string] $Status, [string] $Area, [string] $Message) 
 }
 
 $root = Resolve-FullPath $SiteRoot
-$appDir = Join-Path $root 'app'
+$appDir = Join-Path $root $AppFolder
 if (!(Test-Path -LiteralPath $appDir -PathType Container)) {
-    throw "No 'app' folder found under '$root'. Pass -SiteRoot pointing to the unzipped site folder (the parent of 'app')."
+    throw "No '$AppFolder' folder found under '$root'. Pass -SiteRoot pointing to the unzipped site folder (the parent of '$AppFolder')."
 }
 
-$instanceJsonPath = Join-Path $root 'instance.json'
+# The application's settings say where its data lives. A site made by new-site.ps1 keeps it beside app.
+$instanceRoot = $root
+$appSettingsPath = Join-Path $appDir 'appsettings.json'
+if (Test-Path -LiteralPath $appSettingsPath -PathType Leaf) {
+    try { $appSettings = Get-Content -LiteralPath $appSettingsPath -Raw | ConvertFrom-Json }
+    catch { throw "Could not read $appSettingsPath to find the InstanceRoot. $($_.Exception.Message)" }
+    if ($appSettings.PSObject.Properties['InstanceRoot'] -and $appSettings.InstanceRoot) {
+        $instanceRoot = Resolve-FullPath ([IO.Path]::Combine($appDir, [string]$appSettings.InstanceRoot))
+    }
+}
+
+$instanceJsonPath = Join-Path $instanceRoot 'instance.json'
 if (!$AppPool) {
     if (Test-Path -LiteralPath $instanceJsonPath -PathType Leaf) {
         try {
@@ -65,6 +85,7 @@ $failures = 0
 Write-Host "AppHost IIS Setup" -ForegroundColor Cyan
 Write-Host "  Site root       : $root"
 Write-Host "  Physical path   : $appDir"
+Write-Host "  Instance data   : $instanceRoot"
 Write-Host "  IIS site / path : $IisSite$normalizedAppPath"
 Write-Host "  App pool        : $AppPool"
 Write-Host ""
@@ -104,6 +125,21 @@ if (Test-Path -LiteralPath $iisDll -PathType Leaf) {
 } else {
     Write-CheckResult 'FAIL' 'IIS' 'IIS Management tools are not installed (Microsoft.Web.Administration.dll missing).'
     $failures++
+}
+
+if (!$SkipWindowsAuth) {
+    if (Test-Path -LiteralPath (Join-Path $env:windir 'System32\inetsrv\authsspi.dll') -PathType Leaf) {
+        Write-CheckResult 'OK' 'Windows Auth' 'The IIS Windows Authentication feature is installed.'
+    } else {
+        Write-CheckResult 'FAIL' 'Windows Auth' 'The IIS Windows Authentication feature is not installed. Install Web-Windows-Auth, or pass -SkipWindowsAuth for a site without Windows sign-in.'
+        $failures++
+    }
+}
+# The site starts with the pool only when this feature sends the first request.
+if (Test-Path -LiteralPath (Join-Path $env:windir 'System32\inetsrv\warmup.dll') -PathType Leaf) {
+    Write-CheckResult 'OK' 'Application Initialization' 'The IIS Application Initialization feature is installed.'
+} else {
+    Write-CheckResult 'WARN' 'Application Initialization' 'Not installed, so after a restart the site and its scheduled publishing wait for the first visitor. Install Web-AppInit.'
 }
 
 # 3. Check Mark-of-the-Web (Zone.Identifier) on extracted files
@@ -148,10 +184,10 @@ if (!$SkipUnblock -and $blockedFiles.Count -gt 0) {
 
 # 5. Ensure required folders exist
 $writableFolders = @(
-    (Join-Path $root 'data'),
-    (Join-Path $root 'media'),
-    (Join-Path $root 'uSync'),
-    (Join-Path $root '.apphost'),
+    (Join-Path $instanceRoot 'data'),
+    (Join-Path $instanceRoot 'media'),
+    (Join-Path $instanceRoot 'uSync'),
+    (Join-Path $instanceRoot '.apphost'),
     (Join-Path $appDir 'umbraco')
 )
 foreach ($folder in $writableFolders) {
@@ -167,19 +203,18 @@ Add-Type -Path $iisDll
 $manager = New-Object Microsoft.Web.Administration.ServerManager
 try {
     $pool = $manager.ApplicationPools[$AppPool]
-    if (!$pool) {
-        if ($PSCmdlet.ShouldProcess("IIS AppPool '$AppPool'", 'Create application pool (No Managed Code, LoadUserProfile=True, DisallowOverlappingRotation=True)')) {
-            $pool = $manager.ApplicationPools.Add($AppPool)
-            $pool.ManagedRuntimeVersion = ''
-            $pool.ProcessModel.LoadUserProfile = $true
-            $pool.Recycling.DisallowOverlappingRotation = $true
-        }
-    } else {
-        if ($PSCmdlet.ShouldProcess("IIS AppPool '$AppPool'", 'Configure No Managed Code, LoadUserProfile=True, DisallowOverlappingRotation=True')) {
-            $pool.ManagedRuntimeVersion = ''
-            $pool.ProcessModel.LoadUserProfile = $true
-            $pool.Recycling.DisallowOverlappingRotation = $true
-        }
+    if ($PSCmdlet.ShouldProcess("IIS AppPool '$AppPool'", "Create or configure: No Managed Code, LoadUserProfile=True, DisallowOverlappingRotation=True, StartMode=AlwaysRunning, no idle timeout, daily recycle at $RecycleAt")) {
+        if (!$pool) { $pool = $manager.ApplicationPools.Add($AppPool) }
+        $pool.ManagedRuntimeVersion = ''
+        $pool.ProcessModel.LoadUserProfile = $true
+        # Two workers cannot hold one instance, so the old one stops before the new one starts.
+        $pool.Recycling.DisallowOverlappingRotation = $true
+        # IIS stops an idle pool after 20 minutes and recycles it every 29 hours, and scheduled publishing stops with it.
+        $pool['startMode'] = 'AlwaysRunning'
+        $pool.ProcessModel.IdleTimeout = [TimeSpan]::Zero
+        $pool.Recycling.PeriodicRestart.Time = [TimeSpan]::Zero
+        $pool.Recycling.PeriodicRestart.Schedule.Clear()
+        [void]$pool.Recycling.PeriodicRestart.Schedule.Add([TimeSpan]::Parse($RecycleAt))
     }
 
     $siteEntry = $manager.Sites[$IisSite]
@@ -199,6 +234,9 @@ try {
             $existingApp.ApplicationPoolName = $AppPool
         }
     }
+    if ($PSCmdlet.ShouldProcess("$IisSite$normalizedAppPath", 'Start the application with its pool (preloadEnabled)')) {
+        $existingApp['preloadEnabled'] = $true
+    }
 
     $appLocation = $IisSite + $normalizedAppPath.TrimEnd('/')
     if ($PSCmdlet.ShouldProcess($appLocation, 'Pass application error responses through IIS')) {
@@ -212,44 +250,61 @@ try {
     $manager.Dispose()
 }
 
-# 7. Configure Anonymous Auth at app root and scope Windows Auth exclusively to /connect/authorize
+# 7. Anonymous and Windows Authentication on the application, without Windows challenges under /umbraco
+#
+# The ASP.NET Core Module reads whether Windows Authentication is on once, for the application itself. With it off there,
+# no page can sign anyone in with Windows, whatever a path beneath the application says. The embedded identity server
+# challenges only at /connect/authorize; under /umbraco Umbraco owns the Authorization header, so IIS stays out of it.
 if (!$SkipWindowsAuth) {
+    $authPrefix = 'system.webServer/security/authentication/'
+    $umbracoLocation = "$appLocation/umbraco"
+
+    # An earlier version of this script wrote these two settings into the application's web.config, where they would
+    # override the ones below.
+    $webConfigPath = Join-Path $appDir 'web.config'
+    if (Test-Path -LiteralPath $webConfigPath -PathType Leaf) {
+        $webConfig = New-Object Xml.XmlDocument
+        $webConfig.PreserveWhitespace = $true
+        $webConfig.Load($webConfigPath)
+        $stale = @($webConfig.SelectNodes("//security/authentication/windowsAuthentication[translate(@enabled, 'FALSE', 'false') = 'false']"))
+        if ($stale.Count -gt 0) { $stale += @($webConfig.SelectNodes('//security/authentication/anonymousAuthentication[@enabled]')) }
+        if ($stale.Count -gt 0 -and $PSCmdlet.ShouldProcess($webConfigPath, 'Remove authentication settings, which belong in applicationHost.config')) {
+            foreach ($element in $stale) {
+                $element.RemoveAttribute('enabled')
+                # An element this leaves empty goes too, so the file holds what the build shipped.
+                while ($element -and !@($element.SelectNodes('*')).Count -and $element.LocalName -in @('anonymousAuthentication', 'windowsAuthentication', 'authentication', 'security', 'system.webServer')) {
+                    $parent = $element.ParentNode
+                    [void]$parent.RemoveChild($element)
+                    $element = $parent
+                }
+            }
+            $webConfig.Save($webConfigPath)
+            Write-CheckResult 'WARN' 'web.config' 'Removed authentication settings that override IIS. If update-site.ps1 reports that web.config was changed, copy web.config from the installed build over it.'
+        }
+    }
+
     $manager = New-Object Microsoft.Web.Administration.ServerManager
     try {
-        $web = $manager.GetWebConfiguration($IisSite, $normalizedAppPath)
-        $authPrefix = 'system.webServer/security/authentication/'
-        $anonSection = $web.GetSection($authPrefix + 'anonymousAuthentication')
-        $winSection = $web.GetSection($authPrefix + 'windowsAuthentication')
-        if (!$winSection) {
-            Write-CheckResult 'WARN' 'Windows Auth' 'IIS Windows Authentication feature is not installed. Re-run with -SkipWindowsAuth or install Web-Windows-Auth.'
-        } else {
-            $appLocationPrefix = $IisSite + $normalizedAppPath.TrimEnd('/')
-            $umbracoLocation = "$appLocationPrefix/umbraco"
-            $ssoLocation = "$appLocationPrefix/connect/authorize"
-            if ($PSCmdlet.ShouldProcess($ssoLocation, 'Enable Anonymous Auth on app, disable Windows Auth at app root and /umbraco, and enable Windows Auth only on /connect/authorize')) {
-                $anonSection['enabled'] = $true
-                $winSection['enabled'] = $false
-                $config = $manager.GetApplicationHostConfiguration()
-                $config.GetSection($authPrefix + 'anonymousAuthentication', $umbracoLocation)['enabled'] = $true
-                $config.GetSection($authPrefix + 'windowsAuthentication', $umbracoLocation)['enabled'] = $false
-                $config.GetSection($authPrefix + 'anonymousAuthentication', $ssoLocation)['enabled'] = $true
-                $config.GetSection($authPrefix + 'windowsAuthentication', $ssoLocation)['enabled'] = $true
-
-                $source = @($web.GetSection('system.webServer/handlers').GetCollection() | Where-Object { $_['name'] -eq 'aspNetCore' })
-                if ($source.Count -eq 1 -and $source[0]['modules'] -eq 'AspNetCoreModuleV2') {
-                    foreach ($childLocation in @($umbracoLocation, $ssoLocation)) {
-                        $handlers = $config.GetSection('system.webServer/handlers', $childLocation).GetCollection()
-                        $target = @($handlers | Where-Object { $_['name'] -eq 'aspNetCore' })
-                        $mapping = if ($target.Count) { $target[0] } else { $handlers.CreateElement('add') }
-                        foreach ($attribute in @('name', 'path', 'verb', 'modules', 'resourceType', 'requireAccess', 'preCondition')) {
-                            $mapping[$attribute] = $source[0][$attribute]
-                        }
-                        if (!$target.Count) { [void]$handlers.AddAt(0, $mapping) }
-                    }
-                }
-                $manager.CommitChanges()
-                Write-CheckResult 'OK' 'IIS Authentication' "Configured Anonymous Auth on $IisSite$normalizedAppPath and scoped Windows SSO to $ssoLocation."
+        if ($PSCmdlet.ShouldProcess($appLocation, 'Enable Anonymous and Windows Authentication, and turn Windows challenges off under /umbraco')) {
+            $config = $manager.GetApplicationHostConfiguration()
+            foreach ($location in @($appLocation, $umbracoLocation)) {
+                $config.GetSection($authPrefix + 'anonymousAuthentication', $location)['enabled'] = $true
+                $config.GetSection($authPrefix + 'windowsAuthentication', $location)['enabled'] = $location -eq $appLocation
             }
+            # A path with settings of its own must keep the application's handler, or IIS can answer it with StaticFile
+            # and return 404 before ASP.NET Core sees the request.
+            $source = @($manager.GetWebConfiguration($IisSite, $normalizedAppPath).GetSection('system.webServer/handlers').GetCollection() | Where-Object { $_['name'] -eq 'aspNetCore' })
+            if ($source.Count -eq 1 -and $source[0]['modules'] -eq 'AspNetCoreModuleV2') {
+                $handlers = $config.GetSection('system.webServer/handlers', $umbracoLocation).GetCollection()
+                $target = @($handlers | Where-Object { $_['name'] -eq 'aspNetCore' })
+                $mapping = if ($target.Count) { $target[0] } else { $handlers.CreateElement('add') }
+                foreach ($attribute in @('name', 'path', 'verb', 'modules', 'resourceType', 'requireAccess', 'preCondition')) {
+                    $mapping[$attribute] = $source[0][$attribute]
+                }
+                if (!$target.Count) { [void]$handlers.AddAt(0, $mapping) }
+            }
+            $manager.CommitChanges()
+            Write-CheckResult 'OK' 'IIS Authentication' "Enabled Anonymous and Windows Authentication on $appLocation, without Windows challenges under /umbraco."
         }
     } finally {
         $manager.Dispose()
@@ -278,8 +333,8 @@ if (Test-Path -LiteralPath $instanceJsonPath -PathType Leaf) {
         Invoke-Icacls $instanceJsonPath "${identity}:R"
     }
 } else {
-    if ($PSCmdlet.ShouldProcess($root, "Grant Modify (this folder only) to '$identity' so first start can create instance.json")) {
-        Invoke-Icacls $root "${identity}:M"
+    if ($PSCmdlet.ShouldProcess($instanceRoot, "Grant Modify (this folder only) to '$identity' so first start can create instance.json")) {
+        Invoke-Icacls $instanceRoot "${identity}:M"
     }
 }
 Write-CheckResult 'OK' 'Permissions' "Applied NTFS permissions for $identity."
