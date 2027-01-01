@@ -155,9 +155,15 @@ Leave `ASPNETCORE_FORWARDEDHEADERS_ENABLED` unset so ASP.NET Core does not apply
 
 ### Check that the site is up
 
-`/healthz` answers `200 Healthy` while Umbraco runs and its database answers, and `503` otherwise.
+`/healthz` answers `200 Healthy` while the site serves pages and its database answers, and `503` otherwise.
 It needs no sign-in and says nothing else. Point a monitor at it. `UmbracoAppHost:HealthPath` moves it, and an empty value
 removes it.
+
+### Compression and browser caching
+
+AppHost compresses scripts, stylesheets and other text files itself, so IIS needs no compression feature for them. It does not compress
+pages, whose size could then give away what they hold. A file whose address has a version, as `asp-append-version="true"`
+writes it, stays in the browser for a year, because a changed file gets another address.
 
 ### If the browser shows “Site startup stopped”
 

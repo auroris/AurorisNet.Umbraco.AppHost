@@ -2,16 +2,17 @@ using System.Data.Common;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration.Models;
+using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Services;
 
 namespace UmbracoAppHost.Hosting;
 
 /// <summary>
-/// <c>/healthz</c> for a monitor or a load balancer: 200 and <c>Healthy</c> when Umbraco runs and its database answers,
+/// <c>/healthz</c> for a monitor or a load balancer: 200 and <c>Healthy</c> when Umbraco serves pages and its database answers,
 /// and 503 otherwise. It is open to everyone, so it says nothing more, and it asks the database at most once every ten
 /// seconds however often it is called. <c>UmbracoAppHost:HealthPath</c> moves it, and an empty value removes it.
 /// </summary>
-internal sealed class SiteHealthEndpoint(IRuntimeState runtime, IOptionsMonitor<ConnectionStrings> database, TimeProvider clock, ILogger<SiteHealthEndpoint> logger)
+internal sealed class SiteHealthEndpoint(IRuntimeState runtime, IContentRoutingReadiness content, IOptionsMonitor<ConnectionStrings> database, TimeProvider clock, ILogger<SiteHealthEndpoint> logger)
 {
     internal const string PathSetting = "UmbracoAppHost:HealthPath", DefaultPath = "/healthz";
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(10);
@@ -32,7 +33,8 @@ internal sealed class SiteHealthEndpoint(IRuntimeState runtime, IOptionsMonitor<
 
     internal async Task<bool> IsHealthyAsync(CancellationToken ct)
     {
-        if (runtime.Level != RuntimeLevel.Run) return false;
+        // Umbraco answers every page with 503 until it has read the published content.
+        if (runtime.Level != RuntimeLevel.Run || !content.IsReady) return false;
         await gate.WaitAsync(ct);
         try
         {

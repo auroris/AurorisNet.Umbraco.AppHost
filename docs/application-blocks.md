@@ -87,6 +87,29 @@ The **Code** tab's CSS and JavaScript apply to the page and to every page beneat
 written from the outermost ancestor down to the page, followed by the page's CSS and JavaScript
 blocks. Page content is not inherited.
 
+### Page titles
+
+A page that shows one record or item names it in the browser's title. Call this from the block's or the page's view:
+
+```cshtml
+@{ UmbracoAppHost.Website.AppHostPage.SetTitle(Context, record.Title); }
+```
+
+A theme's layout writes `AppHostPage.Title(Model, Context)`, which is that text, or else the page's own title.
+
+### Addresses that do not exist
+
+The **Page not found** template (`SiteNotFound`) answers an unknown address in the site's own theme, in the language of the address. An
+address without a language, such as an old bookmark, gets every language. A page selected in Umbraco's
+`Umbraco:CMS:Content:Error404Collection` is used instead. A failed request shows a plain page in English and French, outside
+Development. Ship `wwwroot/error-500.html` to replace it. It must not depend on the site, and `{base}` in it becomes the site's path.
+
+### Site map
+
+`/sitemap.xml` lists the public pages in each language they are published in. Pages that show a visitor the sign-in form, or
+lead elsewhere, stay out. Register an `ISiteMapContributor` to leave out more or to add the addresses of an application's
+records. A site's own `/sitemap.xml` route or file is used instead.
+
 ### Protect a branch
 
 Use Umbraco **Public Access** on the application's Web Site to choose the member groups, the
@@ -125,6 +148,10 @@ use Umbraco's language fallback by default, so a value missing in French comes f
 read that names its own `Fallback` keeps it. A fallback language that itself falls back
 continues the chain. A page published in none of the chain's languages returns 404, and drafts
 stay unpublished in every language.
+
+The bundled themes mark such a page's content with its real language, for screen readers, and say above it that the page is not
+available in the visitor's language (`app-not-translated` in the dictionary). A theme gets both from
+`SiteLanguages.ServedFrom(Model)`, and the links to a page's other languages from `SiteLanguages.OthersAsync(Model)`.
 
 The rules follow the language settings: change **Fall back to** in **Settings → Languages**, and
 routes, navigation and values follow on the next request.

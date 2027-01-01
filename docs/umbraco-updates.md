@@ -16,6 +16,8 @@ A site project can raise Umbraco itself. It is the same change that the next App
 
    With central package management the version goes into `Directory.Packages.props`. A project that references
    `Umbraco.Cms.DevelopmentMode.Backoffice` itself needs the same version there.
+   When restore stops with `NU1107`, an older companion package still names a highest Umbraco release. Reference the
+   package that the message names directly too, at the same version.
 2. Restore and check that every `Umbraco.Cms` package shows the new version:
 
    ```powershell
