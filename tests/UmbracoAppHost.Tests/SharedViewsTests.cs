@@ -55,15 +55,33 @@ public sealed class SharedViewsTests
             Assert.Equal("only first", File.ReadAllText(Path.Combine(views, "OnlyFirst.cshtml")));
             Assert.Equal("@using Host", File.ReadAllText(Path.Combine(views, "_ViewImports.cshtml")));
             Assert.Equal("own", File.ReadAllText(Path.Combine(views, "Own.cshtml")));
-            // The overridden view was rewritten once, not once for each library that ships it.
-            Assert.EndsWith(": Shared.cshtml.", Assert.Single(logger.Messages));
+            // Nothing says that somebody edited the stale copy, so its replacement is no news.
+            Assert.Empty(logger.Messages);
 
             var written = Directory.GetFiles(views).ToDictionary(path => path, File.GetLastWriteTimeUtc);
             foreach (var path in written.Keys) File.SetLastWriteTimeUtc(path, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
             SharedViews.EnsureTemplates(site, logger, [first, second]);
-            Assert.Single(logger.Messages);
+            Assert.Empty(logger.Messages);
             Assert.All(Directory.GetFiles(views), path => Assert.Equal(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc), File.GetLastWriteTimeUtc(path)));
             Assert.Equal(written.Keys.Order(), Directory.GetFiles(views).Order());
+
+            // An edit stays over restarts, until the library ships another version of that view.
+            File.WriteAllText(Path.Combine(views, "Shared.cshtml"), "edited");
+            SharedViews.EnsureTemplates(site, logger, [first, second]);
+            Assert.Equal("edited", File.ReadAllText(Path.Combine(views, "Shared.cshtml")));
+            File.WriteAllText(Path.Combine(root.FullName, "first", "Views", "OnlyFirst.cshtml"), "only first, next version");
+            File.WriteAllText(Path.Combine(root.FullName, "second", "Views", "Shared.cshtml"), "second, next version");
+            SharedViews.EnsureTemplates(site, logger, [first, second]);
+            Assert.Equal("only first, next version", File.ReadAllText(Path.Combine(views, "OnlyFirst.cshtml")));
+            Assert.Equal("second, next version", File.ReadAllText(Path.Combine(views, "Shared.cshtml")));
+            var message = Assert.Single(logger.Messages);
+            Assert.Contains("Views/Shared.cshtml", message);
+            Assert.DoesNotContain("OnlyFirst", message);
+
+            // The site's own version of a name wins over every library's.
+            using var host = Library(Path.Combine(root.FullName, "host"), ("Shared.cshtml", "the site's"));
+            SharedViews.EnsureTemplates(site, logger, [first, second], host);
+            Assert.Equal("the site's", File.ReadAllText(Path.Combine(views, "Shared.cshtml")));
         }
         finally { root.Delete(recursive: true); }
     }

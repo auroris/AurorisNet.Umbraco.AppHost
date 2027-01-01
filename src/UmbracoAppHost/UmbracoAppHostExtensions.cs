@@ -113,6 +113,7 @@ public static class UmbracoAppHostExtensions
         ReinstallPlugin.Register(builder, managed, new ReinstallBaseline(foundation), AppBlocksDefinitionImport.Skipped);
         SharedViews.Configure(builder.Services);
         builder.Services.AddSingleton<SiteHealthEndpoint>();
+        SiteResponses.AddServices(builder.Services);
         // Umbraco initializes publication state before uSync imports, so installation needs a
         // default language. Further languages and their settings come from the saved export.
         builder.Services.Configure<InstallDefaultDataSettings>(Umbraco.Cms.Core.Constants.Configuration.NamedOptions.InstallDefaultData.Languages,
@@ -277,6 +278,7 @@ public static class UmbracoAppHostExtensions
                 throw new InvalidOperationException("Unset ASPNETCORE_FORWARDEDHEADERS_ENABLED when using UmbracoAppHost:ReverseProxy.");
             app.UseForwardedHeaders(ProxyHeaders(proxy));
         }
+        SiteResponses.Use(app);
         configureApp?.Invoke(app);
         if (app.Configuration.GetValue<bool>("UmbracoAppHost:RedirectToHttps"))
             app.UseHttpsRedirection();

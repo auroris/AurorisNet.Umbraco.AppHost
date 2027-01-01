@@ -11,6 +11,7 @@ using Microsoft.Extensions.FileProviders;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Routing;
 using UmbracoAppHost.Application;
 using UmbracoAppHost.Hosting;
 using UmbracoAppHost.Themes;
@@ -75,6 +76,9 @@ public sealed class PagesPlugin : IComposer, IAppHostPlugin
         builder.Services.AddScoped<IPagePreparation, PreparePage>();
         NavigationRefresh.Register(builder);
         builder.AddNotificationAsyncHandler<RoutingRequestNotification, WebsiteTemplateInheritance>();
+        // A site that registered a finder of its own keeps it.
+        if (builder.Services.LastOrDefault(service => service.ServiceType == typeof(IContentLastChanceFinder))?.ImplementationType == typeof(ContentFinderByConfigured404))
+            AppHostServices.Decorate<IContentLastChanceFinder>(builder.Services, (configured, services) => ActivatorUtilities.CreateInstance<NotFoundPage>(services, configured));
     }
 
     private sealed class PreparePage(PageDestination destination, NavigationUpdates updates) : IPagePreparation

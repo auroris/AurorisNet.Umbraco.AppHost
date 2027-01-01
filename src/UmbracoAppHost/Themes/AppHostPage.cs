@@ -28,7 +28,9 @@ public static class AppHostPage
         var site = page.SiteRoot(navigation, published);
 
         var preparation = new PagePreparation();
-        foreach (var contributor in services.GetServices<IPagePreparation>())
+        // A page that answers with an error, such as one the visitor may not open, leads nowhere else and is nobody's to keep.
+        if (context.Response.StatusCode >= 400) preparation.PreventCaching();
+        else foreach (var contributor in services.GetServices<IPagePreparation>())
         {
             await contributor.PrepareAsync(page, context, preparation);
             if (preparation.Redirect is { } location)
@@ -47,6 +49,17 @@ public static class AppHostPage
 
         return new(site, updateDate, ShouldShortCircuit: false);
     }
+
+    private const string TitleKey = "AppHost.PageTitle";
+
+    /// <summary>
+    /// Names what the page shows in the browser's title, for a page that shows one record or an error. Call it from a block or a
+    /// view: Razor renders them before the layout.
+    /// </summary>
+    public static void SetTitle(HttpContext context, string? title) => context.Items[TitleKey] = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
+
+    /// <summary>The title a block or view set for this request, or else the page's own.</summary>
+    public static string Title(IPublishedContent page, HttpContext context) => context.Items[TitleKey] as string ?? page.PageTitle();
 
     /// <summary>Renders any raw HTML <c>&lt;head&gt;</c> tags registered in <c>Context.Items["PageHeaders"]</c>.</summary>
     public static IHtmlContent RenderPageHeaders(HttpContext context)

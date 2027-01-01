@@ -26,7 +26,7 @@ namespace UmbracoAppHost.Tests;
 /// <summary>
 /// A downstream host end to end: the samples switched off, its own saved export (a Web Site root, a template with its
 /// view, a SQL data source and a paper report) imported beside the library's on first boot, and on the next start the
-/// views the library ships rewritten while the host's own view keeps its change.
+/// views, the library's and the host's own alike, keep their changes.
 /// </summary>
 [Collection("Umbraco hosts")]
 [OwnInstall]
@@ -65,7 +65,7 @@ public sealed class DownstreamHostTests
 
     [Fact]
     [ResetPublishedContentServices]
-    public async Task A_host_without_samples_imports_its_own_export_and_keeps_the_shipped_views_current()
+    public async Task A_host_without_samples_imports_its_own_export_and_keeps_changed_views()
     {
         var root = Directory.CreateTempSubdirectory("downstream-").FullName;
         var export = Directory.CreateTempSubdirectory("downstream-export-").FullName;
@@ -158,7 +158,7 @@ public sealed class DownstreamHostTests
         {
             try
             {
-                Assert.Equal(Text(Shipped("Views/ReportPage.cshtml")), Text(await File.ReadAllTextAsync(shippedView, TestContext.Current.CancellationToken)));
+                Assert.EndsWith(change, await File.ReadAllTextAsync(shippedView, TestContext.Current.CancellationToken));
                 Assert.EndsWith(change, await File.ReadAllTextAsync(reportView, TestContext.Current.CancellationToken));
             }
             finally { await app.StopAsync(TestContext.Current.CancellationToken); }
@@ -348,13 +348,4 @@ public sealed class DownstreamHostTests
             </Content>
             """);
     }
-
-    private static string Shipped(string path)
-    {
-        using var reader = new StreamReader(UmbracoAppHost.Themes.ThemeLibrary.For(typeof(UmbracoAppHost.Reports.ReportsPlugin)).Files.GetFileInfo(path).CreateReadStream());
-        return reader.ReadToEnd();
-    }
-
-    /// <summary>A view's text as <c>Get-TextHash</c> in <c>deployment/SiteTools.ps1</c> compares it.</summary>
-    private static string Text(string view) => view.TrimStart('﻿').Replace("\r\n", "\n").TrimEnd('\n');
 }

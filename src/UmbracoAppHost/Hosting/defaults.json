@@ -48,6 +48,9 @@
       "ExportAtStartup": "None"
     }
   },
+  "UmbNav": {
+    "DisableTelemetry": true
+  },
   "Attachments": {
     "MaxFileSize": 26214400,
     "AllowedExtensions": [],

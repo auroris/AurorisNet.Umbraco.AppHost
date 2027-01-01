@@ -16,7 +16,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@Model.PageTitle() - @application.NavigationTitle()</title>
+    <title>@AppHostPage.Title(Model, Context) - @application.NavigationTitle()</title>
     <link rel="stylesheet" href="~/dist/css/app.css" asp-append-version="true" nonce="@AppPageAssets.Nonce(Context)" />
     @AppHostPage.RenderPageHeaders(Context)
 </head>
@@ -27,7 +27,10 @@
         <partial name="App/Navigation" />
         <main class="app-main" id="main">
             <partial name="App/Breadcrumb" />
-            <h1 class="app-page-title">@Model.PageTitle()</h1>
+            @if (Context.Response.StatusCode < 400)
+            {
+                <h1 class="app-page-title">@Model.PageTitle()</h1>
+            }
             @RenderBody()
         </main>
     </div>
