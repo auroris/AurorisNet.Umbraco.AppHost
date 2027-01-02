@@ -50,7 +50,7 @@ The library's defaults for the `Attachments` section are:
 To choose the file store, set `Attachments:Connection` or set `Connection` with `Configure<AttachmentSettings>`.
 
 A removed file leaves the lists at once and stays in the database. To delete removed files,
-send `POST /umbraco/management/api/v1/attachments/purge` with the backoffice token of an
+send `POST /umbraco/management/api/v1/attachments/purge` with the sign-in cookie of an
 administrator. The optional body `{ "retentionDays": 30 }` replaces the configured retention.
 The answer gives the number of links, files and bytes deleted.
 

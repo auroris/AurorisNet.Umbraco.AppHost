@@ -17,6 +17,8 @@ using UmbracoAppHost.Hosting;
 using UmbracoAppHost.Themes;
 using uSync.BackOffice;
 using uSync.BackOffice.Configuration;
+using uSync.Core.Mapping;
+using uSync.Core.Mapping.Mappers;
 
 namespace UmbracoAppHost;
 
@@ -130,6 +132,9 @@ public static class UmbracoAppHostExtensions
             settings.ImportOnFirstBoot = configuration.GetValue("uSync:Settings:ImportOnFirstBoot", true);
             settings.FirstBootGroup = configuration["uSync:Settings:FirstBootGroup"] ?? "All";
         });
+        // It writes a member group as a number, which Umbraco no longer stores. A list of allowed groups then leaves the export
+        // empty, and a reinstall opens to every member what the list restricted. Without it uSync writes the groups' keys.
+        builder.WithCollectionBuilder<SyncValueMapperCollectionBuilder>().Remove<MemberGroupPickerMapper>();
         builder.Services.AddSingleton(provider => new StartupMaterializer(
             provider.GetRequiredService<IWebHostEnvironment>(),
             provider.GetRequiredService<InstanceViews>(),

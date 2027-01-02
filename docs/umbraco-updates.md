@@ -37,7 +37,7 @@ the packages or test it as you would test a release.
 
 ## Upgrading from 18
 
-A site's own project needs these changes. The site's data needs none: the first start reinstalls Umbraco from the
+A site's own project needs these changes. The site's data needs almost none: the first start reinstalls Umbraco from the
 site's exports and brings back its accounts, content, drafts and redirects, as [Update a site](deployment.md#update-a-site) describes.
 
 | On 18 | On 19 |
@@ -59,6 +59,9 @@ Check these in the project as well:
   change `EditorAlias` in them to the names above.
 - **Blocks that pages share.** Umbraco 19 caches a block's values by the block's key alone. Content that code or an export
   creates needs its own block keys on each page and in each language.
+
+- **Member groups.** AppHost on 18 leaves the member groups that an editor chose out of the export, such as who may read a data
+  source or see a block. Choose them again after the first start on 19, before visitors can reach the site.
 
 Update a site only when its export coverage health check is clean on 18, and rehearse on a copy of a site that is in use.
 

@@ -70,7 +70,8 @@ public sealed class SiteContentReinstallTests
                 Settings = { [USyncFiles.HostExportSetting] = export },
                 ConfigureBuilder = builder => builder.Services.AddSingleton<IDataProtectionProvider>(protection),
             };
-            Guid key;
+            Guid key, endpoint;
+            string group;
             await using (var first = await TestSite.StartAsync(options, ct))
             {
                 using var scope = first.CreateScope();
@@ -84,6 +85,11 @@ public sealed class SiteContentReinstallTests
                 var access = new PublicAccessEntry(page, contents.GetById(login)!, contents.GetById(denied)!, []);
                 access.AddRule("Site readers", Constants.Conventions.PublicAccess.MemberRoleRuleType);
                 Assert.True(services.GetRequiredService<IPublicAccessService>().Save(access).Success);
+                group = (await services.GetRequiredService<IMemberGroupService>().GetByNameAsync("Site readers"))!.Key.ToString();
+                var restricted = contents.Create("Restricted endpoint", Constants.System.Root, "apiEndpoint");
+                restricted.SetValue("readGroups", group);
+                Assert.True(contents.Save(restricted).Success);
+                endpoint = restricted.Key;
                 var handlers = services.GetRequiredService<ISyncHandlerFactory>()
                     .GetValidHandlers(new SyncHandlerOptions { Action = HandlerActions.Export });
                 var actions = await services.GetRequiredService<ISyncService>().ExportAsync(first.USyncFolder, handlers, null);
@@ -114,6 +120,8 @@ public sealed class SiteContentReinstallTests
             var rules = finalScope.ServiceProvider.GetRequiredService<IPublicAccessService>();
             var result = await rules.GetEntryByContentKeyWithoutAncestorsAsync(key);
             Assert.Equal("Site readers", Assert.Single(result.Result!.Rules).RuleValue);
+            var saved = finalScope.ServiceProvider.GetRequiredService<IContentService>().GetById(endpoint)!;
+            Assert.Equal(group, saved.GetValue<string>("readGroups"));
         }
         finally { DeleteTestSite(temp); }
     }
