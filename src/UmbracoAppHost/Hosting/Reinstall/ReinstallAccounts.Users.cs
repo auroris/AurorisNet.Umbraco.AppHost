@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Cache;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
@@ -56,10 +58,36 @@ internal static partial class ReinstallAccounts
                 await db.ExecuteAsync("DELETE FROM umbracoUser2UserGroup WHERE userId=@0", [user.Number("id")], ct);
             foreach (var row in data["UserGroups"]) await Insert(db, "umbracoUser2UserGroup", row, columns["umbracoUser2UserGroup"]);
             foreach (var row in data["Sections"]) await Insert(db, "umbracoUserGroup2App", row, columns["umbracoUserGroup2App"]);
+            await RestoreUmbraco19Columns(provider, db, data, ct);
             foreach (var row in data["Permissions"]) await Insert(db, "umbracoUserGroup2Permission", row, columns["umbracoUserGroup2Permission"]);
             await RestoreLogins(provider, data, users.Select(u => u.Key()).ToHashSet(), ct);
             provider.GetRequiredService<IKeyValueService>().SetValue("UmbracoAppHost.AdministratorMember", "Complete");
         });
+
+    /// <summary>
+    /// The rights that Umbraco 19 added to a user group. The groups of an older site get what Umbraco's own upgrade gives them: the
+    /// values that all languages share as the site's setting had it, and the document blueprints with the Settings section, which held them.
+    /// </summary>
+    private static async Task RestoreUmbraco19Columns(IServiceProvider provider, IUmbracoDatabase db, Archive data, CancellationToken ct)
+    {
+        foreach (var row in data.Optional(NewInUmbraco19))
+            await db.ExecuteAsync("UPDATE umbracoUserGroup SET hasAccessToInvariantForVariant=@0, startDocumentBlueprintId=@1 WHERE id=@2",
+                [row.Flag("hasAccessToInvariantForVariant"), row["startDocumentBlueprintId"] == "-1" ? Constants.System.Root : DBNull.Value, row.Number("id")], ct);
+        if (data.Tables.ContainsKey(NewInUmbraco19)) return;
+#pragma warning disable CS0618 // Umbraco reads the setting only to upgrade.
+        var everyGroup = provider.GetRequiredService<IOptions<ContentSettings>>().Value.AllowEditInvariantFromNonDefault;
+#pragma warning restore CS0618
+        foreach (var group in data["Groups"])
+        {
+            var id = group.Number("id");
+            var sections = data["Sections"].Where(row => row.Number("userGroupId") == id).Select(row => row.Text("app")).ToHashSet();
+            var settings = sections.Contains(Constants.Applications.Settings);
+            await db.ExecuteAsync("UPDATE umbracoUserGroup SET hasAccessToInvariantForVariant=@0, startDocumentBlueprintId=@1 WHERE id=@2",
+                [everyGroup || group.Flag("hasAccessToAllLanguages"), settings ? Constants.System.Root : DBNull.Value, id], ct);
+            if (settings && !sections.Contains(Constants.Applications.Library))
+                await db.ExecuteAsync("INSERT INTO umbracoUserGroup2App (userGroupId,app) VALUES (@0,@1)", [id, Constants.Applications.Library], ct);
+        }
+    }
 
     public static Task RestoreMemberGroupsAsync(IServiceProvider services, byte[] accounts, CancellationToken ct)
         => RestoreStage(services, accounts, ct, async (provider, _, data) =>

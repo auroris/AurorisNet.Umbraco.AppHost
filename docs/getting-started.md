@@ -88,7 +88,7 @@ The project file references the library in the checkout of this repository:
 ```xml
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <CompressionEnabled>false</CompressionEnabled>
@@ -201,7 +201,7 @@ elsewhere, pass its folder to every build, or set the property as an environment
 before starting Visual Studio:
 
 ```powershell
-dotnet build src\MyHost.Web -p:BreakGlassRoot=D:\src\AurorisNet.Umbraco.BreakGlass
+dotnet build src\MyHost.Web -p:AppBlocksRoot=D:\src\AurorisNet.Umbraco.AppBlocks
 ```
 
 Start the host from Visual Studio or with `dotnet run --project src\MyHost.Web`. The first start
@@ -295,7 +295,7 @@ message that names the mismatch.
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -390,8 +390,8 @@ that collection without parallelization.
 | `TestSite` member | Use |
 |---|---|
 | `CreateMember`, `CreateUserAsync`, `SetPasswordAsync`, `LinkWindowsIdentity` | Create accounts and link a Windows SID. |
-| `SignInMemberAsync`, `SignInBackOfficeAsync` | A client with the member cookie or the backoffice cookie. |
-| `SignInManagementApiAsync`, `SignInAsAdministratorAsync` | A client with a management API token. |
+| `SignInMemberAsync` | A client with the member cookie. |
+| `SignInBackOfficeAsync`, `SignInAsAdministratorAsync` | A client with the backoffice cookie, which also calls the management API. |
 | `Forms`, `Attachments`, `Tabular`, `Reports`, `DownloadPaperReportAsync` | Clients that call the block endpoints as the browser runtime does. |
 | `GetPageAsync`, `CreateClient`, `WaitForPublishedAsync`, `CreateScope`, `Services` | Pages, plain clients and the site's services. |
 | `Address`, `PathBase`, `ProjectFolder`, `InstanceRoot`, `DataRoot`, `USyncFolder` | Where the site runs and keeps its files. |

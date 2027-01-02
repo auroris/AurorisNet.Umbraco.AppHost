@@ -3,6 +3,7 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Services;
 using uSync.BackOffice;
+using uSync.BackOffice.Services;
 using uSync.Core;
 
 namespace UmbracoAppHost.Hosting;
@@ -93,7 +94,7 @@ internal static partial class ReinstallFiles
 }
 
 /// <summary>uSync logs first-boot failures and can complete the migration even when the import failed.</summary>
-internal sealed class ReinstallImportMonitor(ILogger<ReinstallImportMonitor> logger, string skippedImportMessage) : INotificationAsyncHandler<uSyncImportCompletedNotification>
+internal sealed class ReinstallImportMonitor(ISyncEventService uSync, ILogger<ReinstallImportMonitor> logger, string skippedImportMessage) : INotificationAsyncHandler<uSyncImportCompletedNotification>
 {
     private bool active;
     private bool completed;
@@ -104,6 +105,9 @@ internal sealed class ReinstallImportMonitor(ILogger<ReinstallImportMonitor> log
         failures.Clear();
         completed = false;
         active = true;
+        // AppBlocks installs its definitions before the import. Exporting them would replace the release's own files that wait for the
+        // import, such as the page grid's. uSync's import ends the pause.
+        uSync.Pause();
     }
 
     public Task HandleAsync(uSyncImportCompletedNotification notification, CancellationToken cancellationToken)

@@ -5,7 +5,7 @@
   </PropertyGroup>
   <Import Project="../../Migrations/Install.props" />
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -14,14 +14,11 @@
     <RazorCompileOnBuild>false</RazorCompileOnBuild>
     <RazorCompileOnPublish>false</RazorCompileOnPublish>
     <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
-    <!-- Virtual-path hosting and installation cookie isolation build from the sibling checkout until published on nuget.org. -->
-    <ApplicationVirtualPathFixRoot Condition="'$(ApplicationVirtualPathFixRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\AurorisNet.Umbraco.ApplicationVirtualPathFix</ApplicationVirtualPathFixRoot>
-    <UseApplicationVirtualPathFixSource Condition="'$(UseApplicationVirtualPathFixSource)' == ''">false</UseApplicationVirtualPathFixSource>
     <!-- App_Plugins and the login images must sit at the site root, not under /_content/UmbracoAppHost/. -->
     <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
     <PackageId>AurorisNet.Umbraco.AppHost</PackageId>
     <Title>App Host</Title>
-    <Description>Reusable Umbraco 18 foundation with AppBlocks, SSO, themes, virtual-path hosting and starter uSync definitions.</Description>
+    <Description>Reusable Umbraco 19 foundation with AppBlocks, SSO, themes, virtual-path hosting and starter uSync definitions.</Description>
     <PackageIcon>icon.png</PackageIcon>
   </PropertyGroup>
 
@@ -49,18 +46,17 @@
   <ItemGroup>
     <!-- Common to every site built on the base; a site gets these transitively. -->
     <PackageReference Include="Umbraco.Cms" />
-    <ProjectReference Include="$(ApplicationVirtualPathFixRoot)\src\AurorisNet.Umbraco.ApplicationVirtualPathFix.csproj" Condition="'$(UseApplicationVirtualPathFixSource)' == 'true'" />
-    <PackageReference Include="AurorisNet.Umbraco.ApplicationVirtualPathFix" Condition="'$(UseApplicationVirtualPathFixSource)' != 'true'" />
-    <ProjectReference Include="$(CultureFallbackRoot)/src/AurorisNet.Umbraco.CultureFallback.csproj" Condition="'$(UseCultureFallbackSource)' == 'true'" />
-    <PackageReference Include="AurorisNet.Umbraco.CultureFallback" Condition="'$(UseCultureFallbackSource)' != 'true'" />
-    <ProjectReference Include="$(DisableTelemetryRoot)/src/AurorisNet.Umbraco.DisableTelemetry.csproj" Condition="'$(UseDisableTelemetrySource)' == 'true'" />
-    <PackageReference Include="AurorisNet.Umbraco.DisableTelemetry" Condition="'$(UseDisableTelemetrySource)' != 'true'" />
+    <ProjectReference Include="$(UtilsRoot)/ApplicationVirtualPathFix/src/AurorisNet.Umbraco.ApplicationVirtualPathFix.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.ApplicationVirtualPathFix" Condition="'$(UseUtilsSource)' != 'true'" />
+    <ProjectReference Include="$(UtilsRoot)/CultureFallback/src/AurorisNet.Umbraco.CultureFallback.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.CultureFallback" Condition="'$(UseUtilsSource)' != 'true'" />
+    <ProjectReference Include="$(UtilsRoot)/DisableTelemetry/src/AurorisNet.Umbraco.DisableTelemetry.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.DisableTelemetry" Condition="'$(UseUtilsSource)' != 'true'" />
     <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" />
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
     <PackageReference Include="uSync" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <!-- Not used directly. Other packages bring these at a version with a known vulnerability; a site gets the patched one. -->
-    <PackageReference Include="System.Text.Json" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
@@ -81,14 +77,15 @@
     <PackageReference Include="AurorisNet.Umbraco.AppBlocks.InteractiveReports" Condition="'$(UseAppBlocksSource)' != 'true'" />
     <ProjectReference Include="$(AppBlocksRoot)/components/ScheduleFormComponent/src/AppBlocks.ScheduleFormComponent.csproj" Condition="'$(UseAppBlocksSource)' == 'true'" />
     <PackageReference Include="AurorisNet.Umbraco.AppBlocks.ScheduleFormComponent" Condition="'$(UseAppBlocksSource)' != 'true'" />
-    <ProjectReference Include="$(BreakGlassRoot)/src/AurorisNet.Umbraco.BreakGlass.csproj" Condition="'$(UseBreakGlassSource)' == 'true'" />
-    <PackageReference Include="AurorisNet.Umbraco.BreakGlass" Condition="'$(UseBreakGlassSource)' != 'true'" />
-    <ProjectReference Include="$(IdentityServerSsoRoot)/src/AurorisNet.Umbraco.IdentityServer.SSO.csproj" Condition="'$(UseIdentityServerSsoSource)' == 'true'" />
-    <PackageReference Include="AurorisNet.Umbraco.IdentityServer.SSO" Condition="'$(UseIdentityServerSsoSource)' != 'true'" />
-    <ProjectReference Include="$(IdentityServerDirectoryRoot)/src/AurorisNet.Umbraco.IdentityServer.Directory.csproj" Condition="'$(UseIdentityServerDirectorySource)' == 'true'" />
-    <PackageReference Include="AurorisNet.Umbraco.IdentityServer.Directory" Condition="'$(UseIdentityServerDirectorySource)' != 'true'" />
+    <ProjectReference Include="$(UtilsRoot)/BreakGlass/src/AurorisNet.Umbraco.BreakGlass.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.BreakGlass" Condition="'$(UseUtilsSource)' != 'true'" />
+    <ProjectReference Include="$(UtilsRoot)/IdentityServer.SSO/src/AurorisNet.Umbraco.IdentityServer.SSO.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.IdentityServer.SSO" Condition="'$(UseUtilsSource)' != 'true'" />
+    <ProjectReference Include="$(UtilsRoot)/IdentityServer.Directory/src/AurorisNet.Umbraco.IdentityServer.Directory.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.IdentityServer.Directory" Condition="'$(UseUtilsSource)' != 'true'" />
     <PackageReference Include="Umbraco.Community.BlockPreview" />
-    <PackageReference Include="Umbraco.Community.UmbNav" />
+    <ProjectReference Include="$(UtilsRoot)/Menus/src/AurorisNet.Umbraco.Menus.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.Menus" Condition="'$(UseUtilsSource)' != 'true'" />
     <ProjectReference Include="$(IdentityServerRoot)/IdentityServer.Directory/IdentityServer.Directory.csproj" Condition="'$(UseIdentityServerSource)' == 'true'" />
     <PackageReference Include="AurorisNet.IdentityServer.Directory" Condition="'$(UseIdentityServerSource)' != 'true'" />
   </ItemGroup>

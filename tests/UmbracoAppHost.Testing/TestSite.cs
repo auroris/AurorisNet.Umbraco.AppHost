@@ -1,13 +1,9 @@
 using System.Diagnostics;
 using AurorisNet.Umbraco.ApplicationVirtualPathFix;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -16,7 +12,6 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
@@ -300,8 +295,8 @@ public sealed partial class TestSite : IAsyncDisposable
     }
 
     /// <summary>
-    /// A client signed in with the backoffice login form's endpoint. Its cookie is enough to open
-    /// application pages and forms as a backoffice Administrator, but not to call the management API.
+    /// A client signed in with the backoffice login form's endpoint. Its cookie opens application pages and forms
+    /// as that user and calls the management API.
     /// </summary>
     public async Task<HttpClient> SignInBackOfficeAsync(string username, string password)
     {
@@ -316,57 +311,7 @@ public sealed partial class TestSite : IAsyncDisposable
         catch { client.Dispose(); throw; }
     }
 
-    /// <summary>
-    /// Signs in the way the backoffice does: the password login sets the backoffice cookie, and the
-    /// PKCE authorization code flow of the <c>umbraco-back-office</c> client issues the management
-    /// API token. Umbraco keeps the code and the token in HTTP-only cookies and hands out a redacted
-    /// placeholder, which the cookie container and the bearer header carry back.
-    /// </summary>
-    public async Task<HttpClient> SignInManagementApiAsync(string username, string password)
-    {
-        var client = await SignInBackOfficeAsync(username, password);
-        try
-        {
-            await AuthorizeManagementApiAsync(client);
-            return client;
-        }
-        catch { client.Dispose(); throw; }
-    }
-
-    /// <summary>Uses the browser's existing backoffice session to obtain its management API token.</summary>
-    public async Task AuthorizeManagementApiAsync(HttpClient client)
-    {
-        var verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
-        var redirectUri = new Uri(Address, PathBase + "/umbraco/oauth_complete").ToString();
-        using var authorize = await client.GetAsync(QueryHelpers.AddQueryString(PathBase + BackOfficeApi + "/authorize", new Dictionary<string, string?>
-        {
-            ["client_id"] = Constants.OAuthClientIds.BackOffice,
-            ["response_type"] = "code",
-            ["redirect_uri"] = redirectUri,
-            ["code_challenge"] = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))),
-            ["code_challenge_method"] = "S256",
-            ["state"] = "test-site",
-        }));
-        var code = authorize is { StatusCode: HttpStatusCode.Redirect, Headers.Location: { } location }
-            ? QueryHelpers.ParseQuery(new Uri(Address, location).Query)["code"].ToString() : "";
-        if (string.IsNullOrEmpty(code))
-            throw new TestSiteException($"Authorize for the signed-in user returned {(int)authorize.StatusCode} {authorize.StatusCode} to {authorize.Headers.Location} without a code: {await authorize.Content.ReadAsStringAsync()}");
-
-        using var token = await client.PostAsync(PathBase + BackOfficeApi + "/token", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["grant_type"] = "authorization_code",
-            ["client_id"] = Constants.OAuthClientIds.BackOffice,
-            ["redirect_uri"] = redirectUri,
-            ["code"] = code,
-            ["code_verifier"] = verifier,
-        }));
-        var body = await token.Content.ReadAsStringAsync();
-        if (!token.IsSuccessStatusCode) throw new TestSiteException($"Token for the signed-in user returned {(int)token.StatusCode} {token.StatusCode}: {body}");
-        using var document = JsonDocument.Parse(body);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", document.RootElement.GetProperty("access_token").GetString());
-    }
-
-    public Task<HttpClient> SignInAsAdministratorAsync() => SignInManagementApiAsync(AdminUserName, AdminPassword);
+    public Task<HttpClient> SignInAsAdministratorAsync() => SignInBackOfficeAsync(AdminUserName, AdminPassword);
 
     /// <summary>Creates an approved member of the configured member type, in these member groups, which are created when missing.</summary>
     public IMember CreateMember(string username, string email, string name, params string[] groups)
@@ -466,15 +411,19 @@ public sealed partial class TestSite : IAsyncDisposable
 
     private static void MapTestLogin(WebApplication app) => app.MapGet(LoginRoute + "/{id}", async (string id, string? scheme, string? name, HttpContext http) =>
     {
-        var authentication = scheme switch
+        switch (scheme)
         {
-            null or "member" => IdentityConstants.ApplicationScheme,
-            "backoffice" => Constants.Security.BackOfficeExposedAuthenticationType,
-            _ => null,
-        };
-        if (authentication is null) return Results.BadRequest("The scheme is member or backoffice.");
-        await http.SignInAsync(authentication, new ClaimsPrincipal(new ClaimsIdentity([
-            new(ClaimTypes.NameIdentifier, id), new(ClaimTypes.Name, name ?? "Test user")], authentication)));
+            case null or "member":
+                await http.SignInAsync(IdentityConstants.ApplicationScheme, new ClaimsPrincipal(new ClaimsIdentity([
+                    new(ClaimTypes.NameIdentifier, id), new(ClaimTypes.Name, name ?? "Test user")], IdentityConstants.ApplicationScheme)));
+                break;
+            // Umbraco refuses a backoffice cookie without the claims it issues itself, so its own factory makes the ticket.
+            case "backoffice" when await http.RequestServices.GetRequiredService<IBackOfficeUserManager>().FindByIdAsync(id) is { } user:
+                await http.SignInAsync(Constants.Security.BackOfficeAuthenticationType,
+                    await http.RequestServices.GetRequiredService<IUserClaimsPrincipalFactory<BackOfficeIdentityUser>>().CreateAsync(user));
+                break;
+            default: return Results.BadRequest("The scheme is member, or backoffice for an existing user.");
+        }
         // Umbraco marks the backoffice cookie Secure. A browser still keeps it from http://localhost,
         // but a cookie container never sends a Secure cookie over plain HTTP, so it goes without here.
         if (!http.Request.IsHttps)
@@ -619,5 +568,4 @@ public sealed partial class TestSite : IAsyncDisposable
         if (!result.Succeeded) throw new TestSiteException($"Setting the password of {account} failed: {string.Join("; ", result.Errors.Select(error => error.Description))}");
     }
 
-    private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

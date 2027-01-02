@@ -69,11 +69,10 @@ public sealed class BilingualNavigationTests
         pageType.SetDefaultTemplate(template);
         Assert.True(pageType.AddContentType(types.Get("navigationMenu")!));
         var linkPicker = new DataType(
-            services.GetRequiredService<DataEditorCollection>().Single(editor => editor.Alias == Constants.PropertyEditors.Aliases.MultiUrlPicker),
+            services.GetRequiredService<DataEditorCollection>().Single(editor => editor.Alias == Constants.PropertyEditors.Aliases.SingleUrlPicker),
             services.GetRequiredService<IConfigurationEditorJsonSerializer>())
         {
-            Name = "Test single link", EditorUiAlias = "Umb.PropertyEditorUi.MultiUrlPicker",
-            ConfigurationData = new Dictionary<string, object> { ["maxNumber"] = 1 },
+            Name = "Test single link", EditorUiAlias = "Umb.PropertyEditorUi.UrlPicker.Single",
         };
         Assert.True((await services.GetRequiredService<IDataTypeService>().CreateAsync(linkPicker, Constants.Security.SuperUserKey)).Success);
         pageType.AddPropertyType(new PropertyType(strings, linkPicker) { Alias = "destination", Name = "Destination", Variations = ContentVariation.Culture });

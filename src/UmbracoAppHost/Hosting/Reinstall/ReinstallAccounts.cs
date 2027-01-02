@@ -96,6 +96,22 @@ internal static partial class ReinstallAccounts
         ("AccessRules", "SELECT id,accessId,ruleType,ruleValue FROM umbracoAccessRule")
     ];
 
+    // Umbraco 19's own columns. An archive of an older site has no such table.
+    private const string NewInUmbraco19 = "GroupsInUmbraco19";
+    private static readonly (string Name, string Sql) Umbraco19 = (NewInUmbraco19, """
+        SELECT g.id,g.hasAccessToInvariantForVariant,g.startDocumentBlueprintId,b.uniqueId AS blueprintKey FROM umbracoUserGroup g
+        LEFT JOIN umbracoNode b ON b.id=g.startDocumentBlueprintId
+        """);
+
+    private static async Task<bool> HasUmbraco19ColumnsAsync(DbConnection source, DbTransaction transaction, CancellationToken ct)
+    {
+        using var command = source.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT * FROM umbracoUserGroup WHERE 1=0";
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        return Enumerable.Range(0, reader.FieldCount).Any(i => reader.GetName(i) == "startDocumentBlueprintId");
+    }
+
     public static async Task<byte[]> CaptureAsync(DbConnection source,
         IDataProtectionProvider protection, CancellationToken ct)
     {
@@ -103,7 +119,8 @@ internal static partial class ReinstallAccounts
         var snapshot = new Archive { Version = 1, Tables = [] };
         await using (var transaction = await source.BeginTransactionAsync(IsolationLevel.Serializable, ct))
         {
-            foreach (var (name, sql) in Queries.Concat(ReinstallDrafts.Queries).Concat(ReinstallRedirects.Queries))
+            var added = await HasUmbraco19ColumnsAsync(source, transaction, ct) ? new[] { Umbraco19 } : [];
+            foreach (var (name, sql) in Queries.Concat(added).Concat(ReinstallDrafts.Queries).Concat(ReinstallRedirects.Queries))
             {
                 using var command = source.CreateCommand();
                 command.Transaction = transaction;

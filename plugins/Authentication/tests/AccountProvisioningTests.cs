@@ -185,7 +185,7 @@ public sealed class AccountProvisioningTests(AuthenticationTestSite fixture)
         {
             var stored = members.GetById(member.Key)!;
             change(stored);
-            Assert.True(members.Save(stored, Constants.Security.SuperUserId).Success);
+            Assert.True(members.Save(stored).Success);
         }
 
         void UserStanding(bool approved, bool lockedOut)
@@ -285,7 +285,7 @@ public sealed class AccountProvisioningTests(AuthenticationTestSite fixture)
         {
             var stored = members.GetById(former.Key)!;
             change(stored);
-            Assert.True(members.Save(stored, Constants.Security.SuperUserId).Success);
+            Assert.True(members.Save(stored).Success);
         }
     }
 }

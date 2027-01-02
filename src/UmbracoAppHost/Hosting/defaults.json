@@ -41,15 +41,12 @@
   },
   "uSync": {
     "Settings": {
-      "RootFolder": "uSync/v18/",
+      "RootFolder": "uSync/v19/",
       "ExportOnSave": "All",
       "ImportOnFirstBoot": true,
       "ImportAtStartup": "None",
       "ExportAtStartup": "None"
     }
-  },
-  "UmbNav": {
-    "DisableTelemetry": true
   },
   "Attachments": {
     "MaxFileSize": 26214400,

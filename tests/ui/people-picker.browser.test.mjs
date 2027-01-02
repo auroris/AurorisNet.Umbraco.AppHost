@@ -12,7 +12,7 @@ const plugin = resolve(root, "plugins/PeoplePicker/src");
 // The reference site's build writes the manifest of every public asset the host serves. A consuming site's release
 // check supplies its own manifest so the browser uses the packaged scripts.
 const manifestPath = process.env.APPHOST_PICKER_MANIFEST || resolve(root, "src/UmbracoAppHost.Web/bin", process.env.BUILD_CONFIGURATION || "Debug",
-    "net10.0/UmbracoAppHost.Web.staticwebassets.runtime.json");
+    "net11.0/UmbracoAppHost.Web.staticwebassets.runtime.json");
 const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
 const view = await readFile(resolve(plugin, "Views/Partials/PeoplePicker.cshtml"), "utf8");
 const markupTemplate = view.slice(view.indexOf('<div id="@id"')).replaceAll("@id", "people-test")

@@ -7,9 +7,9 @@ page admits.
 
 | Package | Provides | Registered by |
 |---|---|---|
-| [`AurorisNet.Umbraco.BreakGlass`](https://github.com/auroris/AurorisNet.Umbraco.BreakGlass) | The configured administrator password and debug sign-in | Its own composer |
-| [`AurorisNet.Umbraco.IdentityServer.SSO`](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.SSO) | The OpenID Connect provider, the embedded identity server, login flows, configured accounts and account retirement | The Authentication plugin calls `AddSingleSignOn` |
-| [`AurorisNet.Umbraco.IdentityServer.Directory`](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.Directory) | The **Add from directory** button in Users and Members | Its own composer |
+| [`AurorisNet.Umbraco.BreakGlass`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/BreakGlass) | The configured administrator password and debug sign-in | Its own composer |
+| [`AurorisNet.Umbraco.IdentityServer.SSO`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/IdentityServer.SSO) | The OpenID Connect provider, the embedded identity server, login flows, configured accounts and account retirement | The Authentication plugin calls `AddSingleSignOn` |
+| [`AurorisNet.Umbraco.IdentityServer.Directory`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/IdentityServer.Directory) | The **Add from directory** button in Users and Members | Its own composer |
 
 Each package's README lists its settings. Authentication supplies managed-site defaults in
 `plugins/Authentication/src/defaults.json`. Reports supplies its account policy settings in
@@ -65,7 +65,7 @@ the password itself, and the account keeps its password and lockout state.
 
 **The configuration is a credential.** Whoever can edit the site's settings can set the
 administrator's password. See the package's
-[README](https://github.com/auroris/AurorisNet.Umbraco.BreakGlass) for environment variables and
+[README](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/BreakGlass) for environment variables and
 the security notes.
 
 ### Older setting names
@@ -157,7 +157,7 @@ application and run the package's helper script, as
 [Deployment](deployment.md#host-a-site-in-iis) describes. With Anonymous Authentication alone,
 the login screens leave the embedded identity server out and people sign in with a password or
 through an external identity server. The package's
-[embedded server reference](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.SSO/blob/main/docs/EMBEDDED-SERVER.md)
+[embedded server reference](https://github.com/auroris/AurorisNet.Umbraco.Utils/blob/main/IdentityServer.SSO/docs/EMBEDDED-SERVER.md)
 covers clients, claims, keys and troubleshooting.
 
 ## Accounts
@@ -244,7 +244,7 @@ any rule registered with `services.AddSignedInMemberRuleType(...)`.
 
 The Users and Members sections have an **Add from directory** button that creates an account
 for a person found in the directory and links it to their Windows SID. The package's
-[README](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.Directory) describes the
+[README](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/IdentityServer.Directory) describes the
 dialog, the account rules, the management API and the sources.
 
 The package reads the `Directory` section. The host fills these settings from the sign-in

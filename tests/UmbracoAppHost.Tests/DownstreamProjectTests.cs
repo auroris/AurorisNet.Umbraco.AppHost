@@ -71,8 +71,6 @@ public sealed class DownstreamProjectTests
         // and the only application database keeps the attachments.
         Assert.Equal(project, site.Services.GetRequiredService<DownstreamProjectRoot>().Path);
         Assert.Equal("DownstreamDb", site.Services.GetRequiredService<IOptions<AttachmentSettings>>().Value.Connection);
-        // UmbNav reports to its author unless the library's defaults reach its settings.
-        Assert.True(site.Services.GetRequiredService<IOptions<Umbraco.Community.UmbNav.Core.Models.UmbNavAppSettings>>().Value.DisableTelemetry);
         await using (var connection = site.Services.GetRequiredService<IReportConnectionFactory>().CreateConnection("DownstreamDb"))
         {
             await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -175,8 +173,8 @@ public sealed class DownstreamProjectTests
         Make("src", "Shop.Web", "bin", "Release", "Shop.Web.csproj");
         Make("node_modules", "shop", "Shop.Web.csproj");
         Make(".claude", "worktrees", "other", "src", "Shop.Web", "Shop.Web.csproj");
-        var testOutput = Directory.CreateDirectory(Path.Combine(repository, "tests", "Shop.Tests", "bin", "Debug", "net10.0")).FullName;
-        var hostOutput = Directory.CreateDirectory(Path.Combine(web, "bin", "Debug", "net10.0")).FullName;
+        var testOutput = Directory.CreateDirectory(Path.Combine(repository, "tests", "Shop.Tests", "bin", "Debug", "net11.0")).FullName;
+        var hostOutput = Directory.CreateDirectory(Path.Combine(web, "bin", "Debug", "net11.0")).FullName;
 
         Assert.Equal(web, TestSite.FindProjectFolder("Shop.Web", testOutput));
         Assert.Equal(web, TestSite.FindProjectFolder("Shop.Web", hostOutput));

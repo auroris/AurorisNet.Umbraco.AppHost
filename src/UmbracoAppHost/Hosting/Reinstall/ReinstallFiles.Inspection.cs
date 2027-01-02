@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Xml.Linq;
 using AurorisNet.AppBlocks.Setup;
 using Umbraco.Cms.Core.Models;
+using uSync.BackOffice.Legacy.Migrators;
 using File = System.IO.File;
 
 namespace UmbracoAppHost.Hosting;
@@ -155,7 +156,7 @@ internal static partial class ReinstallFiles
         };
     }
 
-    internal static void Stage(string workingFolder, Release release, Plan plan)
+    internal static void Stage(string workingFolder, Release release, Plan plan, IEnumerable<ISyncLegacyMigrator>? migrators = null)
     {
         if (plan.Problems.Length != 0) throw new InvalidOperationException(string.Join(Environment.NewLine, plan.Problems));
         Directory.CreateDirectory(workingFolder);
@@ -163,6 +164,31 @@ internal static partial class ReinstallFiles
         foreach (var file in release.Files)
             if (plan.Install.TryGetValue(Identity(file.Item), out var path)) WriteXml(workingFolder, path, file.Xml);
         var marker = Path.Combine(workingFolder, "usync.config");
+        if (MajorVersion(marker) is { } version && version < 19)
+        {
+            MoveToSingleEditors(workingFolder, version, migrators ?? []);
+            File.Delete(marker);
+        }
         if (!File.Exists(marker)) CopyMissing(marker, () => new MemoryStream(release.Marker, writable: false));
+    }
+
+    private static int? MajorVersion(string marker)
+        => File.Exists(marker) && Version.TryParse((string?)XElement.Load(marker).Attribute("version"), out var version) ? version.Major : null;
+
+    /// <summary>
+    /// Umbraco 18 saves some pickers and dropdowns that hold one value without saying so, and 19 reads them as holding many.
+    /// uSync's import cannot tell, but its migrators can, because they know which version wrote the files. The migrators that
+    /// also rewrite values are left out: they replace an editor that still works.
+    /// </summary>
+    private static void MoveToSingleEditors(string workingFolder, int version, IEnumerable<ISyncLegacyMigrator> migrators)
+    {
+        var folder = Path.Combine(workingFolder, "DataTypes");
+        if (!Directory.Exists(folder)) return;
+        foreach (var file in SafeFiles(folder).Where(file => file.EndsWith(".config", StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
+            var xml = XElement.Load(file);
+            if (migrators.FirstOrDefault(migrator => !migrator.MigratesValues && migrator.AppliesTo(xml, version))?.MigrateDataType(xml) is not null)
+                WriteXml(folder, Path.GetRelativePath(folder, file), xml);
+        }
     }
 }

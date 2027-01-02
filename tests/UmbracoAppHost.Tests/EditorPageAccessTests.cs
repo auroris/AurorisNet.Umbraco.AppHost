@@ -139,7 +139,7 @@ public sealed class EditorPageAccessTests(EditorPageAccessSite fixture) : IClass
             Assert.Contains("any-member-marker", await Page(session, "/any-member/"));
             var stored = members.GetById(account.Key)!;
             close(stored);
-            Assert.True(members.Save(stored, Constants.Security.SuperUserId).Success);
+            Assert.True(members.Save(stored).Success);
             foreach (var (path, marker) in memberPages) Assert.DoesNotContain(marker, await Page(session, path));
         }
     }

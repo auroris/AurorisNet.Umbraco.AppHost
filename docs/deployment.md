@@ -74,7 +74,7 @@ same way, and its sites run its own application.
 |---|---|
 | `-Project <project file>` | Publishes that project in place of `src/UmbracoAppHost.Web`. |
 | `-Assembly <file>` | The application's file name, when it is not the project's name with `.dll`. |
-| `-MsBuildProperties` | Properties for `dotnet publish`, such as `'-p:BreakGlassRoot=D:\src\AurorisNet.Umbraco.BreakGlass'`. They come after the script's own, so `-p:Configuration=Debug` replaces Release. |
+| `-MsBuildProperties` | Properties for `dotnet publish`, such as `'-p:AppBlocksRoot=D:\src\AurorisNet.Umbraco.AppBlocks'`. They come after the script's own, so `-p:Configuration=Debug` replaces Release. |
 
 The three apply when the script publishes. They are refused with `-Build` and inside a build
 folder.
@@ -130,7 +130,7 @@ The site needs both an HTTP binding to receive requests and a reachable HTTPS en
 ASP.NET Core discovers the port from a single HTTPS binding. If a reverse proxy terminates TLS,
 set the top-level `https_port` to the public HTTPS port (usually `443`) and configure forwarded
 headers from the trusted proxy so AppHost sees the original request scheme.
-[ASP.NET Core HTTPS redirection](https://learn.microsoft.com/en-us/aspnet/core/security/enforcing-ssl?view=aspnetcore-10.0#port-configuration)
+[ASP.NET Core HTTPS redirection](https://learn.microsoft.com/en-us/aspnet/core/security/enforcing-ssl?view=aspnetcore-11.0#port-configuration)
 
 To enable forwarded headers, set `UmbracoAppHost:ReverseProxy:KnownProxies` to an array of proxy IP addresses
 or `KnownNetworks` in the same section to an array of CIDR networks. Set `AllowedHosts` to the exact public
@@ -140,7 +140,7 @@ Leave `ASPNETCORE_FORWARDEDHEADERS_ENABLED` unset so ASP.NET Core does not apply
 
 ## Host a site in IIS
 
-1. Install the .NET 10 Hosting Bundle on the server.
+1. Install the .NET 11 Hosting Bundle on the server.
 2. From an elevated Windows PowerShell 5.1 prompt inside the site folder, run the bundled setup script (use `-CheckOnly` to verify prerequisites first, or `-WhatIf` to preview changes):
 
    ```powershell
@@ -184,7 +184,7 @@ For technical details, open **Event Viewer → Windows Logs → Application** an
 **.NET Runtime** at the time of startup. The normal Umbraco log, when available, lives in
 `data/logs` in the site folder by default. Kestrel also writes the failure to its console. IIS must be able
 to launch ASP.NET Core to serve this page. If IIS itself reports a missing hosting module or
-runtime, check the application's physical path and the .NET 10 Hosting Bundle first.
+runtime, check the application's physical path and the .NET 11 Hosting Bundle first.
 
 Stop the application pool before updating the site. Databases and media stay outside the
 application's physical path.
@@ -201,6 +201,7 @@ the unattended administrator's email before a Data Protection error interrupted 
 Before copying the new release over the site, make a backup with `backup-site.ps1`, and back up any
 database on a server. Keep both until the upgrade completes and you verify that the site opens.
 See [Backup and restore](backup-and-restore.md).
+A site on Umbraco 18 first needs the changes in [Upgrading from 18](umbraco-updates.md#upgrading-from-18).
 Keep a record of local edits to supplied files. The release replaces shipped pages and definitions.
 A shipped Library item keeps its local edits or deletion when its supplied definition is unchanged.
 
@@ -253,7 +254,6 @@ Members with a session from RC1 sign in again with their existing credentials. T
 | The site is running | Stop it, or stop its application pool. |
 | The build runs another application than the site | Update with `-Project` and the site's own project, or `-Build` and a build of it. |
 | The build's Umbraco version is older than the site's | Restore a matching database backup; do not downgrade. |
-| The build's Umbraco major version differs | Plan the major upgrade separately. |
 
 Database upgrades run at the site's next start. For a rollback after that point, restore the
 pre-update site backup, including its working uSync folder and `.apphost` folder, together

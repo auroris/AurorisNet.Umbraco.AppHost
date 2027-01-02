@@ -1,17 +1,17 @@
 # App Host
 
-Reusable Umbraco 18 foundation bundling [AppBlocks](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks), single sign-on, themes, virtual-path hosting, starter uSync definitions, and site-management scripts.
+Reusable Umbraco 19 foundation bundling [AppBlocks](https://github.com/auroris/AurorisNet.Umbraco.AppBlocks), single sign-on, themes, virtual-path hosting, starter uSync definitions, and site-management scripts.
 
 ![MIT license](https://raw.githubusercontent.com/auroris/AurorisNet.Build/main/badges/license-mit.svg)
-![.NET 10](https://raw.githubusercontent.com/auroris/AurorisNet.Build/main/badges/dotnet-10.svg)
-![Umbraco 18](https://raw.githubusercontent.com/auroris/AurorisNet.Build/main/badges/umbraco-18.svg)
+![.NET 11](https://raw.githubusercontent.com/auroris/AurorisNet.Build/main/badges/dotnet-11.svg)
+![Umbraco 19](https://raw.githubusercontent.com/auroris/AurorisNet.Build/main/badges/umbraco-19.svg)
 ![Status: alpha](https://raw.githubusercontent.com/auroris/AurorisNet.Build/main/badges/status-alpha.svg)
 
 The host assembly contains the built-in feature composers, and AppBlocks features are NuGet dependencies. See [Plugin contracts](docs/plugins.md) for ownership, startup and isolation checks.
 
 ## What's included
 
-- **Page types & themes:** Web Site and Web Page types with website/application themes, authored menus, language fallback, and block previews (`Umbraco.Community.BlockPreview`, `Umbraco.Community.UmbNav`).
+- **Page types & themes:** Web Site and Web Page types with website/application themes, authored menus, language fallback, and block previews (`Umbraco.Community.BlockPreview`, `AurorisNet.Umbraco.Menus`).
 - **AppBlocks:** Forms, SQL data sources, Interactive Reports, Documents, and a directory-backed [People picker](docs/people-picker.md).
 - **Auth & accounts:** Embedded/external Windows SSO (`IdentityServer.SSO`), **Add from directory** (`IdentityServer.Directory`), and break-glass admin recovery (`BreakGlass`).
 - **Hosting defaults:** External instance folder (`instance.json`, DB, media, uSync), virtual-path hosting (`ApplicationVirtualPathFix`), disabled telemetry (`DisableTelemetry`), and a Welcome dashboard.

@@ -62,7 +62,7 @@ application uses another element, which does not read the background property.
 ## Telemetry
 
 The library references
-[`AurorisNet.Umbraco.DisableTelemetry`](https://github.com/auroris/AurorisNet.Umbraco.DisableTelemetry),
+[`AurorisNet.Umbraco.DisableTelemetry`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/DisableTelemetry),
 pinned in `Directory.Packages.props`. Its composer registers itself. It removes Umbraco's
 scheduled telemetry job, so the site sends no report at any telemetry level, completes installer
 and upgrade reports on the server, and serves the news dashboard without fetching a remote feed.

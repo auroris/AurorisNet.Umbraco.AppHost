@@ -18,7 +18,7 @@ Each release snapshot has a directory for each participating plugin. `uSync/usyn
 
 Pages and Reports each own a plain text control in their backoffice data type folder. Existing property keys are retained when their controls change. Both plugins install their properties with optional native data types disabled.
 
-Hosts publishing Umbraco Member models need three native data types. Umbraco 18.3.2 builds the Member properties for email, username and comments using Textstring (ID -88), account status using Checkbox (ID -49), and dates using Label DateTime (ID -94). With `InstallDefaultData:DataTypes:InstallData=None`, development-mode ModelsBuilder reports a missing -88 when it builds a Member model. Umbraco resolves those properties by their reserved numeric IDs. Set `Umbraco:CMS:InstallDefaultData:DataTypes:InstallData` to `Values` and include these GUIDs in its `Values` array for a reduced Member-enabled installation.
+Hosts publishing Umbraco Member models need three native data types. Umbraco builds the Member properties for email, username and comments using Textstring (ID -88), account status using Checkbox (ID -49), and dates using Label DateTime (ID -94). With `InstallDefaultData:DataTypes:InstallData=None`, development-mode ModelsBuilder reports a missing -88 when it builds a Member model. Umbraco resolves those properties by their reserved numeric IDs. Set `Umbraco:CMS:InstallDefaultData:DataTypes:InstallData` to `Values` and include these GUIDs in its `Values` array for a reduced Member-enabled installation.
 
 | Native data type | Value |
 | --- | --- |

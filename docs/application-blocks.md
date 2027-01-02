@@ -78,7 +78,7 @@ A menu entry's label or link can carry tokens for the person looking at the page
 An entry whose label or link has a token with no value for the visitor is left out with its
 children. "Signed in as {{user.name}}" therefore appears only to someone signed in, and a
 profile entry only once a profile page is picked. A misspelt token stays visible as typed.
-UmbNav’s hide-when-logged-in and hide-when-logged-out settings follow the member session. The **Website theme demo** menu carries these entries as an
+A menu item's **Hide when signed in** and **Hide when signed out** settings follow the member session. The **Website theme demo** menu carries these entries as an
 example.
 
 ### Page CSS and JavaScript

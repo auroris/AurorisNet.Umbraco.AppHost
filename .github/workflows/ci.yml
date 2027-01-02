@@ -71,7 +71,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -123,7 +123,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -160,7 +160,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -170,7 +170,7 @@ jobs:
         run: |
           Install-WindowsFeature Web-Server, Web-Windows-Auth, Web-AppInit | Out-Host
           $installer = Join-Path $env:RUNNER_TEMP dotnet-hosting.exe
-          Invoke-WebRequest https://aka.ms/dotnet/10.0/dotnet-hosting-win.exe -OutFile $installer
+          Invoke-WebRequest https://aka.ms/dotnet/11.0/dotnet-hosting-win.exe -OutFile $installer
           if ((Get-AuthenticodeSignature $installer).SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'The hosting bundle is not signed by Microsoft.' }
           $process = Start-Process $installer '/install', '/quiet', '/norestart' -Wait -PassThru
           if ($process.ExitCode -notin 0, 3010) { throw "The hosting bundle's installer ended with $($process.ExitCode)." }

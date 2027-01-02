@@ -1,5 +1,5 @@
 #Requires -Version 7.0
-param([string] $BuildOutput = (Join-Path $PSScriptRoot '../src/UmbracoAppHost.Web/bin/Debug/net10.0'))
+param([string] $BuildOutput = (Join-Path $PSScriptRoot '../src/UmbracoAppHost.Web/bin/Debug/net11.0'))
 . (Join-Path $PSScriptRoot SiteTools.ps1)
 $capture = Join-Path $PSScriptRoot '../capture-usync.ps1'
 $build = (Resolve-Path -LiteralPath $BuildOutput).Path

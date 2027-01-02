@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Umbraco.Cms.Core.Services;
+using uSync.BackOffice.Legacy.Migrators;
 
 namespace UmbracoAppHost.Hosting;
 
@@ -150,7 +151,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             ReinstallAccounts.Read(accounts, protection);
             if (backupPath is not null) ReinstallDatabase.Backup(db!, backupPath);
             else await ReinstallServerBackup.RunAsync(db!, backupTaken, release.Fingerprint, logger, ct);
-            ReinstallFiles.Stage(working, release, plan!);
+            ReinstallFiles.Stage(working, release, plan!, services.GetServices<ISyncLegacyMigrator>());
             await ReinstallDatabase.DropAsync(db!, new(null, release.Manifest, accounts, null), hook, ct);
         }
         else
@@ -161,7 +162,7 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
                 const string description = "The account export in appHostInstallation cannot be read.";
                 throw new ReinstallFailure(description, "Restore the pre-upgrade database backup and the matching data/keys folder, then restart the site.", description, error);
             }
-            ReinstallFiles.Stage(working, release, plan!);
+            ReinstallFiles.Stage(working, release, plan!, services.GetServices<ISyncLegacyMigrator>());
             if (installed) await ReinstallDatabase.DropAsync(db!, null, hook, ct);
             await ReinstallDatabase.UpdateManifestAsync(db!, release.Manifest, ct);
         }

@@ -36,7 +36,7 @@ internal static class SharedViews
         services.TryAddScoped<SiteLanguages>();
         services.Configure<MvcOptions>(options => options.Filters.Add(new PageCacheResponseFilter()));
 
-        // Umbraco 18 uses runtime compilation for templates edited in the backoffice.
+        // Umbraco uses runtime compilation for templates edited in the backoffice.
 #pragma warning disable ASPDEPR003
         services.AddOptions<MvcRazorRuntimeCompilationOptions>().Configure<IEnumerable<ThemeLibrary>, IEnumerable<AppHostPluginRegistration>, InstanceViews>((options, libraries, registrations, views) =>
         {

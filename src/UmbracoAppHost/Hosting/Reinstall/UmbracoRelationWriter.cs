@@ -15,7 +15,7 @@ internal sealed class UmbracoRelationWriter
     {
         this.content = content;
         // An imported page can link to a page that did not yet exist when Umbraco saved
-        // its properties. Run Umbraco 18's own relation writer after all targets exist.
+        // its properties. Run Umbraco's own relation writer after all targets exist.
         // It exposes only the notification-handler contract. Calling that handler directly
         // avoids a second content version and avoids invoking unrelated save subscribers.
         static bool IsRelationWriter(object handler)

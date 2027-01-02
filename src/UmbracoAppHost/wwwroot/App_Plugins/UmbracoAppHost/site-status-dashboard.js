@@ -56,7 +56,6 @@ export default class SiteStatusDashboard extends UmbLitElement {
             const { data, error, response } = await umbHttpClient.request({
                 url: "/umbraco/management/api/v1/apphost/status",
                 method: "GET",
-                security: [{ type: "http", scheme: "bearer" }],
                 throwOnError: false,
                 responseStyle: "fields",
             });

@@ -44,7 +44,7 @@ umbraco-package-schema.json
 Set-Content -LiteralPath $projectFile -Encoding utf8NoBOM -Value @"
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <CompressionEnabled>false</CompressionEnabled>

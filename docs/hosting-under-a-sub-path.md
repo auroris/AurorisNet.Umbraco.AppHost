@@ -21,13 +21,13 @@ its backoffice then answer at `/portal/` and `/portal/umbraco`.
 
 ## Running several installations on one hostname
 
-[`AurorisNet.Umbraco.ApplicationVirtualPathFix`](https://github.com/auroris/AurorisNet.Umbraco.ApplicationVirtualPathFix) gives each installation its own cookie names and backoffice tab messages (and AppHost registers its member sign-out cookie with it). For example,
+[`AurorisNet.Umbraco.ApplicationVirtualPathFix`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/ApplicationVirtualPathFix) gives each installation its own cookie names and backoffice tab messages (and AppHost registers its member sign-out cookie with it). For example,
 an editor can sign in to both `/site-a/umbraco` and `/site-b/umbraco` in one browser. Signing out of
 `/site-a` signs out its other backoffice tabs while the `/site-b` session stays active.
 
 The suffix combines a cookie-safe version of `Umbraco:CMS:Hosting:SiteName` with 12 hex
 characters derived from `Umbraco:CMS:Global:Id`, for example
-`__Host-umbRefreshToken-portal-a1b2c3d4e5f6`. The application name supplies the label when
+`UMB_UCONTEXT-portal-a1b2c3d4e5f6`. The application name supplies the label when
 `SiteName` is empty. New sites created by `new-site.ps1` use their `-Name` as the label.
 AppHost persists the installation ID in `instance.json`. Keep it across updates and replicas
 of the same site, and give independently cloned sites their own installation IDs.
@@ -78,7 +78,7 @@ challenge with a domain account verifies member sign-in end to end.
 ## What applies the prefix
 
 Umbraco builds many backoffice, sign-in and asset addresses from the host's root. The
-[`AurorisNet.Umbraco.ApplicationVirtualPathFix`](https://github.com/auroris/AurorisNet.Umbraco.ApplicationVirtualPathFix)
+[`AurorisNet.Umbraco.ApplicationVirtualPathFix`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/ApplicationVirtualPathFix)
 package corrects them. The library references it, and it registers itself through Umbraco's
 composers, so a site needs no code for it. Its README lists the hosting requirements, such as an
 IIS child application or a reverse proxy that forwards the prefix, the health check that

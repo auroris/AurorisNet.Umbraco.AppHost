@@ -1,5 +1,7 @@
 using AurorisNet.AppBlocks.Setup;
+using System.Xml.Linq;
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Services;
 using uSync.BackOffice;
 
 namespace UmbracoAppHost.Hosting;
@@ -30,7 +32,7 @@ public sealed class AppBlocksDefinitions(IEnumerable<PackageDefinitions> schemas
 /// Ensures registered AppBlocks definitions exist before uSync imports content that uses them. During the import,
 /// a stale definition in the working folder is skipped so that it cannot overwrite the registered definition.
 /// </summary>
-public sealed class AppBlocksDefinitionImport(SchemaInstaller installer, AppBlocksDefinitions definitions, ILogger<AppBlocksDefinitionImport> logger)
+public sealed class AppBlocksDefinitionImport(SchemaInstaller installer, AppBlocksDefinitions definitions, IRelationService relations, ILogger<AppBlocksDefinitionImport> logger)
     : INotificationAsyncHandler<uSyncImportStartingNotification>, INotificationAsyncHandler<uSyncImportingItemNotification>
 {
     /// <summary>What an import reports for a file it skipped because AppBlocks installs the definition.</summary>
@@ -45,7 +47,7 @@ public sealed class AppBlocksDefinitionImport(SchemaInstaller installer, AppBloc
 
     public Task HandleAsync(uSyncImportingItemNotification notification, CancellationToken cancellationToken)
     {
-        if (notification.Item is { } item && Guid.TryParse(item.Attribute("Key")?.Value, out var key) && definitions.Owns(key))
+        if (notification.Item is { } item && Guid.TryParse(item.Attribute("Key")?.Value, out var key) && (definitions.Owns(key) || RegisteredAgain(item, key)))
         {
             notification.Cancel = true;
             notification.Message = Skipped;
@@ -53,4 +55,11 @@ public sealed class AppBlocksDefinitionImport(SchemaInstaller installer, AppBloc
         }
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Whether code registered this relation type before the import, as AppBlocks does its own. It gets another key in each new
+    /// database, and Umbraco refuses to change a key.
+    /// </summary>
+    private bool RegisteredAgain(XElement item, Guid key)
+        => item.Name == "RelationType" && item.Attribute("Alias")?.Value is { } alias && relations.GetRelationTypeByAlias(alias) is { } existing && existing.Key != key;
 }

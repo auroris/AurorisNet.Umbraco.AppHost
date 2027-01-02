@@ -35,7 +35,6 @@ function Assert-CompatibleBuild($State, $Incoming) {
     $installed = if ($State.Contains('assembly')) { $State.assembly } else { $script:ReferenceAssembly }
     if ($Incoming.assembly -ne $installed) { throw "This build runs $($Incoming.assembly) and the site runs $installed. Update it with a build of its own project." }
     if ([version]$Incoming.umbraco -lt [version]$State.umbraco) { throw 'This build runs an older Umbraco than the site. Restore a matching database backup instead of downgrading.' }
-    if (([version]$Incoming.umbraco).Major -ne ([version]$State.umbraco).Major) { throw 'A major Umbraco upgrade needs its own migration plan before it is installed.' }
 }
 
 # The running site checks its working uSync folder after each start and once a day.

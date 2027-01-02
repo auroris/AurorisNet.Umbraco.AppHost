@@ -6,6 +6,7 @@ using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
 using UmbracoAppHost.Hosting;
+using uSync.BackOffice.Legacy.Migrators;
 using uSync.BackOffice;
 using uSync.Core;
 using File = System.IO.File;
@@ -248,6 +249,51 @@ public sealed class ReinstallFilesTests
             Assert.Contains(invalid.Problems, p => p.Contains(retained.ToString()) && p.Contains("Missing"));
             Assert.Contains(invalid.Problems, p => p.Contains(user.ToString()) && p.Contains("Multiple"));
             Assert.Throws<InvalidOperationException>(() => ReinstallFiles.Stage(working, release, invalid));
+        }
+        finally { root.Delete(true); }
+    }
+
+    /// <summary>Umbraco 18 left "multiple" out of a picker that holds one value, and uSync's import takes such a file for a picker that holds many.</summary>
+    [Fact]
+    public void An_export_that_Umbraco_18_wrote_keeps_its_pickers_for_one_value()
+    {
+        var root = Directory.CreateTempSubdirectory("apphost-single-editors-");
+        try
+        {
+            var working = root.FullName;
+            void Write(string name, string editor, string config)
+            {
+                Directory.CreateDirectory(Path.Combine(working, "DataTypes"));
+                new XElement("DataType", new XAttribute("Key", Guid.NewGuid()), new XAttribute("Alias", name),
+                    new XElement("Info", new XElement("Name", name), new XElement("EditorAlias", editor)), new XElement("Config", new XCData(config)))
+                    .Save(Path.Combine(working, "DataTypes", name + ".config"));
+            }
+            string Editor(string name) => XElement.Load(Path.Combine(working, "DataTypes", name + ".config")).Element("Info")!.Element("EditorAlias")!.Value;
+            void Export(string marker)
+            {
+                File.WriteAllText(Path.Combine(working, "usync.config"), marker);
+                Write("one", "Umbraco.MediaPicker3", "{}");
+                Write("many", "Umbraco.MediaPicker3", """{ "multiple": true }""");
+                Write("choice", "Umbraco.DropDown.Flexible", "{}");
+                Write("nodes", "Umbraco.MultiNodeTreePicker", "{}");
+            }
+            var release = ReinstallFiles.Compose([], null, working, []);
+            var migrators = typeof(ISyncLegacyMigrator).Assembly.GetTypes()
+                .Where(type => type is { IsClass: true, IsAbstract: false } && type.IsAssignableTo(typeof(ISyncLegacyMigrator)))
+                .Select(type => (ISyncLegacyMigrator)Activator.CreateInstance(type, nonPublic: true)!).ToArray();
+            void Stage() => ReinstallFiles.Stage(working, release, ReinstallFiles.InspectFolder(working, release, null), migrators);
+
+            Export("""<uSync version="18.3.5.0" />""");
+            Stage();
+            Assert.Equal(["Umbraco.MediaPicker.Single", "Umbraco.MediaPicker3", "Umbraco.DropDown.Single", "Umbraco.MultiNodeTreePicker"],
+                new[] { "one", "many", "choice", "nodes" }.Select(Editor));
+
+            // The marker now says 19, whose own pickers for many values have no "multiple" either.
+            var marker = File.ReadAllText(Path.Combine(working, "usync.config"));
+            Export(marker);
+            Stage();
+            Assert.Equal("Umbraco.MediaPicker3", Editor("one"));
+            Assert.Equal("Umbraco.DropDown.Flexible", Editor("choice"));
         }
         finally { root.Delete(true); }
     }

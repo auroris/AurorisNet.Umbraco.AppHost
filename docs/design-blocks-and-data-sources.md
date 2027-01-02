@@ -54,11 +54,11 @@ processing, lists of values, and interactive reports.
 | The Interactive Report block, report definitions, report endpoints | AppBlocks' Interactive Reports companion | Its README |
 | Paper reports and Pressroom output | AppBlocks' Documents companion | Its README |
 | The report engine | [Interactive Reports](https://github.com/auroris/AurorisNet.InteractiveReports) | Its README |
-| Sign-in, the embedded identity server and account policy | [`AurorisNet.Umbraco.IdentityServer.SSO`](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.SSO) | Its README |
-| Add from directory | [`AurorisNet.Umbraco.IdentityServer.Directory`](https://github.com/auroris/AurorisNet.Umbraco.IdentityServer.Directory) | Its README |
-| Administrator recovery | [`AurorisNet.Umbraco.BreakGlass`](https://github.com/auroris/AurorisNet.Umbraco.BreakGlass) | Its README |
-| Hosting under a sub-path | [`AurorisNet.Umbraco.ApplicationVirtualPathFix`](https://github.com/auroris/AurorisNet.Umbraco.ApplicationVirtualPathFix) | Its README |
-| Telemetry | [`AurorisNet.Umbraco.DisableTelemetry`](https://github.com/auroris/AurorisNet.Umbraco.DisableTelemetry) | Its README |
+| Sign-in, the embedded identity server and account policy | [`AurorisNet.Umbraco.IdentityServer.SSO`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/IdentityServer.SSO) | Its README |
+| Add from directory | [`AurorisNet.Umbraco.IdentityServer.Directory`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/IdentityServer.Directory) | Its README |
+| Administrator recovery | [`AurorisNet.Umbraco.BreakGlass`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/BreakGlass) | Its README |
+| Hosting under a sub-path | [`AurorisNet.Umbraco.ApplicationVirtualPathFix`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/ApplicationVirtualPathFix) | Its README |
+| Telemetry | [`AurorisNet.Umbraco.DisableTelemetry`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/DisableTelemetry) | Its README |
 
 AppBlocks' element types and data types are in its `Schema/` folders, and AppBlocks installs
 them. The saved export in this repository holds the page types and grids that use them.

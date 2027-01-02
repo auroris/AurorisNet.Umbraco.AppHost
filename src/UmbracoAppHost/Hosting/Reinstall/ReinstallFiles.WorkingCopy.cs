@@ -28,7 +28,7 @@ internal static partial class ReinstallFiles
             {
                 var relative = Path.GetRelativePath(hostExport, file);
                 var target = Path.Combine(destination, relative);
-                // uSync's default working folder, uSync/v18, sits inside a host's uSync folder.
+                // uSync's default working folder, uSync/v19, sits inside a host's uSync folder.
                 if (shipped.Contains(relative) || file.StartsWith(working, StringComparison.OrdinalIgnoreCase) || File.Exists(target) || generated.IsUnchanged(file)) continue;
                 if (CopyMissing(target, () => File.OpenRead(file))) copied++;
             }

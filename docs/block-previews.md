@@ -23,7 +23,7 @@ resizing, area creation and validation. The package's preview endpoints need a b
   registered themes and any additional stylesheets configured for that editor.
 - **Stylesheets follow the virtual path.** A root-relative stylesheet gets the site's
   `Umbraco:CMS:Hosting:ApplicationVirtualPath` in front, so a site at `/portal` loads
-  `/portal/dist/css/site.css`. The same rule applies to the legacy singular `Stylesheet`, which loads first.
+  `/portal/dist/css/site.css`.
 - **An empty selection stays empty.** When every element is excluded, the package's settings
   answer carries an empty `ContentTypes` list, which its client would read as "all types". The
   host turns that editor's previews off in the answer.

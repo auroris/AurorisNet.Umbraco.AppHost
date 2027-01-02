@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>AurorisNet.Umbraco.AppHost.Testing</PackageId>
@@ -19,10 +19,10 @@
     <PackageReference Include="AurorisNet.Umbraco.AppBlocks.Testing" Condition="'$(UseAppBlocksSource)' != 'true'" />
     <Compile Include="../../plugins/PeoplePicker/testing/*.cs" />
     <!-- TestSite reads the owners' effective account options, including programmatic overrides and disabled SSO providers. -->
-    <ProjectReference Include="$(BreakGlassRoot)/src/AurorisNet.Umbraco.BreakGlass.csproj" Condition="'$(UseBreakGlassSource)' == 'true'" />
-    <PackageReference Include="AurorisNet.Umbraco.BreakGlass" Condition="'$(UseBreakGlassSource)' != 'true'" />
-    <ProjectReference Include="$(IdentityServerSsoRoot)/src/AurorisNet.Umbraco.IdentityServer.SSO.csproj" Condition="'$(UseIdentityServerSsoSource)' == 'true'" />
-    <PackageReference Include="AurorisNet.Umbraco.IdentityServer.SSO" Condition="'$(UseIdentityServerSsoSource)' != 'true'" />
+    <ProjectReference Include="$(UtilsRoot)/BreakGlass/src/AurorisNet.Umbraco.BreakGlass.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.BreakGlass" Condition="'$(UseUtilsSource)' != 'true'" />
+    <ProjectReference Include="$(UtilsRoot)/IdentityServer.SSO/src/AurorisNet.Umbraco.IdentityServer.SSO.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.IdentityServer.SSO" Condition="'$(UseUtilsSource)' != 'true'" />
     <InternalsVisibleTo Include="UmbracoAppHost.Tests" />
     <InternalsVisibleTo Include="UmbracoAppHost.Authentication.Tests" />
   </ItemGroup>

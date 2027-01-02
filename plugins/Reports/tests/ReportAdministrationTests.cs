@@ -96,7 +96,7 @@ public sealed class ReportAdministrationTests
     }
 
     private static ClaimsPrincipal BackOffice(IUser user) => new(new ClaimsIdentity(
-        [new(ClaimTypes.NameIdentifier, user.Key.ToString())], Constants.Security.BackOfficeExposedAuthenticationType));
+        [new(ClaimTypes.NameIdentifier, user.Key.ToString())], Constants.Security.BackOfficeAuthenticationType));
 
     private static ClaimsPrincipal Member(IMember member) => new(new ClaimsIdentity(
         [new(ClaimTypes.NameIdentifier, member.Id.ToString())], IdentityConstants.ApplicationScheme));

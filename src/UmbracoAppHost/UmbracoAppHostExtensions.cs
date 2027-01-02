@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.HostedServices;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Infrastructure.Migrations.Notifications;
 using Umbraco.Cms.Infrastructure.Notifications;
@@ -161,6 +162,8 @@ public static class UmbracoAppHostExtensions
         builder.Services.AddSingleton<StartupGate>();
         AppHostServices.Decorate<IDistributedJobService>(builder.Services, (jobs, services) =>
             new HeldDistributedJobs(jobs, services.GetRequiredService<StartupGate>()));
+        AppHostServices.Decorate<IBackgroundTaskQueue>(builder.Services, (queue, services) =>
+            new HeldTaskQueue(queue, services.GetRequiredService<StartupGate>()));
 
         // The companion constructor sets AppBlocksDb. Start with an unset store so an explicit
         // choice of that same connection in configuration or a Configure callback is preserved.

@@ -12,7 +12,7 @@ Folder layout
 
 Prerequisites on Windows Server
 -------------------------------
-  1. Install the .NET 10 Hosting Bundle (ASP.NET Core Module V2 + .NET 10 Runtime).
+  1. Install the .NET 11 Hosting Bundle (ASP.NET Core Module V2 + .NET 11 Runtime).
   2. In IIS, enable Anonymous Authentication (and Windows Authentication for domain SSO).
   3. Run a pre-flight check from Windows PowerShell 5.1 (no PowerShell 7 required):
        powershell -ExecutionPolicy Bypass -File .\setup-iis.ps1 -CheckOnly

@@ -203,7 +203,7 @@ internal static class ReinstallDrafts
 
         // Umbraco refuses to publish an item that waits for a release date, so a scheduled draft's dates step aside for the approved version.
         var schedule = new ContentScheduleCollection();
-        foreach (var entry in service.GetContentScheduleByContentId(item.Id).FullSchedule) schedule.Add(new ContentSchedule(entry.Culture, entry.Date, entry.Action));
+        foreach (var entry in service.GetContentScheduleByContentId(item.Id).FullSchedule) schedule.Add(new ContentSchedule(entry.Culture, entry.Date, entry.Action, entry.IncludeInvariantForVariant));
         if (schedule.FullSchedule.Count > 0) service.PersistContentSchedule(item, new ContentScheduleCollection());
         var restored = false;
         try

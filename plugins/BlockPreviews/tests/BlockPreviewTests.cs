@@ -61,7 +61,7 @@ public sealed class BlockPreviewTests
                 builder.Services.AddSiteTheme(builder.Configuration, new SiteTheme("preview-fixture", "Layout", "SignIn",
                         Stylesheet: "/preview.css", Assembly: prefix.Length > 0 ? typeof(BlockPreviewTests).Assembly : null));
                 foreach (var editor in new[] { "BlockGrid", "BlockList", "RichText", "SingleBlock" })
-                    builder.Configuration[$"BlockPreview:{editor}:Stylesheet"] = "/css/legacy-preview.css";
+                    builder.Configuration[$"BlockPreview:{editor}:Stylesheets:0"] = "/css/site-preview.css";
             },
             FirstBootGroup = "Settings",
             // Compiled models, as a deployed host can supply; no runtime generation required.
@@ -81,9 +81,7 @@ public sealed class BlockPreviewTests
         {
             Assert.Equal(prefix.Length > 0, editor.Enabled);
             if (prefix.Length > 0) Assert.Contains(LayoutAlias, editor.ContentTypes!);
-#pragma warning disable CS0618
-            Assert.Equal(prefix + "/css/legacy-preview.css", editor.Stylesheet);
-#pragma warning restore CS0618
+            Assert.Equal(prefix + "/css/site-preview.css", editor.Stylesheets![0]);
         }
         Assert.Contains("appForm", original.BlockGrid.IgnoredContentTypes);
         Assert.Contains(PluginAlias, original.BlockGrid.IgnoredContentTypes);
@@ -124,7 +122,7 @@ public sealed class BlockPreviewTests
         Assert.Contains("Saved headline", scope.ServiceProvider.GetRequiredService<IContentService>().GetById(page.Key)!.GetValue<string>("body", "en"));
 
         var styles = await admin.GetFromJsonAsync<string[]>(api + $"/preview/grid/stylesheets?nodeKey={page.Key}&documentTypeUnique={pageType.Key}", TestContext.Current.CancellationToken);
-        Assert.Equal(prefix + "/css/legacy-preview.css", styles![0]);
+        Assert.Equal(prefix + "/css/site-preview.css", styles![0]);
         Assert.Contains(prefix + "/preview.css", styles!);
         Assert.Contains(prefix + "/App_Plugins/BlockPreviews.Host/block-grid.css", styles!);
         foreach (var asset in new[] { prefix + "/App_Plugins/Umbraco.Community.BlockPreview/index.js", prefix + "/App_Plugins/BlockPreviews.Host/block-grid.css" })

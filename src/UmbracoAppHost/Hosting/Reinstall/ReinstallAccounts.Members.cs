@@ -153,6 +153,8 @@ internal static partial class ReinstallAccounts
         }
 
         var languages = data["Languages"].ToLookup(r => r.Number("userGroupId"), r => r.Text("languageISOCode"));
+        var blueprints = data.Optional(NewInUmbraco19).Where(row => row["startDocumentBlueprintId"] is not (null or "-1"))
+            .ToDictionary(row => row.Number("id"), row => row["blueprintKey"]);
         foreach (var group in data["Groups"])
         {
             ct.ThrowIfCancellationRequested();
@@ -167,6 +169,9 @@ internal static partial class ReinstallAccounts
             await db.ExecuteAsync("""
                 UPDATE umbracoUserGroup SET startContentId=@0,startMediaId=@1,startElementId=@2 WHERE id=@3
                 """, [await Start("contentKey", "startContentId"), await Start("mediaKey", "startMediaId"), await Start("elementKey", "startElementId"), id], ct);
+            if (blueprints.GetValueOrDefault(id) is { } blueprint)
+                if (await NodeId(blueprint) is { } node) await db.ExecuteAsync("UPDATE umbracoUserGroup SET startDocumentBlueprintId=@0 WHERE id=@1", [node, id], ct);
+                else starts.Add($"{group.Text("userGroupName")} ({group.Key()}): startDocumentBlueprintId {blueprint}");
             await db.ExecuteAsync("DELETE FROM umbracoUserGroup2Language WHERE userGroupId=@0", [id], ct);
             await db.ExecuteAsync("DELETE FROM umbracoUserGroup2GranularPermission WHERE userGroupKey=@0", [group.Key()], ct);
             foreach (var iso in languages[id])

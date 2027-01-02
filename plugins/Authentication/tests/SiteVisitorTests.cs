@@ -21,7 +21,7 @@ public sealed class SiteVisitorTests(AuthenticationTestSite fixture)
         var registrations = new ServiceCollection();
         registrations.AddLogging();
         registrations.AddSingleton(ticket);
-        const string scheme = Constants.Security.BackOfficeExposedAuthenticationType;
+        const string scheme = Constants.Security.BackOfficeAuthenticationType;
         registrations.AddAuthentication().AddScheme<AuthenticationSchemeOptions, DelayedAuthenticationHandler>(scheme, _ => { });
         using var services = registrations.BuildServiceProvider();
         var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();

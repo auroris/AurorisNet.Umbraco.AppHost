@@ -1,16 +1,11 @@
 # Developing
 
-Building requires the .NET 10 SDK, PowerShell 7, and Node.js 20.19 or later in 20.x, 22.13 or later in 22.x, or 24 or later. The normal build restores the package versions in Directory.Packages.props. To co-edit a dependency, clone it beside AppHost and enable its switch in an untracked Directory.Build.user.props.
+Building requires the .NET 11 SDK, PowerShell 7, and Node.js 20.19 or later in 20.x, 22.13 or later in 22.x, or 24 or later. The normal build restores the package versions in Directory.Packages.props. To co-edit a dependency, clone it beside AppHost and enable its switch in an untracked Directory.Build.user.props.
 
 | Sibling checkout | Folder property | Opt-in source switch |
 |---|---|---|
 | `../AurorisNet.Umbraco.AppBlocks` | `AppBlocksRoot` | `UseAppBlocksSource` |
-| `../AurorisNet.Umbraco.ApplicationVirtualPathFix` | `ApplicationVirtualPathFixRoot` | `UseApplicationVirtualPathFixSource` |
-| `../AurorisNet.Umbraco.CultureFallback` | `CultureFallbackRoot` | `UseCultureFallbackSource` |
-| `../AurorisNet.Umbraco.DisableTelemetry` | `DisableTelemetryRoot` | `UseDisableTelemetrySource` |
-| `../AurorisNet.Umbraco.BreakGlass` | `BreakGlassRoot` | `UseBreakGlassSource` |
-| `../AurorisNet.Umbraco.IdentityServer.SSO` | `IdentityServerSsoRoot` | `UseIdentityServerSsoSource` |
-| `../AurorisNet.Umbraco.IdentityServer.Directory` | `IdentityServerDirectoryRoot` | `UseIdentityServerDirectorySource` |
+| `../AurorisNet.Umbraco.Utils` | `UtilsRoot` | `UseUtilsSource` |
 | `../AurorisNet.IdentityServer` | `IdentityServerRoot` | `UseIdentityServerSource` |
 
 A command-line MSBuild property also selects the source dependency for that invocation, for example `-p:UseAppBlocksSource=true`. Every retained AppBlocks feature is an ordinary project or NuGet reference in UmbracoAppHost.csproj.
@@ -34,7 +29,6 @@ dotnet test --project tests/UmbracoAppHost.Reinstall.Tests/UmbracoAppHost.Reinst
 # Pack against the pinned dependencies.
 dotnet pack src/UmbracoAppHost/UmbracoAppHost.csproj -c Release -o artifacts/packages
 dotnet pack tests/UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj -c Release -o artifacts/packages
-dotnet pack ../AurorisNet.Umbraco.CultureFallback/src/AurorisNet.Umbraco.CultureFallback.csproj -c Release -o artifacts/packages
 ./Migrations/Tests/Test-PackageInstall.ps1 (Get-Item artifacts/packages/AurorisNet.Umbraco.AppHost.[0-9]*.nupkg).FullName
 ```
 
@@ -52,4 +46,4 @@ Local-only checks:
 
 ## Releases
 
-CI and release dry runs build CultureFallback from the sibling checkout and install it from a temporary feed. A maintainer can publish CultureFallback to NuGet through its own Release workflow. A real AppHost release builds and installs against the pinned dependency on NuGet before publishing `AurorisNet.Umbraco.AppHost` and `AurorisNet.Umbraco.AppHost.Testing` under one version. See the [CultureFallback repository](https://github.com/auroris/AurorisNet.Umbraco.CultureFallback) and the shared [release guide](https://github.com/auroris/AurorisNet.Build/blob/main/docs/releasing.md).
+A release packs `AurorisNet.Umbraco.AppHost` and `AurorisNet.Umbraco.AppHost.Testing` under one version, installs them against the pinned dependencies on NuGet and then publishes them. See the shared [release guide](https://github.com/auroris/AurorisNet.Build/blob/main/docs/releasing.md).

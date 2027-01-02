@@ -92,7 +92,7 @@ Write-Host "  IIS site / path : $IisSite$normalizedAppPath"
 Write-Host "  App pool        : $AppPool"
 Write-Host ""
 
-# 1. Check .NET 10 Hosting Bundle & ASP.NET Core Module V2
+# 1. Check .NET 11 Hosting Bundle & ASP.NET Core Module V2
 $ancmCandidates = @(
     (Join-Path $env:windir 'System32\inetsrv\aspnetcorev2.dll'),
     (Join-Path $env:ProgramFiles 'IIS\Asp.Net Core Module\V2\aspnetcorev2.dll')
@@ -101,22 +101,22 @@ $ancm = $ancmCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Lea
 if ($ancm) {
     Write-CheckResult 'OK' 'ASP.NET Core Module' "Found at $ancm"
 } else {
-    Write-CheckResult 'FAIL' 'ASP.NET Core Module' 'aspnetcorev2.dll not found. Install the .NET 10 Hosting Bundle.'
+    Write-CheckResult 'FAIL' 'ASP.NET Core Module' 'aspnetcorev2.dll not found. Install the .NET 11 Hosting Bundle.'
     $failures++
 }
 
 $dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($dotnetCmd) {
     $runtimes = @(& $dotnetCmd.Source --list-runtimes 2>$null)
-    $aspNet10 = @($runtimes | Where-Object { $_ -like 'Microsoft.AspNetCore.App 10.*' })
-    if ($aspNet10.Count -gt 0) {
-        Write-CheckResult 'OK' '.NET 10 Runtime' ($aspNet10 -join ', ')
+    $aspNet11 = @($runtimes | Where-Object { $_ -like 'Microsoft.AspNetCore.App 11.*' })
+    if ($aspNet11.Count -gt 0) {
+        Write-CheckResult 'OK' '.NET 11 Runtime' ($aspNet11 -join ', ')
     } else {
-        Write-CheckResult 'FAIL' '.NET 10 Runtime' 'Microsoft.AspNetCore.App 10.x is not installed. Install the .NET 10 Hosting Bundle.'
+        Write-CheckResult 'FAIL' '.NET 11 Runtime' 'Microsoft.AspNetCore.App 11.x is not installed. Install the .NET 11 Hosting Bundle.'
         $failures++
     }
 } else {
-    Write-CheckResult 'FAIL' '.NET 10 Runtime' 'dotnet.exe not found on PATH. Install the .NET 10 Hosting Bundle.'
+    Write-CheckResult 'FAIL' '.NET 11 Runtime' 'dotnet.exe not found on PATH. Install the .NET 11 Hosting Bundle.'
     $failures++
 }
 

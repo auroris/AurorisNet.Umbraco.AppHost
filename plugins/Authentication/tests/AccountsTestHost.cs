@@ -98,28 +98,6 @@ public sealed class AccountsTestHost : IAsyncLifetime
 
     public Task<HttpClient> SignInAsAdministratorAsync() => Site.SignInAsAdministratorAsync();
 
-    /// <summary>A client with the backoffice cookie and the management API token, as the backoffice signs in.</summary>
-    public Task<HttpClient> SignInAsync(string username, string password) => Site.SignInManagementApiAsync(username, password);
-
-    /// <summary>
-    /// Asks for an authorization code with the client's backoffice cookie, as the backoffice does
-    /// whenever it needs a new token. A valid cookie is answered with a redirect to
-    /// <see cref="RedirectUri"/> carrying the code.
-    /// </summary>
-    public Task<HttpResponseMessage> AuthorizeAsync(HttpClient client, string? verifier = null)
-        => client.GetAsync(QueryHelpers.AddQueryString(BackOfficeApi + "/authorize", new Dictionary<string, string?>
-        {
-            ["client_id"] = Constants.OAuthClientIds.BackOffice,
-            ["response_type"] = "code",
-            ["redirect_uri"] = RedirectUri,
-            ["code_challenge"] = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier ?? Base64Url(RandomNumberGenerator.GetBytes(32))))),
-            ["code_challenge_method"] = "S256",
-            ["state"] = "accounts-test",
-        }));
-
-    public string RedirectUri => new Uri(Address, "/umbraco/oauth_complete").ToString();
-
-    private const string BackOfficeApi = "/umbraco/management/api/v1/security/back-office";
-
-    private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    /// <summary>A client with the backoffice cookie.</summary>
+    public Task<HttpClient> SignInAsync(string username, string password) => Site.SignInBackOfficeAsync(username, password);
 }

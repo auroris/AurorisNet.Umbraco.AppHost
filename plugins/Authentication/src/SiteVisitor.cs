@@ -11,7 +11,7 @@ namespace UmbracoAppHost.Authentication;
 /// The website member and the independent backoffice session, resolved once per request.
 /// </summary>
 public sealed class SiteVisitor(IMemberManager memberManager, SsoProviderCatalog providers, IHttpContextAccessor httpContextAccessor,
-    ApplicationAccessPolicy access, IOptions<IdentityServerSettings> identityServer, IPreviewService preview) : IPageVisitor
+    ApplicationAccessPolicy access, IOptions<IdentityServerSettings> identityServer, IPreviewSessionService preview) : IPageVisitor
 {
     private readonly Lock resolutionLock = new();
     private Task<SiteVisitor>? resolution;
@@ -53,7 +53,7 @@ public sealed class SiteVisitor(IMemberManager memberManager, SsoProviderCatalog
     public bool ShouldStartMemberSignIn(bool hasErrors, bool requiresTwoFactor)
     {
         var request = httpContextAccessor.HttpContext?.Request;
-        return !IsMember && !preview.IsInPreview() && AutomaticProvider is not null && request is not null
+        return !IsMember && !preview.IsActive() && AutomaticProvider is not null && request is not null
             && !request.Cookies.ContainsKey(MemberSignOut.Cookie) && !SignInWasLost && HttpMethods.IsGet(request.Method) && !hasErrors && !requiresTwoFactor
             && !request.Query.ContainsKey("ufprt")
             && !request.Query.ContainsKey(SsoLoginUrls.LocalParameter)
@@ -86,7 +86,7 @@ public sealed class SiteVisitor(IMemberManager memberManager, SsoProviderCatalog
     public string? Denied =>
         httpContextAccessor.HttpContext?.Request.Query[SsoRefusal.DeniedParameter].ToString() is { Length: > 0 } reason ? reason : null;
 
-    /// <summary>The refusal's code, for a text in the visitor's language. Single sign-on 1.1.0 and earlier send none.</summary>
+    /// <summary>The refusal's code, for a text in the visitor's language.</summary>
     public string? DeniedCode =>
         httpContextAccessor.HttpContext?.Request.Query["sso-denied-code"].ToString() is { Length: > 0 } code ? code : null;
 

@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Api.Management.Services.NewsDashboard;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
-using Umbraco.Cms.Core.Services;
 using UmbracoAppHost.Hosting;
 using Umbraco.Cms.Infrastructure.BackgroundJobs;
 using Umbraco.Cms.Infrastructure.BackgroundJobs.Jobs;
@@ -33,7 +32,6 @@ public sealed class PackageIntegrationTests
         Assert.Contains(jobs, job => job is TempFileCleanupJob);
 
         var package = typeof(DisableTelemetryComposer).Assembly;
-        Assert.Equal(package, site.Services.GetRequiredService<IInstallationService>().GetType().Assembly);
         var news = site.Services.GetRequiredService<INewsDashboardService>();
         Assert.Equal(package, news.GetType().Assembly);
         Assert.Empty((await news.GetItemsAsync()).Items);

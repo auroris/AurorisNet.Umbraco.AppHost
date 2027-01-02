@@ -37,7 +37,7 @@ public sealed class StandaloneReportAccessTests
         site.LinkWindowsIdentity(administrator.Key, providerKey, Constants.Security.BackOfficeExternalAuthenticationTypePrefix + "Example");
         static ClaimsPrincipal SignedIn(string scheme, Guid subject) =>
             new(new ClaimsIdentity([new(ClaimTypes.NameIdentifier, subject.ToString())], scheme));
-        Assert.True(await policy.IsAdministratorAsync(SignedIn(Constants.Security.BackOfficeExposedAuthenticationType, administrator.Key)));
+        Assert.True(await policy.IsAdministratorAsync(SignedIn(Constants.Security.BackOfficeAuthenticationType, administrator.Key)));
         Assert.False(await policy.IsAdministratorAsync(SignedIn(IdentityConstants.ApplicationScheme, member.Key)));
     }
 
@@ -81,7 +81,7 @@ public sealed class StandaloneReportAccessTests
         static ClaimsPrincipal MemberPrincipal(int id) =>
             new(new ClaimsIdentity([new(ClaimTypes.NameIdentifier, id.ToString())], IdentityConstants.ApplicationScheme));
         static ClaimsPrincipal BackOfficePrincipal(Guid key) =>
-            new(new ClaimsIdentity([new(ClaimTypes.NameIdentifier, key.ToString())], Constants.Security.BackOfficeExposedAuthenticationType));
+            new(new ClaimsIdentity([new(ClaimTypes.NameIdentifier, key.ToString())], Constants.Security.BackOfficeAuthenticationType));
 
         using (var activeScope = site.CreateScope())
         {

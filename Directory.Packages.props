@@ -3,10 +3,12 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <PropertyGroup>
-    <AppBlocksVersion>0.1.0-alpha.15</AppBlocksVersion>
-    <UmbracoVersion>18.4.0</UmbracoVersion>
-    <SqliteVersion>10.0.16</SqliteVersion>
-    <EmbeddedFileProviderVersion>10.0.16</EmbeddedFileProviderVersion>
+    <AppBlocksVersion>0.2.0-local</AppBlocksVersion>
+    <!-- The one release of our other Umbraco packages (AurorisNet.Umbraco.Utils). -->
+    <UtilsVersion>19.0.0-local</UtilsVersion>
+    <UmbracoVersion>19.0.0</UmbracoVersion>
+    <SqliteVersion>11.0.1</SqliteVersion>
+    <EmbeddedFileProviderVersion>11.0.1</EmbeddedFileProviderVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="AurorisNet.Umbraco.AppBlocks" Version="$(AppBlocksVersion)" />
@@ -24,20 +26,18 @@
     <PackageVersion Include="Oracle.ManagedDataAccess.Core" Version="23.26.401" />
     <PackageVersion Include="Microsoft.Extensions.FileProviders.Embedded" Version="$(EmbeddedFileProviderVersion)" />
     <PackageVersion Include="Umbraco.Cms" Version="$(UmbracoVersion)" />
-    <PackageVersion Include="AurorisNet.Umbraco.ApplicationVirtualPathFix" Version="18.4.0.4" />
-    <PackageVersion Include="AurorisNet.Umbraco.CultureFallback" Version="18.4.0.3" />
-    <PackageVersion Include="AurorisNet.Umbraco.DisableTelemetry" Version="18.4.0.3" />
-    <PackageVersion Include="AurorisNet.Umbraco.BreakGlass" Version="1.1.2" />
-    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.SSO" Version="1.2.0" />
-    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.Directory" Version="1.2.0" />
+    <PackageVersion Include="AurorisNet.Umbraco.ApplicationVirtualPathFix" Version="$(UtilsVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.CultureFallback" Version="$(UtilsVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.DisableTelemetry" Version="$(UtilsVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.BreakGlass" Version="$(UtilsVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.SSO" Version="$(UtilsVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.Directory" Version="$(UtilsVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.Menus" Version="$(UtilsVersion)" />
     <PackageVersion Include="AurorisNet.IdentityServer.Directory" Version="1.5.0" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoVersion)" />
-    <PackageVersion Include="Umbraco.Community.UmbNav" Version="5.0.3" />
-    <PackageVersion Include="Umbraco.Community.BlockPreview" Version="6.4.0" />
-    <PackageVersion Include="uSync" Version="18.3.5" />
+    <PackageVersion Include="Umbraco.Community.BlockPreview" Version="7.1.0" />
+    <PackageVersion Include="uSync" Version="19.0.1" />
     <!-- Brought in by other packages at a version with a known vulnerability; each is referenced at a patched one. -->
-    <PackageVersion Include="System.Text.Json" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 </Project>

@@ -164,6 +164,7 @@ public sealed class ReinstallAccountTests
                 var permission = (await userGroups.GetAsync(Constants.Security.EditorGroupKey))!.Permissions.First();
                 var newGroup = new UserGroup(services.GetRequiredService<IShortStringHelper>()) {
                     Name = "Fixture editors", Alias = "fixtureEditors", StartContentId = target.Id,
+                    HasAccessToInvariantForVariant = true, StartDocumentBlueprintId = Constants.System.Root,
                     Permissions = new HashSet<string> { permission },
                     GranularPermissions = new HashSet<IGranularPermission> {
                         new DocumentGranularPermission { Key = target.Key, Permission = permission },
@@ -374,6 +375,8 @@ public sealed class ReinstallAccountTests
             var editorGroup = (await restored.GetRequiredService<IUserGroupService>().GetAsync(userGroupKey))!;
             Assert.Equal(oldGroupId, editorGroup.Id);
             Assert.Equal(restored.GetRequiredService<IContentService>().GetById(pageKey)!.Id, editorGroup.StartContentId);
+            Assert.True(editorGroup.HasAccessToInvariantForVariant);
+            Assert.Equal(Constants.System.Root, editorGroup.StartDocumentBlueprintId);
             Assert.Contains(editorGroup.GranularPermissions, p => p.Key == pageKey);
             Assert.Equal(1, Convert.ToInt32(Sql("SELECT COUNT(*) FROM umbracoUserGroup2GranularPermission WHERE uniqueId IS NULL AND context='fixture'")));
             Assert.Contains("Umb.Section.Content", editorGroup.AllowedSections);

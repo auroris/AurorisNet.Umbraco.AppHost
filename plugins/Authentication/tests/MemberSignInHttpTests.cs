@@ -95,7 +95,6 @@ public sealed class MemberSignInHttpTests
             Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
             if (!backOfficeFirst) await SignInBackOffice();
 
-            await site.AuthorizeManagementApiAsync(browser);
             var currentUser = await browser.GetFromJsonAsync<System.Text.Json.JsonElement>(prefix + "/umbraco/management/api/v1/user/current", TestContext.Current.CancellationToken);
             Assert.Equal(user.Key, currentUser.GetProperty("id").GetGuid());
             Assert.DoesNotContain("app-login-form", await Page(browser, prefix + "/member-login/"));

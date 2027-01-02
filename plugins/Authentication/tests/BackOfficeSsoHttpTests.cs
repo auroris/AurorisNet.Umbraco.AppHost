@@ -1,9 +1,5 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
@@ -23,7 +19,12 @@ public sealed class BackOfficeSsoHttpTests
 {
     private const string Prefix = "/portal";
     private const string Api = Prefix + "/umbraco/management/api/v1/security/back-office";
+    private const string Page = Prefix + "/umbraco/section/content?culture=en";
     private const string Scheme = "Umbraco.TestIdentity";
+
+    /// <summary>The address the backoffice opens to sign in through a provider.</summary>
+    private static string SignInWith(string provider) => QueryHelpers.AddQueryString(Api + "/external-login",
+        new Dictionary<string, string?> { ["provider"] = provider, ["returnUrl"] = Page });
 
     [Fact]
     public async Task An_unlinked_sso_account_can_finish_the_native_password_login()
@@ -53,16 +54,7 @@ public sealed class BackOfficeSsoHttpTests
         {
             UseDefaultCredentials = true, AllowAutoRedirect = false, CookieContainer = new CookieContainer(),
         }) { BaseAddress = site.Address };
-        var callback = new Uri(site.Address, Prefix + "/umbraco/oauth_complete").ToString();
-        var verifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
-        var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
-        var authorize = QueryHelpers.AddQueryString(Api + "/authorize", new Dictionary<string, string?>
-        {
-            ["client_id"] = Constants.OAuthClientIds.BackOffice, ["redirect_uri"] = callback,
-            ["response_type"] = "code", ["code_challenge"] = challenge, ["code_challenge_method"] = "S256",
-            ["identity_provider"] = "Umbraco.Domain", ["state"] = "fallback-state+value",
-        });
-        var location = new Uri(site.Address, authorize);
+        var location = new Uri(site.Address, SignInWith("Umbraco.Domain"));
         var visited = new List<string>();
         for (var hop = 0; hop < 10 && location.AbsolutePath != Prefix + "/umbraco/login"; hop++)
         {
@@ -75,23 +67,15 @@ public sealed class BackOfficeSsoHttpTests
         Assert.Contains(Prefix + "/signin-oidc/backoffice", visited);
         Assert.Equal(Prefix + "/umbraco/login", location.AbsolutePath);
 
-        // Umbraco's unlinked-account fallback still contains the external provider. Opening
-        // that password form must switch its continuation to local auth, retaining PKCE/state.
-        using var fallback = await browser.GetAsync(location, TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Redirect, fallback.StatusCode);
-        var localForm = new Uri(site.Address, fallback.Headers.Location!);
-        Assert.Equal(location.AbsolutePath, localForm.AbsolutePath);
-        var continuation = QueryHelpers.ParseQuery(localForm.Query)["ReturnUrl"].ToString();
-        var parameters = QueryHelpers.ParseQuery(new Uri(site.Address, continuation).Query);
-        Assert.False(parameters.ContainsKey("identity_provider"));
-        Assert.Equal(challenge, parameters["code_challenge"].ToString());
-        Assert.Equal("fallback-state+value", parameters["state"].ToString());
-        using var form = await browser.GetAsync(localForm, TestContext.Current.CancellationToken);
+        var refusal = QueryHelpers.ParseQuery(location.Query);
+        Assert.Equal(SsoRefusalCodes.NoAccount, refusal[SsoRefusal.CodeParameter].ToString());
+        Assert.Equal(Page, refusal["ReturnUrl"].ToString());
+        using var form = await browser.GetAsync(location, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, form.StatusCode);
         Assert.Contains("<umb-auth", await form.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         using var login = await browser.PostAsJsonAsync(Api + "/login", new { username = site.AdminUserName.ToUpperInvariant(), password = site.AdminPassword }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        await CompleteAuthorization(browser, continuation, callback, verifier);
+        await AssertSignedIn(browser);
     }
 
     [Fact]
@@ -127,40 +111,19 @@ public sealed class BackOfficeSsoHttpTests
                     options.Tokens.ProviderMap[TestTwoFactorProvider.Name] = new TokenProviderDescriptor(typeof(TestTwoFactorProvider)));
             },
         }, TestContext.Current.CancellationToken);
-        var address = site.Address;
-        var callback = new Uri(address, Prefix + "/umbraco/oauth_complete").ToString();
-        var verifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
-        var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
-        var authorize = QueryHelpers.AddQueryString(Api + "/authorize", new Dictionary<string, string?>
-        {
-            ["client_id"] = Constants.OAuthClientIds.BackOffice,
-            ["redirect_uri"] = callback,
-            ["response_type"] = "code",
-            ["code_challenge"] = challenge,
-            ["code_challenge_method"] = "S256",
-            ["identity_provider"] = Scheme,
-            ["state"] = "fallback-state+value",
-        });
-
         using (var browser = site.CreateClient())
         {
-            var continuation = await OpenFallback(browser, authorize, challenge);
+            await OpenFallback(browser);
             Assert.Equal(1, metadata.Calls);
             using var wrongPassword = await browser.PostAsJsonAsync(Api + "/login", new { username = site.AdminUserName, password = "An incorrect password" }, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
             Assert.Null(wrongPassword.Headers.Location);
             Assert.Equal(1, metadata.Calls);
 
-            // The form's ReturnUrl still challenges only the native password scheme after a bad password.
-            using var unsigned = await browser.GetAsync(continuation, TestContext.Current.CancellationToken);
-            Assert.Equal(HttpStatusCode.Redirect, unsigned.StatusCode);
-            Assert.Equal(Prefix + "/umbraco/login", new Uri(address, unsigned.Headers.Location!).AbsolutePath);
-            Assert.Equal(1, metadata.Calls);
-
             using var login = await browser.PostAsJsonAsync(Api + "/login", new { username = site.AdminUserName, password = site.AdminPassword }, cancellationToken: TestContext.Current.CancellationToken);
             Assert.True(login.IsSuccessStatusCode, await login.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
             Assert.True(login.SetsBackOfficeLoginCookie(site.Services));
-            await CompleteAuthorization(browser, continuation, callback, verifier);
+            await AssertSignedIn(browser);
             Assert.Equal(1, metadata.Calls);
         }
 
@@ -173,7 +136,7 @@ public sealed class BackOfficeSsoHttpTests
             });
         using (var browser = site.CreateClient())
         {
-            var continuation = await OpenFallback(browser, authorize, challenge);
+            await OpenFallback(browser);
             Assert.Equal(2, metadata.Calls);
             using var login = await browser.PostAsJsonAsync(Api + "/login", new { username = site.AdminUserName, password = site.AdminPassword }, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.PaymentRequired, login.StatusCode);
@@ -186,56 +149,34 @@ public sealed class BackOfficeSsoHttpTests
                 provider = TestTwoFactorProvider.Name, code = TestTwoFactorProvider.Code, isPersistent = true, rememberClient = false,
             }, cancellationToken: TestContext.Current.CancellationToken);
             Assert.True(verify.IsSuccessStatusCode, await verify.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-            await CompleteAuthorization(browser, continuation, callback, verifier);
+            await AssertSignedIn(browser);
             Assert.Equal(2, metadata.Calls);
         }
     }
 
-    private static async Task<string> OpenFallback(HttpClient browser, string authorize, string challenge)
+    /// <summary>Starts single sign-on for <see cref="Page"/>, which fails and ends at the password form for the same page.</summary>
+    private static async Task OpenFallback(HttpClient browser)
     {
-        using var response = await browser.GetAsync(authorize);
+        using var response = await browser.GetAsync(SignInWith(Scheme));
         Assert.True(response.StatusCode == HttpStatusCode.Redirect, await response.Content.ReadAsStringAsync());
         var location = new Uri(browser.BaseAddress!, response.Headers.Location!);
         Assert.Equal(Prefix + "/umbraco/login", location.AbsolutePath);
         var query = QueryHelpers.ParseQuery(location.Query);
         Assert.Contains("unavailable", query[SsoRefusal.DeniedParameter].ToString());
-        var continuation = query["ReturnUrl"].ToString();
-        Assert.StartsWith(Api + "/authorize?", continuation);
-        var parameters = QueryHelpers.ParseQuery(new Uri(browser.BaseAddress!, continuation).Query);
-        Assert.False(parameters.ContainsKey("identity_provider"));
-        Assert.Equal("fallback-state+value", parameters["state"].ToString());
-        Assert.Equal(challenge, parameters["code_challenge"].ToString());
-        Assert.Equal("S256", parameters["code_challenge_method"].ToString());
+        Assert.Equal(Page, query["ReturnUrl"].ToString());
         using var form = await browser.GetAsync(location);
         var html = await form.Content.ReadAsStringAsync();
         Assert.True(form.IsSuccessStatusCode, html);
         Assert.Contains("<umb-auth", html, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("/umbraco/login/login.js", html, StringComparison.OrdinalIgnoreCase);
-        return continuation;
     }
 
-    private static async Task CompleteAuthorization(HttpClient browser, string continuation, string callback, string verifier)
+    private static async Task AssertSignedIn(HttpClient browser)
     {
-        using var authorize = await browser.GetAsync(continuation);
-        Assert.True(authorize.StatusCode == HttpStatusCode.Redirect, await authorize.Content.ReadAsStringAsync());
-        var location = new Uri(browser.BaseAddress!, authorize.Headers.Location!);
-        Assert.StartsWith(callback + "?", location.ToString());
-        var query = QueryHelpers.ParseQuery(location.Query);
-        Assert.Equal("fallback-state+value", query["state"].ToString());
-        Assert.False(string.IsNullOrEmpty(query["code"]));
-        using var token = await browser.PostAsync(Api + "/token", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["grant_type"] = "authorization_code", ["client_id"] = Constants.OAuthClientIds.BackOffice,
-            ["redirect_uri"] = callback, ["code"] = query["code"].ToString(), ["code_verifier"] = verifier,
-        }));
-        var body = await token.Content.ReadAsStringAsync();
-        Assert.True(token.IsSuccessStatusCode, body);
-        using var current = new HttpRequestMessage(HttpMethod.Get, Prefix + "/umbraco/management/api/v1/user/current");
-        current.Headers.Authorization = new AuthenticationHeaderValue("Bearer", JsonDocument.Parse(body).RootElement.GetProperty("access_token").GetString());
-        using var user = await browser.SendAsync(current);
-        var userBody = await user.Content.ReadAsStringAsync();
-        Assert.True(user.IsSuccessStatusCode, userBody);
-        Assert.Contains("admin@localhost.local", userBody, StringComparison.OrdinalIgnoreCase);
+        using var user = await browser.GetAsync(Prefix + "/umbraco/management/api/v1/user/current");
+        var body = await user.Content.ReadAsStringAsync();
+        Assert.True(user.IsSuccessStatusCode, body);
+        Assert.Contains("admin@localhost.local", body, StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class UnavailableMetadata : IConfigurationManager<OpenIdConnectConfiguration>

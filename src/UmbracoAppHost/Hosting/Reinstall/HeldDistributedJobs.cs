@@ -1,9 +1,21 @@
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.HostedServices;
+using Umbraco.Cms.Core.Packaging;
 using Umbraco.Cms.Infrastructure.BackgroundJobs;
+using Umbraco.Cms.Infrastructure.Migrations;
 using Umbraco.Cms.Infrastructure.Notifications;
 using Umbraco.Cms.Infrastructure.Services;
 
 namespace UmbracoAppHost.Hosting;
+
+/// <summary>
+/// Umbraco installs behind the running web server only when a package has a migration to run. Without one, the first import
+/// finishes before the server answers anything: IIS gives up on a slow start, and nobody sees that the site is being upgraded.
+/// </summary>
+public sealed class InstallBehindWebServer() : PackageMigrationPlan("AppHost")
+{
+    protected override void DefinePlan() => To<NoopMigration>("{5B0C6C0E-3B0A-4B8C-9C55-0C1D1F0B7A19}");
+}
 
 /// <summary>Opens when this start has finished installing or upgrading the site and the applications have started.</summary>
 internal sealed class StartupGate(IHostApplicationLifetime lifetime)
@@ -38,6 +50,18 @@ internal sealed class HeldDistributedJobs(IDistributedJobService jobs, StartupGa
 
     public Task<IDistributedBackgroundJob?> TryTakeRunnableAsync() => jobs.TryTakeRunnableAsync();
     public Task FinishAsync(string jobName) => jobs.FinishAsync(jobName);
+}
+
+/// <summary>Umbraco writes the search index from this queue after each save, so the import's own pages would start writes beside it.</summary>
+internal sealed class HeldTaskQueue(IBackgroundTaskQueue queue, StartupGate gate) : IBackgroundTaskQueue
+{
+    public void QueueBackgroundWorkItem(Func<CancellationToken, Task> workItem) => queue.QueueBackgroundWorkItem(workItem);
+
+    public async Task<Func<CancellationToken, Task>?> DequeueAsync(CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync().WaitAsync(cancellationToken);
+        return await queue.DequeueAsync(cancellationToken);
+    }
 }
 
 /// <summary>

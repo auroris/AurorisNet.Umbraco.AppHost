@@ -51,10 +51,6 @@ internal static class BlockPreviews
                 foreach (var settings in SettingsOf(options))
                 {
                     settings.IgnoredContentTypes = [.. settings.IgnoredContentTypes.Concat(aliases).Distinct(StringComparer.OrdinalIgnoreCase)];
-#pragma warning disable CS0618 // BlockPreview still places the singular Stylesheet before Stylesheets.
-                    if (settings.Stylesheet is { Length: > 0 } stylesheet)
-                        settings.Stylesheet = PrefixPath(prefix, stylesheet);
-#pragma warning restore CS0618
                     // The shared grid partials carry their geometry in data attributes; GridStylesheet turns them into
                     // Umbraco's custom properties in a preview whichever theme, or none, the site registers.
                     var combined = (settings.Stylesheets ?? []).Append(GridStylesheet).Concat(themeStylesheets).Distinct(StringComparer.OrdinalIgnoreCase);
@@ -131,7 +127,7 @@ internal static class BlockPreviews
         }
     }
 
-    // BlockPreview 6.3 returns an empty ContentTypes array when every element is excluded,
+    // BlockPreview returns an empty ContentTypes array when every element is excluded,
     // but its client interprets that array as a wildcard. Disable only that empty selection.
     private sealed class BlockPreviewSelection : ActionFilterAttribute
     {

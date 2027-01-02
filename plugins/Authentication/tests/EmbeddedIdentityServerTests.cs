@@ -219,13 +219,10 @@ public sealed class EmbeddedIdentityServerTests
             Assert.Equal(HttpStatusCode.BadRequest, badRedirect);
             var (unknown, _, _) = await AuthorizeResponseAsync(windows, "/connect/authorize", "not-registered", RedirectUri, "openid");
             Assert.Equal(HttpStatusCode.BadRequest, unknown);
-            var backOfficeCallback = address + "/umbraco/oauth_complete";
-            // Umbraco registers its backoffice client's callback on the first backoffice request.
-            await AuthorizeResponseAsync(anonymous, "/umbraco/management/api/v1/security/back-office/authorize", Constants.OAuthClientIds.BackOffice, backOfficeCallback, "offline_access");
-            var (umbraco, _, umbracoBody) = await AuthorizeResponseAsync(windows, "/connect/authorize", Constants.OAuthClientIds.BackOffice, backOfficeCallback, "openid");
+            var (umbraco, _, umbracoBody) = await AuthorizeResponseAsync(windows, "/connect/authorize", Constants.OAuthClientIds.BackOffice, address + "/umbraco/auth-callback", "openid");
             Assert.Equal(HttpStatusCode.BadRequest, umbraco);
             Assert.Contains("not registered with this site's identity server", umbracoBody);
-            // ...and this server's clients cannot use Umbraco's backoffice endpoint either.
+            // ...and this server's clients cannot use Umbraco's own authorization endpoint either.
             var (crossed, _, crossedBody) = await AuthorizeResponseAsync(windows, "/umbraco/management/api/v1/security/back-office/authorize", ClientId, RedirectUri, "openid");
             Assert.Equal(HttpStatusCode.BadRequest, crossed);
             Assert.Contains("client_id", crossedBody);
@@ -318,25 +315,14 @@ public sealed class EmbeddedIdentityServerTests
         Assert.NotNull(userKey);
 
         using var browser = WindowsClient(address, out _);
-        var verifier = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
-        var url = "/umbraco/management/api/v1/security/back-office/authorize" + QueryString.Create(new Dictionary<string, string?>
-        {
-            ["client_id"] = Constants.OAuthClientIds.BackOffice,
-            ["redirect_uri"] = address + "/umbraco/oauth_complete",
-            ["response_type"] = "code",
-            ["code_challenge"] = Challenge(verifier),
-            ["code_challenge_method"] = "S256",
-            ["identity_provider"] = "Umbraco.Domain",
-            ["state"] = "backoffice-state",
-        });
+        var url = "/umbraco/management/api/v1/security/back-office/external-login?provider=Umbraco.Domain&returnUrl=%2Fumbraco%2Fsection%2Fcontent";
 
-        // Follow the redirects as a browser would: Umbraco's authorize endpoint, the OpenID Connect
-        // challenge to /connect/authorize, the callback (which redeems the code against this same
-        // site), and Umbraco's authorize endpoint again, which completes the backoffice sign-in.
+        // Follow the redirects as a browser would: Umbraco's own sign-in address, /connect/authorize, and the callback,
+        // which redeems the code against this same site and sets the backoffice cookie.
         var visited = new List<string>();
         Uri? location = new(url, UriKind.Relative);
         HttpResponseMessage? response = null;
-        for (var hop = 0; hop < 10 && location is not null && !location.ToString().StartsWith(address + "/umbraco/oauth_complete", StringComparison.Ordinal); hop++)
+        for (var hop = 0; hop < 10 && location is not null && !location.ToString().StartsWith(address + "/umbraco/auth-callback", StringComparison.Ordinal); hop++)
         {
             visited.Add(location.ToString());
             response?.Dispose();
@@ -347,8 +333,8 @@ public sealed class EmbeddedIdentityServerTests
         }
         response?.Dispose();
         Assert.NotNull(location);
-        Assert.StartsWith(address + "/umbraco/oauth_complete", location.ToString());
-        Assert.Contains("state=backoffice-state", location.Query);
+        Assert.StartsWith(address + "/umbraco/auth-callback", location.ToString());
+        Assert.Equal("/umbraco/section/content", QueryHelpers.ParseQuery(location.Query)["returnUrl"].ToString());
         Assert.Contains(visited, hop => hop.StartsWith(address + "/connect/authorize", StringComparison.Ordinal));
         Assert.Contains(visited, hop => hop.StartsWith(address + "/signin-oidc/backoffice", StringComparison.Ordinal));
 
@@ -357,21 +343,7 @@ public sealed class EmbeddedIdentityServerTests
         var login = Assert.Single(site.Services.GetRequiredService<IExternalLoginWithKeyService>().Find("Umbraco.Domain", sid));
         Assert.Equal(userKey.ToString(), login.UserId, ignoreCase: true);
 
-        // Umbraco's own token endpoint and API are unaffected: the backoffice app exchanges the
-        // redacted code and calls the management API, both tokens travelling in cookies.
-        using var tokenResponse = await browser.PostAsync("/umbraco/management/api/v1/security/back-office/token", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["grant_type"] = "authorization_code",
-            ["client_id"] = Constants.OAuthClientIds.BackOffice,
-            ["redirect_uri"] = address + "/umbraco/oauth_complete",
-            ["code"] = QueryHelpers.ParseQuery(location.Query)["code"].ToString(),
-            ["code_verifier"] = verifier,
-        }), TestContext.Current.CancellationToken);
-        var tokenBody = await tokenResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        Assert.True(tokenResponse.IsSuccessStatusCode, tokenBody);
-        using var current = new HttpRequestMessage(HttpMethod.Get, "/umbraco/management/api/v1/user/current");
-        current.Headers.Authorization = new AuthenticationHeaderValue("Bearer", JsonDocument.Parse(tokenBody).RootElement.GetProperty("access_token").GetString());
-        using var currentResponse = await browser.SendAsync(current, TestContext.Current.CancellationToken);
+        using var currentResponse = await browser.GetAsync("/umbraco/management/api/v1/user/current", TestContext.Current.CancellationToken);
         var currentBody = await currentResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.True(currentResponse.IsSuccessStatusCode, currentBody);
         Assert.Contains(email, currentBody, StringComparison.OrdinalIgnoreCase);

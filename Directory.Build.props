@@ -2,16 +2,7 @@
   <Import Project="Directory.Build.user.props" Condition="Exists('Directory.Build.user.props')" />
   <PropertyGroup>
     <AppBlocksRoot Condition="'$(AppBlocksRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.AppBlocks'))</AppBlocksRoot>
-    <CultureFallbackRoot Condition="'$(CultureFallbackRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.CultureFallback'))</CultureFallbackRoot>
-    <UseCultureFallbackSource Condition="'$(UseCultureFallbackSource)' == ''">false</UseCultureFallbackSource>
-    <DisableTelemetryRoot Condition="'$(DisableTelemetryRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.DisableTelemetry'))</DisableTelemetryRoot>
-    <UseDisableTelemetrySource Condition="'$(UseDisableTelemetrySource)' == ''">false</UseDisableTelemetrySource>
-    <BreakGlassRoot Condition="'$(BreakGlassRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.BreakGlass'))</BreakGlassRoot>
-    <UseBreakGlassSource Condition="'$(UseBreakGlassSource)' == ''">false</UseBreakGlassSource>
-    <IdentityServerSsoRoot Condition="'$(IdentityServerSsoRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.IdentityServer.SSO'))</IdentityServerSsoRoot>
-    <UseIdentityServerSsoSource Condition="'$(UseIdentityServerSsoSource)' == ''">false</UseIdentityServerSsoSource>
-    <IdentityServerDirectoryRoot Condition="'$(IdentityServerDirectoryRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.IdentityServer.Directory'))</IdentityServerDirectoryRoot>
-    <UseIdentityServerDirectorySource Condition="'$(UseIdentityServerDirectorySource)' == ''">false</UseIdentityServerDirectorySource>
+    <UtilsRoot Condition="'$(UtilsRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.Umbraco.Utils'))</UtilsRoot>
     <IdentityServerRoot Condition="'$(IdentityServerRoot)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'AurorisNet.IdentityServer'))</IdentityServerRoot>
     <UseIdentityServerSource Condition="'$(UseIdentityServerSource)' == ''">false</UseIdentityServerSource>
     <!-- A missing sibling checkout is otherwise only a warning, and the build silently ships without that feature. -->

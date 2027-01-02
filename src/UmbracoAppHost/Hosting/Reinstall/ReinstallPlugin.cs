@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Infrastructure.Migrations.Notifications;
 using uSync.BackOffice;
+using uSync.BackOffice.Services;
 
 namespace UmbracoAppHost.Hosting;
 
@@ -33,7 +34,7 @@ internal static class ReinstallPlugin
             builder.Services.TryAddScoped<ReinstallDatabase>();
             builder.Services.AddHostedService<USyncExportKeeper>();
         }
-        builder.Services.TryAddSingleton(provider => new ReinstallImportMonitor(provider.GetRequiredService<ILogger<ReinstallImportMonitor>>(), skippedImportMessage));
+        builder.Services.TryAddSingleton(provider => new ReinstallImportMonitor(provider.GetRequiredService<ISyncEventService>(), provider.GetRequiredService<ILogger<ReinstallImportMonitor>>(), skippedImportMessage));
         builder.AddNotificationAsyncHandler<UnattendedInstallNotification, ReinstallNotifications>();
         // Application registrations can precede AppHost. Restore groups with their original
         // keys before any application handler can create a group of the same name.

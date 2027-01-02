@@ -129,7 +129,7 @@ public sealed class OperationalCareTests
                 {
                   "name": "Portal",
                   "build": "20261203-abc",
-                  "umbraco": "18.0.0",
+                  "umbraco": "19.0.0",
                   "assembly": "Live.dll",
                   "sources": [{ "name": "AppHost", "revision": "abc1234", "workingTreeChanges": true }],
                   "appFiles": { "Live.dll": "0000" }

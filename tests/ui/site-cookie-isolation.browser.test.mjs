@@ -14,7 +14,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
-const dll = resolve(process.env.APPHOST_WEB_DLL || resolve(repo, "src/UmbracoAppHost.Web/bin/Debug/net10.0/UmbracoAppHost.Web.dll"));
+const dll = resolve(process.env.APPHOST_WEB_DLL || resolve(repo, "src/UmbracoAppHost.Web/bin/Debug/net11.0/UmbracoAppHost.Web.dll"));
 
 function createTestCertificate(path, password) {
     execFileSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", `
@@ -71,7 +71,7 @@ async function login(page, site, origin, password, path = site.name) {
 
 async function currentUser(page, site) {
     const user = await page.evaluate(async name => {
-        const response = await fetch(`/${name}/umbraco/management/api/v1/user/current`, { headers: { Authorization: "Bearer [redacted]" } });
+        const response = await fetch(`/${name}/umbraco/management/api/v1/user/current`);
         if (!response.ok) throw new Error(`Current user returned ${response.status}`);
         return response.json();
     }, site.name);
@@ -79,12 +79,7 @@ async function currentUser(page, site) {
 }
 
 async function refresh(page, site, url) {
-    const [token] = await Promise.all([
-        page.waitForResponse(response => new URL(response.url()).pathname === `/${site.name}/umbraco/management/api/v1/security/back-office/token`
-            && response.request().postData()?.includes("grant_type=refresh_token")),
-        url ? page.goto(url) : page.reload(),
-    ]);
-    assert.equal(token.status(), 200);
+    await (url ? page.goto(url) : page.reload());
     await page.locator("umb-backoffice-header-logo").waitFor();
     await currentUser(page, site);
 }
@@ -151,11 +146,12 @@ test("two installations share an HTTPS origin and keep independent backoffice se
         const bookmark = await context.request.get(`${origin}/PORTAL/umbraco/reports/whoami?view=full`);
         assert.equal(bookmark.url(), `${origin}/portal/umbraco/reports/whoami?view=full`);
         assert.equal((await bookmark.json()).authenticated, true);
-        const refreshNames = async () => (await context.cookies()).filter(cookie => cookie.name.includes("umbRefreshToken")).map(cookie => cookie.name).sort();
-        const [portalCookie] = await refreshNames();
-        assert.match(portalCookie, /^__Host-umbRefreshToken-shared-test-site-[0-9a-f]{12}$/);
+        const loginNames = async () => (await context.cookies()).map(cookie => cookie.name)
+            .filter(name => /^UMB_UCONTEXT-shared-test-site-[0-9a-f]{12}$/.test(name)).sort();
+        const [portalCookie] = await loginNames();
+        assert.ok(portalCookie, "Signing in sets a login cookie named after the installation");
         await login(tabB, app, origin, password);
-        const names = await refreshNames();
+        const names = await loginNames();
         assert.equal(names.length, 2);
         const assetHash = page => page.evaluate(() =>
             JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports["@umbraco-cms/backoffice/app"].match(/\/backoffice\/([\da-f]+)\//)[1]);
@@ -176,9 +172,8 @@ test("two installations share an HTTPS origin and keep independent backoffice se
         ]);
         await tabB.locator("umb-backoffice-header-logo").waitFor();
         await currentUser(tabB, app);
-        assert.deepEqual(await refreshNames(), names.filter(name => name !== portalCookie));
         const afterLogout = await context.cookies();
-        assert.ok(!afterLogout.some(cookie => cookie.name.startsWith("UMB_UCONTEXT") && cookie.name.includes(portalCookie.slice(-12))),
+        assert.deepEqual(await loginNames(), names.filter(name => name !== portalCookie),
             "Logging out clears the installation's login cookie even when the initial bookmark used different casing");
         assert.ok(legacy.every(name => afterLogout.some(cookie => cookie.name === name && cookie.value === "other-installation")));
         await refresh(tabB, app);
@@ -186,7 +181,7 @@ test("two installations share an HTTPS origin and keep independent backoffice se
         await stopSite(portal);
         await startSite(portal);
         await login(tabA, portal, origin, password);
-        assert.deepEqual(await refreshNames(), names, "An installation keeps its cookie names after restart");
+        assert.deepEqual(await loginNames(), names, "An installation keeps its cookie names after restart");
         await currentUser(tabB, app);
     } catch (error) {
         if (diagnostics.length) error.message += "\n" + diagnostics.slice(-15).join("\n");

@@ -101,7 +101,7 @@ public sealed class ReferenceDevelopmentLoginTests
                     using var login = await browser.PostAsJsonAsync(Api + "/login", new { username = SavedUsername, password = OtherPassword }, cancellationToken: TestContext.Current.CancellationToken);
                     Assert.True(login.IsSuccessStatusCode, await login.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
                     Assert.True(login.SetsBackOfficeLoginCookie(app.Services));
-                    await CompleteAuthorization(browser);
+                    await AssertSignedIn(browser);
                     var unlocked = await AccountState(app);
                     Assert.False(unlocked.Locked);
                     Assert.Equal(0, unlocked.Failures);
@@ -259,37 +259,12 @@ public sealed class ReferenceDevelopmentLoginTests
             provider = TestTwoFactorProvider.Name, code = TestTwoFactorProvider.Code, isPersistent = false, rememberClient = false,
         });
         Assert.True(verification.IsSuccessStatusCode, await verification.Content.ReadAsStringAsync());
-        await CompleteAuthorization(browser);
+        await AssertSignedIn(browser);
     }
 
-    private static async Task CompleteAuthorization(HttpClient browser)
+    private static async Task AssertSignedIn(HttpClient browser)
     {
-        var callback = new Uri(browser.BaseAddress!, "/umbraco/oauth_complete").ToString();
-        var verifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
-        var continuation = QueryHelpers.AddQueryString(Api + "/authorize", new Dictionary<string, string?>
-        {
-            ["client_id"] = Constants.OAuthClientIds.BackOffice, ["redirect_uri"] = callback, ["response_type"] = "code",
-            ["code_challenge"] = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))),
-            ["code_challenge_method"] = "S256", ["state"] = "debug-recovery-state",
-        });
-        using var authorize = await browser.GetAsync(continuation);
-        Assert.True(authorize.StatusCode == HttpStatusCode.Redirect, await authorize.Content.ReadAsStringAsync());
-        var location = new Uri(browser.BaseAddress!, authorize.Headers.Location!);
-        Assert.StartsWith(callback + "?", location.ToString());
-        var query = QueryHelpers.ParseQuery(location.Query);
-        Assert.Equal("debug-recovery-state", query["state"].ToString());
-        Assert.False(string.IsNullOrEmpty(query["code"]));
-        using var token = await browser.PostAsync(Api + "/token", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["grant_type"] = "authorization_code", ["client_id"] = Constants.OAuthClientIds.BackOffice,
-            ["redirect_uri"] = callback, ["code"] = query["code"].ToString(), ["code_verifier"] = verifier,
-        }));
-        var body = await token.Content.ReadAsStringAsync();
-        Assert.True(token.IsSuccessStatusCode, body);
-        using var document = JsonDocument.Parse(body);
-        browser.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", document.RootElement.GetProperty("access_token").GetString());
-        using var current = new HttpRequestMessage(HttpMethod.Get, "/umbraco/management/api/v1/user/current");
-        using var user = await browser.SendAsync(current);
+        using var user = await browser.GetAsync("/umbraco/management/api/v1/user/current");
         var userBody = await user.Content.ReadAsStringAsync();
         Assert.True(user.IsSuccessStatusCode, userBody);
         Assert.Contains(SavedEmail, userBody, StringComparison.OrdinalIgnoreCase);

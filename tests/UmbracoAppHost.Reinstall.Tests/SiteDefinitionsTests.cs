@@ -82,6 +82,8 @@ public sealed class SiteDefinitionsTests
             UseInstallSnapshot = false,
             FirstBootGroup = "All",
             InstallTimeout = TimeSpan.FromSeconds(90),
+            // As on a real site.
+            Settings = { ["uSync:Settings:ExportOnSave"] = "All" },
             ConfigureBuilder = builder =>
             {
                 builder.Services.AddSingleton(log);
@@ -96,7 +98,12 @@ public sealed class SiteDefinitionsTests
         var unfinished = Path.Combine(root.FullName, "instance", ".apphost", "installing");
         Assert.True(File.Exists(unfinished));
         log.FailWith = null;
-        await using (await TestSite.StartAsync(options, TestContext.Current.CancellationToken)) { }
+        await using (var site = await TestSite.StartAsync(options, TestContext.Current.CancellationToken))
+        {
+            using var scope = site.CreateScope();
+            var grid = await scope.ServiceProvider.GetRequiredService<IDataTypeService>().GetAsync(Guid.Parse("97b36051-4abe-e750-6667-9cb7ee6a9a99"));
+            Assert.Equal("Application: Application blocks", grid!.Name);
+        }
         Assert.False(File.Exists(unfinished));
         SiteContentReinstallTests.DeleteTestSite(root);
     }
@@ -340,7 +347,7 @@ public sealed class SiteDefinitionsTests
             log.ProbeGate = true;
             log.FailWith = "Fail after uSync and before reopening the site.";
             var error = await Assert.ThrowsAnyAsync<Exception>(StartAsync);
-            Assert.Contains(log.FailWith, error.ToString());
+            Assert.True(error.ToString().Contains(log.FailWith), error.ToString());
             Assert.Equal(1L, Sql("SELECT COUNT(*) FROM appHostInstallation WHERE accounts IS NOT NULL"));
             Assert.Equal(DBNull.Value, Sql("SELECT release FROM appHostInstallation WHERE id=1"));
             log.FailWith = null;
