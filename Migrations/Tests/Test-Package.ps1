@@ -53,7 +53,9 @@ try {
         $dependency = "AurorisNet.Umbraco.$id"
         if (!($spec.package.metadata.dependencies.group.dependency | Where-Object id -eq $dependency)) { throw "Missing $dependency dependency." }
     }
-    if (!$archive.GetEntry('buildTransitive/AurorisNet.Umbraco.AppHost.targets')) { throw 'Missing site schema publish targets.' }
+    $reader = [IO.StreamReader]::new($archive.GetEntry('buildTransitive/AurorisNet.Umbraco.AppHost.targets').Open())
+    try { $targets = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    if ($targets -notmatch 'PublishAppHostSiteSchema' -or !$archive.GetEntry('buildMultiTargeting/AurorisNet.Umbraco.AppHost.targets')) { throw 'Missing site schema publish targets or the static web assets they import.' }
     foreach ($feature in $plugins) {
         foreach ($kind in @('uSync','Schema','Relationships')) {
             $source = Join-Path $snapshot "$feature/$kind"

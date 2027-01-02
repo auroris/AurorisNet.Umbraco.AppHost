@@ -16,6 +16,8 @@
     <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
     <!-- App_Plugins and the login images must sit at the site root, not under /_content/UmbracoAppHost/. -->
     <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+    <!-- The package's own buildTransitive file takes the place of the SDK's and imports what that one imports. -->
+    <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
     <PackageId>AurorisNet.Umbraco.AppHost</PackageId>
     <Title>App Host</Title>
     <Description>Reusable Umbraco 19 foundation with AppBlocks, SSO, themes, virtual-path hosting and starter uSync definitions.</Description>
