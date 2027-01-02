@@ -1,8 +1,7 @@
 name: CI
 
 # Tests each pull request on the Umbraco release that Directory.Packages.props pins, and merges a Dependabot update that
-# passes. An update of a package the library references ships in the next weekly release. The Release workflow calls
-# this workflow to test a commit that no CI run started by hand has passed.
+# passes. The Release workflow calls this workflow to test a commit that no CI run started by hand has passed.
 on:
   pull_request:
   workflow_dispatch:
@@ -195,7 +194,3 @@ jobs:
       pull-requests: write
     steps:
       - uses: auroris/AurorisNet.Build/actions/dependabot-release@main
-        with:
-          shipped-projects: |
-            src/UmbracoAppHost
-            tests/UmbracoAppHost.Testing
