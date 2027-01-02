@@ -192,6 +192,18 @@ public sealed class SiteContentReinstallTests
             var typeTemplate = host.Files.Single(f => f.Path == "ContentTypes/reportpage.config").Xml;
             var stableType = WriteType(export, typeTemplate, "retainedPage");
             var oldType = WriteType(export, typeTemplate, "retiredPage");
+            var uploadType = XElement.Load(WriteType(export, typeTemplate, "uploadPage"));
+            var picker = new XElement(typeTemplate.Element("GenericProperties")!.Elements().Single());
+            picker.SetElementValue("Key", Guid.NewGuid());
+            picker.SetElementValue("Alias", "files");
+            picker.SetElementValue("Definition", Constants.DataTypes.Guids.MediaPicker3MultipleGuid);
+            picker.SetElementValue("Type", Constants.PropertyEditors.Aliases.MediaPicker3);
+            picker.SetElementValue("Mandatory", false);
+            uploadType.Element("GenericProperties")!.Add(picker);
+            var pickerTab = new XElement(typeTemplate.Element("Tabs")!.Elements().Single());
+            pickerTab.SetElementValue("Key", Guid.NewGuid());
+            uploadType.Element("Tabs")!.Add(pickerTab);
+            uploadType.Save(Path.Combine(export, "ContentTypes", "uploadPage.config"));
             var elementTypeFile = WriteType(export, typeTemplate, "fixtureLibraryElement");
             var elementType = XElement.Load(elementTypeFile);
             var elementInfo = elementType.Element("Info")!;
@@ -248,7 +260,25 @@ public sealed class SiteContentReinstallTests
             const string previousTitle = "Title from previous revision";
             const string auditMarker = "Audit entry before reinstall";
             const string group = "Site readers";
-            Guid orphan, child, rejected, retained, websiteTextKey, reportTextKey;
+            // PageMedia files a fresh upload on the page that uses it, and leaves alone what an editor moved out again.
+            static IMedia Upload(IServiceProvider services, Guid pageKey, string name)
+            {
+                var (contents, media) = (services.GetRequiredService<IContentService>(), services.GetRequiredService<IMediaService>());
+                var file = media.CreateMedia(name, Constants.System.Root, Constants.Conventions.MediaTypes.File);
+                file.SetValue(Constants.Conventions.Media.File, "/media/" + name);
+                Assert.True(media.Save(file).Success);
+                var page = contents.GetById(pageKey)!;
+                var earlier = page.GetValue<string>("files");
+                page.SetValue("files", (string.IsNullOrEmpty(earlier) ? "[" : earlier[..^1] + ",") + $$"""{"key":"{{Guid.NewGuid()}}","mediaKey":"{{file.Key}}"}]""");
+                Assert.True(contents.Save(page).Success);
+                return media.GetById(file.Key)!;
+            }
+            static string? FolderOf(IServiceProvider services, Guid file)
+            {
+                var media = services.GetRequiredService<IMediaService>();
+                return media.GetParent(media.GetById(file)!)?.Name;
+            }
+            Guid orphan, child, rejected, retained, websiteTextKey, reportTextKey, uploadPage, filed, movedOut;
             byte[] rejectedExport;
             string rejectedPath;
             await using (var first = await TestSite.StartAsync(Options(current), ct))
@@ -290,6 +320,12 @@ public sealed class SiteContentReinstallTests
                 Assert.True(contents.Save(page).Success);
                 Assert.True(contents.Publish(page, ["*"]).Success);
                 Assert.Contains(contents.GetVersions(page.Id), version => version.Name == previousTitle);
+                uploadPage = Create("Page with files", "uploadPage").Key;
+                filed = Upload(services, uploadPage, "filed.pdf").Key;
+                movedOut = Upload(services, uploadPage, "moved-out.pdf").Key;
+                Assert.Equal("Page with files", FolderOf(services, movedOut));
+                var media = services.GetRequiredService<IMediaService>();
+                Assert.True(media.Move(media.GetById(movedOut)!, Constants.System.Root).Success);
                 var login = Create("Log in", "retainedPage");
                 first.CreateMember("reader", "reader@example.invalid", "Reader", group);
                 first.CreateMember("outsider", "outsider@example.invalid", "Outside reader group");
@@ -379,6 +415,9 @@ public sealed class SiteContentReinstallTests
                 Assert.Equal(contents.GetById(survivingParentKey)!.Id, page.ParentId);
                 Assert.Equal("Release-specific report", contents.GetById(newPageKey)!.GetValue<string>("projectReleaseProperty"));
                 Assert.DoesNotContain(contents.GetVersions(page.Id), version => version.Name == previousTitle);
+                Assert.Equal("Page with files", FolderOf(services, filed));
+                Assert.Null(FolderOf(services, movedOut));
+                Assert.Equal("Page with files", FolderOf(services, Upload(services, uploadPage, "after-the-upgrade.pdf").Key));
                 var audit = services.GetRequiredService<IAuditService>();
                 Assert.DoesNotContain((await audit.GetItemsByEntityAsync(page.Id, 0, 100)).Items, item => item.Comment == auditMarker);
                 Assert.Equal(retained, (await services.GetRequiredService<IRedirectUrlService>().GetMostRecentRedirectUrlAsync("/previous-url", null))?.ContentKey);

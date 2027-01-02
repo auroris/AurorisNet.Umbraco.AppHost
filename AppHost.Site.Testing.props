@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <AppHostPackageVersion Condition="'$(AppHostPackageVersion)' == ''">2.0.0-alpha.1</AppHostPackageVersion>
+    <AppHostPackageVersion Condition="'$(AppHostPackageVersion)' == ''">2.0.0-alpha.2</AppHostPackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)tests/UmbracoAppHost.Testing/UmbracoAppHost.Testing.csproj" Condition="'$(UseAppHostSource)' == 'true'" />

@@ -1,4 +1,6 @@
 using AurorisNet.AppBlocks.Setup;
+using Microsoft.Extensions.Options;
+using PageMedia;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
@@ -59,5 +61,6 @@ internal sealed class ApplicationsStarted(ReinstallUpgrade upgrade, StartupGate 
     {
         await upgrade.PublishWaitingAsync(services, ct);
         gate.Started();
+        services.GetRequiredService<IOptionsMonitorCache<PageMediaSettings>>().TryRemove(Options.DefaultName);
     }
 }

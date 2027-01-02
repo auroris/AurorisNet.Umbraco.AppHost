@@ -230,7 +230,7 @@ internal static class AppHostSiteStatus
         try
         {
             File.WriteAllText(temp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temp, settingsPath, overwrite: true);
+            FileReplacement.Move(temp, settingsPath);
             return true;
         }
         finally

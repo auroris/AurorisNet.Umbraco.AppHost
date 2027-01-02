@@ -108,7 +108,7 @@ internal sealed class USyncExportCoverage(IOptions<uSyncSettings> settings, ISyn
         var file = Path.Combine(instanceRoot, ".apphost", ResultFile);
         File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(
             new Result(DateTime.UtcNow, missing.Length, [.. missing.Take(20).Select(item => $"{item.Kind}: {item.Name} ({item.Key})")]), JsonSerializerOptions.Web));
-        File.Move(file + ".tmp", file, overwrite: true);
+        FileReplacement.Move(file + ".tmp", file);
     }
 }
 

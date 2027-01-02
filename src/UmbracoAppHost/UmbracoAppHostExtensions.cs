@@ -5,6 +5,7 @@ using AurorisNet.AppBlocks.Documents;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using PageMedia;
 using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.HostedServices;
@@ -165,6 +166,10 @@ public static class UmbracoAppHostExtensions
             .AddNotificationAsyncHandler<UmbracoApplicationStartingNotification, SiteDefinitions>()
             .AddNotificationAsyncHandler<RecurringBackgroundJobExecutingNotification, HeldRecurringJobs>();
         builder.Services.AddSingleton<StartupGate>();
+        // An import saves every page. PageMedia would take that for an editor's save and file the last day's uploads again, even
+        // those an editor had moved out of a page's folder.
+        builder.Services.AddOptions<PageMediaSettings>().PostConfigure<ReinstallUpgrade, StartupGate>((settings, upgrade, gate) =>
+            settings.Enabled &= !upgrade.InstalledUmbraco || gate.HasStarted);
         AppHostServices.Decorate<IDistributedJobService>(builder.Services, (jobs, services) =>
             new HeldDistributedJobs(jobs, services.GetRequiredService<StartupGate>()));
         AppHostServices.Decorate<IBackgroundTaskQueue>(builder.Services, (queue, services) =>

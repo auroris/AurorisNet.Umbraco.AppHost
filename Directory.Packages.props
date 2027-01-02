@@ -33,6 +33,7 @@
     <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.SSO" Version="$(UtilsVersion)" />
     <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.Directory" Version="$(UtilsVersion)" />
     <PackageVersion Include="AurorisNet.Umbraco.Menus" Version="$(UtilsVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.PageMedia" Version="$(UtilsVersion)" />
     <PackageVersion Include="AurorisNet.IdentityServer.Directory" Version="1.5.0" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoVersion)" />
     <PackageVersion Include="Umbraco.Community.BlockPreview" Version="7.1.0" />
