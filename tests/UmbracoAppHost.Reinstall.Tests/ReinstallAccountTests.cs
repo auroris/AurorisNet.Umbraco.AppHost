@@ -71,7 +71,7 @@ public sealed class ReinstallAccountTests
         try
         {
             var connection = sqlServer ? server + ";Database=" + database
-                : new SqliteConnectionStringBuilder { DataSource = Path.Combine(temp, "accounts.db"), Pooling = false }.ToString();
+                : new SqliteConnectionStringBuilder { DataSource = Path.Combine(temp, "accounts.db") }.ToString();
             string? interrupt = null;
             var export = Directory.CreateDirectory(Path.Combine(temp, "export", "Dictionary"));
             var dictionaryKey = Guid.NewGuid();

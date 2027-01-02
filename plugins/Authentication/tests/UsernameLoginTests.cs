@@ -41,7 +41,7 @@ public sealed class UsernameLoginTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["InstanceRoot"] = Path.Combine(root, "instance"),
-            ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(root, "umbraco.db")};Pooling=False",
+            ["ConnectionStrings:umbracoDbDSN"] = TestSite.CreateDatabase($"Data Source={Path.Combine(root, "umbraco.db")}"),
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
             ["Umbraco:CMS:Unattended:InstallUnattended"] = "true",
             ["Umbraco:CMS:Unattended:UnattendedUserName"] = "Login test administrator",

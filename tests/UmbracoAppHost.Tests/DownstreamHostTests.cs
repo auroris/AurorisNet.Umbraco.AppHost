@@ -213,7 +213,7 @@ public sealed class DownstreamHostTests
         {
             ["InstanceRoot"] = Path.Combine(root, "instance"),
             [TestSite.RunnerAssemblyExclusionSetting] = "xunit.",
-            ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(root, "umbraco.db")};Pooling=False",
+            ["ConnectionStrings:umbracoDbDSN"] = TestSite.CreateDatabase($"Data Source={Path.Combine(root, "umbraco.db")}"),
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
             ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = AdminPassword,
             ["Umbraco:CMS:Hosting:Debug"] = "false",

@@ -174,7 +174,7 @@ public sealed class ReferenceDevelopmentLoginTests
         {
             ["InstanceRoot"] = Path.Combine(root, "instance"),
             [TestSite.RunnerAssemblyExclusionSetting] = "xunit.",
-            ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(root, "umbraco.db")};Pooling=False",
+            ["ConnectionStrings:umbracoDbDSN"] = TestSite.CreateDatabase($"Data Source={Path.Combine(root, "umbraco.db")}"),
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
             ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = InstalledPassword,
             // As in TestSite: keep background jobs from writing to SQLite while the test does.

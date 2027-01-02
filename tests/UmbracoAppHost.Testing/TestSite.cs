@@ -183,6 +183,7 @@ public sealed partial class TestSite : IAsyncDisposable
             if (!string.IsNullOrEmpty(options.VirtualPath)) settings[VirtualPathHosting.SettingKey] = options.VirtualPath;
             foreach (var (key, value) in options.Settings) settings[key] = value;
             foreach (var (key, value) in options.StartSettings) settings[key] = value;
+            if (settings["ConnectionStrings:umbracoDbDSN_ProviderName"] == "Microsoft.Data.Sqlite") CreateDatabase(settings["ConnectionStrings:umbracoDbDSN"]);
             builder.Configuration.AddInMemoryCollection(settings);
             options.ConfigureBuilder?.Invoke(builder);
             if (host is null) builder.AddUmbracoAppHost(options.ConfigureConnections);
@@ -212,6 +213,21 @@ public sealed partial class TestSite : IAsyncDisposable
             Volatile.Write(ref running, 0);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Creates a SQLite database that does not exist yet, as Umbraco's installer does, with write-ahead logging. Umbraco looks for a
+    /// missing one for four seconds before it installs.
+    /// </summary>
+    internal static string? CreateDatabase(string? connectionString)
+    {
+        if (string.IsNullOrEmpty(connectionString) || File.Exists(new SqliteConnectionStringBuilder(connectionString).DataSource)) return connectionString;
+        using var connection = new SqliteConnection(connectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA journal_mode = WAL";
+        command.ExecuteNonQuery();
+        return connectionString;
     }
 
     internal static void HoldSearchIndexing(IServiceCollection services)
