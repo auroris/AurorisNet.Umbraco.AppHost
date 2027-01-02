@@ -193,6 +193,7 @@ public sealed class ReferenceDevelopmentLoginTests
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [BreakGlassSettings.DebugSignInKey] = "true" });
         builder.AddUmbracoAppHost();
         UmbracoTestSupport.UseSingleServer(builder.Services);
+        TestSite.HoldSearchIndexing(builder.Services);
         builder.Services.AddSingleton<TestTwoFactorProvider>();
         builder.Services.AddSingleton<ITwoFactorProvider>(services => services.GetRequiredService<TestTwoFactorProvider>());
         builder.Services.Configure<BackOfficeIdentityOptions>(options =>

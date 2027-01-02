@@ -76,6 +76,12 @@ public sealed class TestSiteOptions
     /// </summary>
     public bool TestLoginRoute { get; init; } = true;
 
+    /// <summary>
+    /// Runs Umbraco's background queue, which updates the search indexes after each save. Its reads collide with the next save on
+    /// SQLite, and each collision waits 150 milliseconds, so it stays off unless a test searches.
+    /// </summary>
+    public bool UpdateSearchIndexes { get; init; }
+
     /// <summary>Waits until the startup handlers have given the built-in administrator its configured username.</summary>
     public bool WaitForAdministratorRename { get; init; } = true;
 

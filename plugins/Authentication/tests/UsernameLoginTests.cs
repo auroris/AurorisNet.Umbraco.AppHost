@@ -73,6 +73,7 @@ public sealed class UsernameLoginTests
         Assert.Equal(5, builder.Configuration.GetValue<int>("Directory:GlobalSearchMinLength"));
 
         UmbracoTestSupport.UseSingleServer(builder.Services);
+        TestSite.HoldSearchIndexing(builder.Services);
         await using var app = builder.Build();
         await app.UseUmbracoAppHostAsync();
         await app.StartAsync(TestContext.Current.CancellationToken);

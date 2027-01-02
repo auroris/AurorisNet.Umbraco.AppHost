@@ -24,6 +24,7 @@
     <ProjectReference Include="$(IdentityServerSsoRoot)/src/AurorisNet.Umbraco.IdentityServer.SSO.csproj" Condition="'$(UseIdentityServerSsoSource)' == 'true'" />
     <PackageReference Include="AurorisNet.Umbraco.IdentityServer.SSO" Condition="'$(UseIdentityServerSsoSource)' != 'true'" />
     <InternalsVisibleTo Include="UmbracoAppHost.Tests" />
+    <InternalsVisibleTo Include="UmbracoAppHost.Authentication.Tests" />
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="/" />

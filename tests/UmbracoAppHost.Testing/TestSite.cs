@@ -31,6 +31,7 @@ using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Infrastructure.HostedServices;
 using AurorisNet.AppBlocks.Testing;
 using BreakGlass;
 using IdentityServer.Sso;
@@ -187,6 +188,7 @@ public sealed partial class TestSite : IAsyncDisposable
             if (host is null) builder.AddUmbracoAppHost(options.ConfigureConnections);
             else Invoke(HostMethod(nameof(UmbracoAppHostExtensions.AddUmbracoAppHost)), host, builder, options.ConfigureConnections);
             UmbracoTestSupport.UseSingleServer(builder.Services);
+            if (!options.UpdateSearchIndexes) HoldSearchIndexing(builder.Services);
 
             app = builder.Build();
             if (host is null) await app.UseUmbracoAppHostAsync();
@@ -211,6 +213,9 @@ public sealed partial class TestSite : IAsyncDisposable
             throw;
         }
     }
+
+    internal static void HoldSearchIndexing(IServiceCollection services)
+        => services.Remove(services.Single(service => service.ImplementationType == typeof(QueuedHostedService)));
 
     public async ValueTask DisposeAsync()
     {

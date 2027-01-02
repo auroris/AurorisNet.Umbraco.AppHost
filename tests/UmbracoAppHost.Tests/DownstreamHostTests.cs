@@ -227,6 +227,7 @@ public sealed class DownstreamHostTests
         });
         builder.AddUmbracoAppHost();
         UmbracoTestSupport.UseSingleServer(builder.Services);
+        TestSite.HoldSearchIndexing(builder.Services);
         var app = builder.Build();
         try
         {
