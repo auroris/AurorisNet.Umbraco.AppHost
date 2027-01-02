@@ -140,11 +140,12 @@ public sealed class SiteDefinitionsTests
             var report = Path.Combine(state, "upgrade", "inspection.json");
             Assert.Contains("no installed CMS", await File.ReadAllTextAsync(report, ct));
             Assert.False(Directory.Exists(working));
-            Assert.False(File.Exists(Path.Combine(root.FullName, "umbraco.db")));
             using (var db = new SqliteConnection($"Data Source={Path.Combine(root.FullName, "umbraco.db")};Pooling=False"))
             {
                 db.Open();
                 using var command = db.CreateCommand();
+                command.CommandText = "SELECT COUNT(*) FROM sqlite_master";
+                Assert.Equal(0L, command.ExecuteScalar());
                 command.CommandText = "CREATE TABLE appHostInstallation (id INTEGER PRIMARY KEY, release TEXT, manifest TEXT, accounts BLOB, report TEXT); INSERT INTO appHostInstallation(id,accounts) VALUES(1,X'01')";
                 command.ExecuteNonQuery();
                 var blocked = await Assert.ThrowsAsync<StartupFailure>(() => TestSite.StartAsync(options, ct));

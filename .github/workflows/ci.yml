@@ -60,7 +60,7 @@ jobs:
     runs-on: windows-latest
     # In three processes on a developer's machine, all the tests take about six minutes and a Dependabot update's
     # about two and a half.
-    timeout-minutes: 60
+    timeout-minutes: 30
     env:
       CHECK_PATH: ${{ matrix.path }}
       DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
@@ -153,7 +153,7 @@ jobs:
     if: needs.plan.outputs.has_checks == 'true'
     name: deployment/iis
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
