@@ -71,6 +71,8 @@ public sealed class DownstreamProjectTests
         // and the only application database keeps the attachments.
         Assert.Equal(project, site.Services.GetRequiredService<DownstreamProjectRoot>().Path);
         Assert.Equal("DownstreamDb", site.Services.GetRequiredService<IOptions<AttachmentSettings>>().Value.Connection);
+        // UmbNav reports to its author unless the library's defaults reach its settings.
+        Assert.True(site.Services.GetRequiredService<IOptions<Umbraco.Community.UmbNav.Core.Models.UmbNavAppSettings>>().Value.DisableTelemetry);
         await using (var connection = site.Services.GetRequiredService<IReportConnectionFactory>().CreateConnection("DownstreamDb"))
         {
             await connection.OpenAsync(TestContext.Current.CancellationToken);
