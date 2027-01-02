@@ -56,7 +56,7 @@ public sealed class AccountRetirementTests(AccountsTestHost host) : IClassFixtur
 
         // The SID now names a retired account and is refused under every provider.
         foreach (var scheme in new[] { Domain, "Umbraco.RemoteIdentity" })
-            Assert.Equal(ProvisioningResult.Unauthorized("This account has been retired."), await host.ProvisionUserAsync(account, scheme));
+            Assert.Equal(ProvisioningResult.Unauthorized("This account has been retired.") with { Code = SsoRefusalCodes.Retired }, await host.ProvisionUserAsync(account, scheme));
 
         // The username and email are free: a new account for the new person links to the new SID.
         var replacement = await host.CreateUserAsync("test.user", "test.user@example.invalid", "Test User");
@@ -64,7 +64,7 @@ public sealed class AccountRetirementTests(AccountsTestHost host) : IClassFixtur
         var newPerson = AccountsTestHost.Account(successor, "DOMAIN\\Test.User", "test.user@example.invalid");
         Assert.Equal(ProvisioningResult.Ok, await host.ProvisionUserAsync(newPerson, Domain));
         Assert.Equal(new[] { (Domain, successor) }, host.Logins(replacement.Key));
-        Assert.Equal(ProvisioningResult.Unauthorized("This account has been retired."), await host.ProvisionUserAsync(account, Domain));
+        Assert.Equal(ProvisioningResult.Unauthorized("This account has been retired.") with { Code = SsoRefusalCodes.Retired }, await host.ProvisionUserAsync(account, Domain));
         Assert.Equal(new[] { (Domain, first), ("Umbraco.RemoteIdentity", first) }, host.Logins(user.Key));
 
         // Deleting the retired account again keeps it retired under the same SID.
@@ -156,7 +156,7 @@ public sealed class AccountRetirementTests(AccountsTestHost host) : IClassFixtur
         Assert.Equal("Test Member", retired.Name);
         Assert.Equal(new[] { "Test Team Users" }, host.Members.GetAllRoles(retired.Id));
         Assert.Equal(new[] { (DomainMembers, first) }, host.Logins(member.Key));
-        Assert.Equal(ProvisioningResult.Unauthorized("This account has been retired."), await host.ProvisionMemberAsync(account, "UmbracoMembers.RemoteIdentity"));
+        Assert.Equal(ProvisioningResult.Unauthorized("This account has been retired.") with { Code = SsoRefusalCodes.Retired }, await host.ProvisionMemberAsync(account, "UmbracoMembers.RemoteIdentity"));
 
         var replacement = host.CreateMember("test.member", "test.member@example.invalid", "Test Member");
         Assert.Equal(ProvisioningResult.Ok, await host.ProvisionMemberAsync(AccountsTestHost.Account(successor, "DOMAIN\\Test.Member", replacement.Email), DomainMembers));

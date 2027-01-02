@@ -166,7 +166,7 @@ public sealed class DirectoryAccountsTests(AccountsTestHost host) : IClassFixtur
     {
         const string sid = "S-1-5-21-900-901-902-1001";
         var person = AccountsTestHost.Account(sid, "DOMAIN\\Hand.Made", "hand.made@example.invalid");
-        var refused = ProvisioningResult.NotFound(AccountProvisioning.NotLinkedReason);
+        var refused = ProvisioningResult.NotFound(AccountProvisioning.NotLinkedReason) with { Code = SsoRefusalCodes.NotLinked };
         var user = await host.CreateUserAsync("hand.made", "hand.made@example.invalid", "Hand Made");
         var member = host.Members.GetByUsername(user.Username)!;
 
@@ -188,7 +188,7 @@ public sealed class DirectoryAccountsTests(AccountsTestHost host) : IClassFixtur
 
         // A retired SID is still refused as retired.
         Assert.Equal(UserOperationStatus.Success, await host.Users.DeleteAsync(Constants.Security.SuperUserKey, user.Key));
-        Assert.Equal(ProvisioningResult.Unauthorized("This account has been retired."),
+        Assert.Equal(ProvisioningResult.Unauthorized("This account has been retired.") with { Code = SsoRefusalCodes.Retired },
             await host.ProvisionAsync(provisioning => provisioning.ProvisionBackOfficeAsync(person, Domain), Strict));
 
         // Restoring the original account preserves the link even with name matching off.

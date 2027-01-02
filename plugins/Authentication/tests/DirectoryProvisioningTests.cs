@@ -242,9 +242,9 @@ public sealed class DirectoryProvisioningTests(AccountsTestHost host) : IClassFi
         var refusedMember = await host.ProvisionMemberAsync(AccountsTestHost.Account("S-1-5-21-100-200-300-8008", "DOMAIN\\Disabled.Member"), DomainMembers);
         var refusedLocked = await host.ProvisionMemberAsync(AccountsTestHost.Account("S-1-5-21-100-200-300-9009", "DOMAIN\\Locked.Member"), DomainMembers);
 
-        Assert.Equal(ProvisioningResult.Unauthorized("The account disabled.user is disabled."), refusedUser);
-        Assert.Equal(ProvisioningResult.Unauthorized("The account disabled.member is disabled."), refusedMember);
-        Assert.Equal(ProvisioningResult.Unauthorized("The account locked.member is locked out."), refusedLocked);
+        Assert.Equal(ProvisioningResult.Unauthorized("The account disabled.user is disabled.") with { Code = SsoRefusalCodes.Disabled }, refusedUser);
+        Assert.Equal(ProvisioningResult.Unauthorized("The account disabled.member is disabled.") with { Code = SsoRefusalCodes.Disabled }, refusedMember);
+        Assert.Equal(ProvisioningResult.Unauthorized("The account locked.member is locked out.") with { Code = SsoRefusalCodes.LockedOut }, refusedLocked);
         Assert.Empty(host.Logins(user.Key));
         Assert.Empty(host.Logins(disabledMember.Key));
         Assert.Empty(host.Logins(lockedMember.Key));
