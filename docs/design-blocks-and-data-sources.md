@@ -20,6 +20,13 @@ processing, lists of values, and interactive reports.
   JavaScript or SQL on it, and nothing checks that code further. Database credentials stay in
   configuration, never in content, and every query binds its values as parameters. A SQL data
   source can do only what its connection's database account may.
+  Working in the database and writing C# from the back office are expected uses too, C# wherever
+  the site has a Roslyn compiler, whatever installed it. Harm that only a back-office user could do
+  is not a vulnerability.
+- **An upgrade overwrites local changes to shipped definitions.** That is expected and wanted, so a
+  site takes each release's definitions as they are. Saved redirects have to survive it.
+  [A site takes each build's definitions](usync-exports.md#a-site-takes-each-builds-definitions)
+  lists what is replaced and what stays.
 - **Definitions live in the CMS.** Data sources, report definitions and lists of values are
   nodes under one Data sources root, so they are versioned, published, exported and guarded by
   Umbraco's permissions like any content. Reports defined in `appsettings.json` remain

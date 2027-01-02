@@ -15,6 +15,8 @@ Building requires the .NET 10 SDK, PowerShell 7, and Node.js 20.19 or later in 2
 
 A command-line MSBuild property also selects the source dependency for that invocation, for example `-p:UseAppBlocksSource=true`. Every retained AppBlocks feature is an ordinary project or NuGet reference in UmbracoAppHost.csproj.
 
+Read the [design decisions](design-blocks-and-data-sources.md#decisions) before changing what the back office may do or what an upgrade replaces. What they describe is intended.
+
 ## Build, test, and pack
 
 The reference site uses the host assembly, which includes its seven feature composers. Core owns the reinstall implementation and SQL script. Its integration tests run in the separate reinstall project. See [Plugin contracts](plugins.md).
@@ -37,6 +39,8 @@ dotnet pack ../AurorisNet.Umbraco.CultureFallback/src/AurorisNet.Umbraco.Culture
 ```
 
 CI also runs the browser tests in `tests/ui`, in the runner's Edge, except the two-site test below. To run them yourself, build both themes and `src/UmbracoAppHost.Web`, then run `npm ci --prefix tests/ui` and `node --test "tests/ui/*.browser.test.mjs"`. They exercise keyboard, pointer, CSP and JavaScript-disabled navigation, the grid's layout and the People picker. Set `BROWSER_PATH` to a Chromium or Edge when Playwright's own browser is not installed.
+
+Aim for at most 20 minutes of tests. A longer run means that something is wrong, so find the cause before raising a limit. Umbraco's background work competing for SQLite is one; holding it back in the test sites is a good fix.
 
 Local-only checks:
 
