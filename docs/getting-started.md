@@ -304,7 +304,7 @@ message that names the mismatch.
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.3" />
-    <PackageReference Include="AurorisNet.Umbraco.AppHost.Testing" Version="1.0.0-alpha.1" />
+    <PackageReference Include="AurorisNet.Umbraco.AppHost.Testing" Version="2.0.0-alpha.1" />
     <ProjectReference Include="..\MyHost\MyHost.csproj" />
     <Using Include="Xunit" />
     <Using Include="UmbracoAppHost.Testing" />

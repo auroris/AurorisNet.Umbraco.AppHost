@@ -8,7 +8,7 @@ Match the version of `AurorisNet.Umbraco.AppHost` referenced by your host projec
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="AurorisNet.Umbraco.AppHost.Testing" Version="1.0.0-alpha.1" />
+  <PackageReference Include="AurorisNet.Umbraco.AppHost.Testing" Version="2.0.0-alpha.1" />
   <ProjectReference Include="..\MyHost\MyHost.csproj" />
   <Using Include="UmbracoAppHost.Testing" />
   <Using Include="AurorisNet.AppBlocks.Testing" />

@@ -14,7 +14,7 @@
        AurorisNet.Umbraco.AppHost.Testing. They always carry the same version, because the testing package
        applies the host's registrations by reflection. The other projects build exactly as before. -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'UmbracoAppHost' or '$(MSBuildProjectName)' == 'UmbracoAppHost.Testing'">
-    <Version Condition="'$(AppHostBundleVersion)' == ''">1.0.0-alpha.5</Version>
+    <Version Condition="'$(AppHostBundleVersion)' == ''">2.0.0-alpha.1</Version>
     <Version Condition="'$(AppHostBundleVersion)' != ''">$(AppHostBundleVersion)</Version>
     <PackageVersion Condition="'$(AppHostBundleVersion)' != ''">$(AppHostBundleVersion)</PackageVersion>
     <Authors>auroris</Authors>
