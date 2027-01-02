@@ -1,10 +1,10 @@
 using AurorisNet.AppBlocks.Blocks;
 using AurorisNet.AppBlocks.Documents.PaperReports;
 using AurorisNet.Umbraco.CultureFallback;
+using AurorisNet.Umbraco.Menus;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services.Navigation;
-using Umbraco.Community.UmbNav.Core.Models;
 
 namespace UmbracoAppHost.Website;
 
@@ -35,19 +35,18 @@ public static class PageNavigation
     /// Select the nearest authored menu before visitor filtering. Empty lists inherit; a menu whose entries are
     /// hidden from this visitor stays empty and must not expose a different ancestor's menu.
     /// </summary>
-    public static IReadOnlyList<UmbNavItem>? NavigationMenu(this IPublishedContent page,
+    public static IReadOnlyList<MenuItem>? NavigationMenu(this IPublishedContent page,
         IDocumentNavigationQueryService navigation, IPublishedContentStatusFilteringService published)
         => NavigationMenu(page, navigation, published, "topNavigationMenu");
 
-    public static IReadOnlyList<UmbNavItem>? NavigationMenu(this IPublishedContent page,
+    public static IReadOnlyList<MenuItem>? NavigationMenu(this IPublishedContent page,
         IDocumentNavigationQueryService navigation, IPublishedContentStatusFilteringService published, string propertyAlias)
     {
         foreach (var node in page.AncestorsOrSelf(navigation, published).OrderByDescending(node => node.Level))
         {
-            // UmbNav warns on both missing values and valid empty arrays. Only convert the selected menu.
             if (node.GetProperty(propertyAlias) is not { } property || !HasAuthoredMenu(MenuSource(property))) continue;
             // An authored menu still takes precedence when none of its entries are visible to this visitor.
-            return node.Value<IEnumerable<UmbNavItem>>(propertyAlias)?.ToArray() ?? [];
+            return node.Value<IEnumerable<MenuItem>>(propertyAlias)?.ToArray() ?? [];
         }
         return null;
     }
@@ -64,7 +63,7 @@ public static class PageNavigation
 
     public static bool HasAuthoredMenu(object? source)
     {
-        // Leave parsing (including legacy formats and diagnostics for malformed data) to UmbNav.
+        // The menu's value converter reads older formats and logs malformed data, so either counts as a menu here.
         var value = (source?.ToString()).AsSpan().Trim();
         if (value.IsEmpty || value is "null") return false;
         return value is not ['[', .. var items, ']'] || !items.IsWhiteSpace();

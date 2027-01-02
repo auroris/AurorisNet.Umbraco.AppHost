@@ -1,8 +1,7 @@
 using System.Text.RegularExpressions;
+using AurorisNet.Umbraco.Menus;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services.Navigation;
-using Umbraco.Community.UmbNav.Core.Extensions;
-using Umbraco.Community.UmbNav.Core.Models;
 using UmbracoAppHost.Themes;
 
 namespace UmbracoAppHost.Website;
@@ -15,7 +14,7 @@ namespace UmbracoAppHost.Website;
 /// (backoffice users only) and <c>{{user.signout}}</c> for the application's sign-out. An entry whose
 /// label or address has a token with no value for this visitor is left out with its children, so
 /// "Signed in as {{user.name}}" appears only to someone signed in. A token nobody knows stays as
-/// typed, so a typo shows. UmbNav applies its own display settings to the member session.
+/// typed, so a typo shows. The menu's own display settings follow the member session.
 /// </summary>
 public sealed partial class SiteMenu(IPageVisitor visitors, IHttpContextAccessor http, AurorisNet.AppBlocks.Blocks.AppPageAccess access,
     Umbraco.Cms.Web.Common.Hosting.IBackOfficePathGenerator backOffice, IDocumentNavigationQueryService navigationQuery,
@@ -65,23 +64,23 @@ public sealed partial class SiteMenu(IPageVisitor visitors, IHttpContextAccessor
         return profile?.Url() is { Length: > 0 } url && url != "#" ? url : null;
     }
 
-    private async Task<IReadOnlyList<SiteMenuEntry>> BuildEntriesAsync(IEnumerable<UmbNavItem> items, IReadOnlyDictionary<string, string?> values, string? signOut)
+    private async Task<IReadOnlyList<SiteMenuEntry>> BuildEntriesAsync(IEnumerable<MenuItem> items, IReadOnlyDictionary<string, string?> values, string? signOut)
     {
         var entries = new List<SiteMenuEntry>();
         foreach (var item in items)
         {
-            if (string.Equals(item.ItemType?.ToString(), "Document", StringComparison.OrdinalIgnoreCase)
+            if (item.ItemType == MenuItemType.Document
                 && (item.Content is not IPublishedContent target || (!access.IsOpen(target) && await access.UserAsync(target) is null))) continue;
             if (Replace(item.Name, values) is not { } label) continue;
             string? url = null;
-            // A Title groups children without linking; UmbNav answers "#" for an item without an address.
-            if (!string.Equals(item.ItemType?.ToString(), "Title", StringComparison.OrdinalIgnoreCase))
+            // A Title groups children without linking.
+            if (item.ItemType != MenuItemType.Title)
             {
-                if (Replace(item.Url(), values) is not { } address) continue;
+                if (Replace(item.Url, values) is not { } address) continue;
                 url = string.IsNullOrWhiteSpace(address) || address == "#" ? null : address;
             }
             var signsOut = url is not null && string.Equals(url, signOut, StringComparison.OrdinalIgnoreCase);
-            entries.Add(new(label, url, url is null ? null : item.Target, signsOut, await BuildEntriesAsync(item.Children ?? [], values, signOut)));
+            entries.Add(new(label, url, url is null ? null : item.Target, signsOut, await BuildEntriesAsync(item.Children, values, signOut)));
         }
         return entries;
     }

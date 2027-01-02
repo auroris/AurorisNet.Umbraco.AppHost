@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
+using AurorisNet.Umbraco.Menus;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
@@ -9,7 +10,6 @@ using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
-using Umbraco.Community.UmbNav.Core.Converters;
 using UmbracoAppHost.Testing;
 using UmbracoAppHost.Website;
 
@@ -38,7 +38,7 @@ public sealed class BilingualNavigationTests
         await using var site = await TestSite.StartAsync(new TestSiteOptions
         {
             Application = GetType().Assembly,
-            ConfigureBuilder = builder => builder.Services.AddSingleton<ILogger<UmbNavValueConverter>>(menuLog),
+            ConfigureBuilder = builder => builder.Services.AddSingleton<ILogger<MenuValueConverter>>(menuLog),
             FirstBootGroup = "Settings",
             UseInstallSnapshot = false,
             WaitForAdministratorRename = false,
@@ -150,7 +150,7 @@ public sealed class BilingualNavigationTests
         Assert.Empty(menuLog.Warnings);
     }
 
-    private sealed class MenuLog : ILogger<UmbNavValueConverter>
+    private sealed class MenuLog : ILogger<MenuValueConverter>
     {
         public ConcurrentQueue<string> Warnings { get; } = new();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
