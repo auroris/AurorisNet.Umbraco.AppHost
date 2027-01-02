@@ -3,9 +3,9 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <PropertyGroup>
-    <AppBlocksVersion>0.2.0-local</AppBlocksVersion>
+    <AppBlocksVersion>0.2.0-alpha.1</AppBlocksVersion>
     <!-- The one release of our other Umbraco packages (AurorisNet.Umbraco.Utils). -->
-    <UtilsVersion>19.0.0-local</UtilsVersion>
+    <UtilsVersion>19.0.0</UtilsVersion>
     <UmbracoVersion>19.0.0</UmbracoVersion>
     <SqliteVersion>11.0.1</SqliteVersion>
     <EmbeddedFileProviderVersion>11.0.1</EmbeddedFileProviderVersion>
@@ -33,6 +33,7 @@
     <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.SSO" Version="$(UtilsVersion)" />
     <PackageVersion Include="AurorisNet.Umbraco.IdentityServer.Directory" Version="$(UtilsVersion)" />
     <PackageVersion Include="AurorisNet.Umbraco.Menus" Version="$(UtilsVersion)" />
+    <PackageVersion Include="AurorisNet.Umbraco.PageMedia" Version="$(UtilsVersion)" />
     <PackageVersion Include="AurorisNet.IdentityServer.Directory" Version="1.5.0" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoVersion)" />
     <PackageVersion Include="Umbraco.Community.BlockPreview" Version="7.1.0" />

@@ -1,8 +1,8 @@
 # Login screen and backoffice
 
 The library adds a Welcome dashboard to the backoffice, gives a site or theme library a way to
-brand the login screen, and stops Umbraco's telemetry reports. Its backoffice extensions are in
-`src/UmbracoAppHost/wwwroot/App_Plugins/`.
+brand the login screen, stops Umbraco's telemetry reports, and files uploads by page. Its
+backoffice extensions are in `src/UmbracoAppHost/wwwroot/App_Plugins/`.
 
 ## Welcome dashboard
 
@@ -67,6 +67,18 @@ pinned in `Directory.Packages.props`. Its composer registers itself. It removes 
 scheduled telemetry job, so the site sends no report at any telemetry level, completes installer
 and upgrade reports on the server, and serves the news dashboard without fetching a remote feed.
 The package's README lists its supported Umbraco releases.
+
+## Page media
+
+The library references
+[`AurorisNet.Umbraco.PageMedia`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/PageMedia),
+whose composer registers itself. When an editor saves a page, it moves the files they have just uploaded
+to the media root for that page into **Page Media**, in a folder that follows the page. Files that were
+there before stay where they are. An install or an upgrade files nothing, and keeps the folders.
+
+Set `PageMedia:Enabled` to `false` in `instance.json` or `appsettings.json` to turn it off. Its two media
+types and its relation type then remain. To leave those out of a new site as well, add
+`[assembly: DisableComposer(typeof(PageMedia.PageMediaComposer))]` to the site's project.
 
 ## Block previews
 

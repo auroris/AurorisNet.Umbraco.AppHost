@@ -281,6 +281,6 @@ internal sealed class ReinstallUpgrade(IServiceScopeFactory scopes, IConfigurati
             JsonSerializer.Serialize(output, value);
             output.Flush(flushToDisk: true);
         }
-        File.Move(temporary, file, overwrite: true);
+        FileReplacement.Move(temporary, file);
     }
 }

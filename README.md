@@ -15,6 +15,7 @@ The host assembly contains the built-in feature composers, and AppBlocks feature
 - **AppBlocks:** Forms, SQL data sources, Interactive Reports, Documents, and a directory-backed [People picker](docs/people-picker.md).
 - **Auth & accounts:** Embedded/external Windows SSO (`IdentityServer.SSO`), **Add from directory** (`IdentityServer.Directory`), and break-glass admin recovery (`BreakGlass`).
 - **Hosting defaults:** External instance folder (`instance.json`, DB, media, uSync), virtual-path hosting (`ApplicationVirtualPathFix`), disabled telemetry (`DisableTelemetry`), and a Welcome dashboard.
+- **Page media:** An upload made while editing a page goes into a media folder that follows the page ([`PageMedia`](docs/backoffice.md#page-media)).
 - **Testing package:** `AurorisNet.Umbraco.AppHost.Testing` boots a host in-process on Kestrel with a fresh SQLite database.
 
 ## Quick start

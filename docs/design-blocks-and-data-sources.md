@@ -59,6 +59,7 @@ processing, lists of values, and interactive reports.
 | Administrator recovery | [`AurorisNet.Umbraco.BreakGlass`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/BreakGlass) | Its README |
 | Hosting under a sub-path | [`AurorisNet.Umbraco.ApplicationVirtualPathFix`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/ApplicationVirtualPathFix) | Its README |
 | Telemetry | [`AurorisNet.Umbraco.DisableTelemetry`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/DisableTelemetry) | Its README |
+| Media folders that follow pages | [`AurorisNet.Umbraco.PageMedia`](https://github.com/auroris/AurorisNet.Umbraco.Utils/tree/main/PageMedia) | Its README |
 
 AppBlocks' element types and data types are in its `Schema/` folders, and AppBlocks installs
 them. The saved export in this repository holds the page types and grids that use them.

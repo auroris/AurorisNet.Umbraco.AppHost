@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <AppHostPackageVersion Condition="'$(AppHostPackageVersion)' == ''">1.0.0-alpha.5</AppHostPackageVersion>
+    <AppHostPackageVersion Condition="'$(AppHostPackageVersion)' == ''">2.0.0-alpha.2</AppHostPackageVersion>
   </PropertyGroup>
   <Import Project="$(MSBuildThisFileDirectory)src/UmbracoAppHost/buildTransitive/AurorisNet.Umbraco.AppHost.targets" Condition="'$(UseAppHostSource)' == 'true'" />
   <ItemGroup>

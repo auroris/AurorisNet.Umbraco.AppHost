@@ -271,7 +271,7 @@ internal static partial class ReinstallFiles
         try
         {
             using (output) xml.Save(output);
-            File.Move(temporary, target, overwrite: true);
+            FileReplacement.Move(temporary, target);
         }
         finally { File.Delete(temporary); }
     }

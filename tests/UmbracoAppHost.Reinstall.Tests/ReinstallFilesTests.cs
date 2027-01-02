@@ -17,6 +17,28 @@ namespace UmbracoAppHost.Reinstall.Tests;
 public sealed class ReinstallFilesTests
 {
     [Fact]
+    public async Task A_replaced_file_waits_for_a_reader_to_let_go()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("apphost-replace-");
+        try
+        {
+            var (target, temporary) = (Path.Combine(folder.FullName, "state.json"), Path.Combine(folder.FullName, "state.json.tmp"));
+            await File.WriteAllTextAsync(target, "old", ct);
+            await File.WriteAllTextAsync(temporary, "new", ct);
+            Task replacing;
+            using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                replacing = Task.Run(() => FileReplacement.Move(temporary, target), ct);
+                await Task.Delay(300, ct);
+            }
+            await replacing;
+            Assert.Equal("new", await File.ReadAllTextAsync(target, ct));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task A_project_change_to_a_shared_type_uses_the_native_uSync_merge_on_a_prefilled_new_site()
     {
         await using var site = await TestSite.StartAsync(new TestSiteOptions { Application = typeof(Program).Assembly },

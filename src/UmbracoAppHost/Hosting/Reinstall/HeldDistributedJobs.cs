@@ -25,6 +25,7 @@ internal sealed class StartupGate(IHostApplicationLifetime lifetime)
 
     internal void Installed() => installed.TrySetResult();
     internal void Started() => started.TrySetResult();
+    internal bool HasStarted => started.Task.IsCompleted;
 
     internal async Task WaitAsync()
     {

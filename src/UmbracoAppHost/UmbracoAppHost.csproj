@@ -54,6 +54,8 @@
     <PackageReference Include="AurorisNet.Umbraco.CultureFallback" Condition="'$(UseUtilsSource)' != 'true'" />
     <ProjectReference Include="$(UtilsRoot)/DisableTelemetry/src/AurorisNet.Umbraco.DisableTelemetry.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
     <PackageReference Include="AurorisNet.Umbraco.DisableTelemetry" Condition="'$(UseUtilsSource)' != 'true'" />
+    <ProjectReference Include="$(UtilsRoot)/PageMedia/src/AurorisNet.Umbraco.PageMedia.csproj" Condition="'$(UseUtilsSource)' == 'true'" />
+    <PackageReference Include="AurorisNet.Umbraco.PageMedia" Condition="'$(UseUtilsSource)' != 'true'" />
     <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" />
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
     <PackageReference Include="uSync" />
