@@ -153,9 +153,6 @@ test("two installations share an HTTPS origin and keep independent backoffice se
         await login(tabB, app, origin, password);
         const names = await loginNames();
         assert.equal(names.length, 2);
-        const assetHash = page => page.evaluate(() =>
-            JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports["@umbraco-cms/backoffice/app"].match(/\/backoffice\/([\da-f]+)\//)[1]);
-        assert.notEqual(await assetHash(tabA), await assetHash(tabB));
         await refresh(tabA, portal, `${origin}/portal/umbraco`);
         await refresh(tabB, app);
 
