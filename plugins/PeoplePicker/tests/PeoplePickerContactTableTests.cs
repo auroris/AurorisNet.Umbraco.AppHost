@@ -21,7 +21,7 @@ public sealed class PeoplePickerContactTableTests
     };
     private static DirectoryUser Person => new() {
         Sid = "S-1-5-21-1-2-3-1001", Guid = Guid.NewGuid().ToString(), AccountName = "TEST\\person", UserName = "person",
-        DisplayName = "Example J@4 WING HQ@CAF", Email = "person@example.invalid", Telephone = "555-0100", Enabled = true,
+        DisplayName = "Example J@NORTH HQ@ORG", Email = "person@example.invalid", Telephone = "555-0100", Enabled = true,
         Attributes = new Dictionary<string, string> { ["extensionAttribute10"] = " A12 345 678 " },
     };
 
@@ -45,12 +45,12 @@ public sealed class PeoplePickerContactTableTests
         var table = database.Table();
         var picker = new PeoplePickerDefinition(Guid.NewGuid(), Guid.NewGuid(), Saving);
         await table.SelectedAsync(Submission, picker, new(Person), TestContext.Current.CancellationToken);
-        Assert.Equal(["S-1-5-21-1-2-3-1001", "Example J@4 WING HQ@CAF", "person@example.invalid", "A12 345 678", null], database.Row());
+        Assert.Equal(["S-1-5-21-1-2-3-1001", "Example J@NORTH HQ@ORG", "person@example.invalid", "A12 345 678", null], database.Row());
 
         // Another site wrote the telephone; this picker does not return it, so it stays. An empty mail is written as NULL.
         database.Execute("UPDATE ACTIVE_DIRECTORY SET TELEPHONE = '555-0199'");
-        await table.SelectedAsync(Submission, picker, new(Person with { DisplayName = "Renamed J@4 WING HQ@CAF", Email = " " }), TestContext.Current.CancellationToken);
-        Assert.Equal(["S-1-5-21-1-2-3-1001", "Renamed J@4 WING HQ@CAF", null, "A12 345 678", "555-0199"], database.Row());
+        await table.SelectedAsync(Submission, picker, new(Person with { DisplayName = "Renamed J@NORTH HQ@ORG", Email = " " }), TestContext.Current.CancellationToken);
+        Assert.Equal(["S-1-5-21-1-2-3-1001", "Renamed J@NORTH HQ@ORG", null, "A12 345 678", "555-0199"], database.Row());
         Assert.Equal(1L, database.Scalar("SELECT COUNT(*) FROM ACTIVE_DIRECTORY"));
 
         // A picker with Save the chosen person off writes nothing.
@@ -73,7 +73,7 @@ public sealed class PeoplePickerContactTableTests
         var table = database.Table(Settings(("Directory:SavedPeople:Table", "main.ACTIVE_DIRECTORY")));
         var picker = new PeoplePickerDefinition(Guid.NewGuid(), Guid.NewGuid(), Saving);
         await table.SelectedAsync(Submission, picker, new(Person), TestContext.Current.CancellationToken);
-        Assert.Equal(["S-1-5-21-1-2-3-1001", "Example J@4 WING HQ@CAF", "person@example.invalid", "A12 345 678", null], database.Row());
+        Assert.Equal(["S-1-5-21-1-2-3-1001", "Example J@NORTH HQ@ORG", "person@example.invalid", "A12 345 678", null], database.Row());
         await table.SelectedAsync(Submission, picker, new(Person with { DisplayName = "Renamed" }), TestContext.Current.CancellationToken);
         Assert.Equal(["S-1-5-21-1-2-3-1001", "Renamed", "person@example.invalid", "A12 345 678", null], database.Row());
         Assert.Equal(1L, database.Scalar("SELECT COUNT(*) FROM ACTIVE_DIRECTORY"));
@@ -113,7 +113,7 @@ public sealed class PeoplePickerContactTableTests
         await database.Table().SelectedAsync(Submission, picker, new(Person), TestContext.Current.CancellationToken);
         Assert.Equal(1, others);
         // This picker's attributes are written over the other save's; the column it does not return stays.
-        Assert.Equal(["S-1-5-21-1-2-3-1001", "Example J@4 WING HQ@CAF", "person@example.invalid", "A12 345 678", "555-0199"], database.Row());
+        Assert.Equal(["S-1-5-21-1-2-3-1001", "Example J@NORTH HQ@ORG", "person@example.invalid", "A12 345 678", "555-0199"], database.Row());
         Assert.Equal(1L, database.Scalar("SELECT COUNT(*) FROM ACTIVE_DIRECTORY"));
 
         // An insert that fails for a reason of its own leaves no row to update, and the selection is refused.
@@ -159,8 +159,8 @@ public sealed class PeoplePickerContactTableTests
     }
 
     [Theory]
-    [InlineData("Example J@4 WING HQ@CAF", "4 WING HQ")]
-    [InlineData("Example@1 CAD@CAF", "1 CAD")]
+    [InlineData("Example J@NORTH HQ@ORG", "NORTH HQ")]
+    [InlineData("Example@2 SOUTH@ORG", "2 SOUTH")]
     [InlineData("Plain Name", null)]
     public void The_unit_suggestion_expression_reads_the_unit_from_a_display_name(string name, string? unit)
     {
@@ -172,7 +172,7 @@ public sealed class PeoplePickerContactTableTests
             """) as string);
     }
 
-    /// <summary>A SQLite file with the portal's people table, behind an application connection factory.</summary>
+    /// <summary>A SQLite file with a people table, behind an application connection factory.</summary>
     private sealed class Database : IApplicationConnectionFactory, IDisposable
     {
         private readonly string file = Path.Combine(Directory.CreateTempSubdirectory("saved-people-").FullName, "site.db");
